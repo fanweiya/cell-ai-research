@@ -70,6 +70,25 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_translations():
+    """读翻译缓存，走 generate_index 的清洗口径（#587）。
+
+    供应商错误文本（如额度耗尽/订阅引导）读入即清空，不进入材料包与
+    manifest 的 title_zh。清洗规则只有 generate_index._load_translations
+    一份，此处不重写；导入失败时直接报错，不静默回退到原始缓存。
+    """
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    try:
+        from generate_index import _load_translations
+    except ImportError as e:
+        raise RuntimeError(
+            "翻译缓存必须经 generate_index._load_translations 清洗后读取，"
+            "但无法导入 generate_index（见 requirements.txt）；拒绝直读原始缓存"
+        ) from e
+    return _load_translations()
+
+
 def squash(value) -> str:
     if value is None:
         return ""
@@ -575,7 +594,7 @@ def main() -> int:
         return 0
 
     papers = load_json(PAPERS)["database"]
-    translations = load_json(TRANSLATIONS)
+    translations = load_translations()
     code_summaries = load_json(CODE_SUMMARIES)
     index = result_index()
 
