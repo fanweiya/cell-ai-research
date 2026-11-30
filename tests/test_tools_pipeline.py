@@ -13,6 +13,11 @@ sys.path.insert(0, str(TOOLS_DIR))
 import agent_explainers  # noqa: E402  # pyright: ignore[reportMissingImports]
 import build_explainers as B  # noqa: E402  # pyright: ignore[reportMissingImports]
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))
+
+import generate_index  # noqa: E402  # pyright: ignore[reportMissingImports]
+
 PID = "2607.07651v1"
 
 
@@ -182,6 +187,72 @@ class PrepareTests(unittest.TestCase):
             ):
                 with self.assertRaises(RuntimeError):
                     agent_explainers.prepare(PID, {}, {}, {}, {})
+
+
+class LoadTranslationsWrapperTests(unittest.TestCase):
+    """回归 #587/#632/#633：图解工具必须经 build_explainers.load_translations
+    走 generate_index 的清洗路径；包装器本身、缓存损坏守卫与导入失败口径
+    都要有测试，调用点改回直读或守卫被删时测试必须失败。"""
+
+    QUOTA_TEXT = (
+        "近 7 天免费额度已用完，预计11月28日 08:31 恢复。开通订阅畅享更多额度。\n\n"
+        "[开通豆包订阅](https://www.doubao.com/member/subscription"
+        "?com_quota_cost_fk_id=1153121480141652732&custom_tracing_extra=%7B%7D)"
+    )
+
+    def _patched_cache(self, tmp, payload):
+        cache = Path(tmp) / "translations.json"
+        if isinstance(payload, str):
+            cache.write_text(payload, encoding="utf-8")
+        else:
+            cache.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        return patch.object(generate_index, "TRANSLATIONS_CACHE", cache)
+
+    def test_wrapper_clears_provider_error_and_keeps_legit(self):
+        payload = {
+            "2611.25525v1": {
+                "title_zh": "基于豆包大模型的细胞图像分割方法",
+                "abstract_zh": self.QUOTA_TEXT,
+                "translation_version": 2,
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            with self._patched_cache(tmp, payload):
+                data = B.load_translations()
+        self.assertEqual(data["2611.25525v1"]["abstract_zh"], "")
+        self.assertEqual(data["2611.25525v1"]["title_zh"], "基于豆包大模型的细胞图像分割方法")
+
+    def test_wrapper_raises_on_missing_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "nope.json"
+            with patch.object(generate_index, "TRANSLATIONS_CACHE", missing):
+                with self.assertRaises(RuntimeError):
+                    B.load_translations()
+
+    def test_wrapper_raises_on_corrupt_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self._patched_cache(tmp, "{不是合法 JSON"):
+                with self.assertRaises(RuntimeError):
+                    B.load_translations()
+
+    def test_wrapper_raises_on_non_dict_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self._patched_cache(tmp, "[1, 2, 3]"):
+                with self.assertRaises(RuntimeError):
+                    B.load_translations()
+
+    def test_wrapper_raises_when_generate_index_unimportable(self):
+        # #587 口径：导入失败直接报错，不静默回退直读原始缓存。
+        with patch.dict(sys.modules, {"generate_index": None}):
+            with self.assertRaises(RuntimeError):
+                B.load_translations()
+
+    def test_call_sites_use_wrapper(self):
+        # 两处调用点必须走包装器（清洗路径），改回 load_json 直读即失败。
+        self.assertIn("B.load_translations()", Path(agent_explainers.__file__).read_text(encoding="utf-8"))
+        build_src = Path(B.__file__).read_text(encoding="utf-8")
+        self.assertIn("translations = load_translations()", build_src)
+        self.assertNotIn("load_json(TRANSLATIONS)", build_src)
 
 
 if __name__ == "__main__":

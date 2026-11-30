@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 RENDERER = ROOT / "tools" / "visual-explainer" / "plugins" / "visual-explainer" / "kit" / "render.mjs"
 PAPERS = ROOT / "papers.json"
-TRANSLATIONS = ROOT / "data" / "translations.json"
+# 翻译缓存的实际路径以 generate_index.TRANSLATIONS_CACHE 为唯一入口（#634），
+# 此处不再另设常量，避免声明入口与实际入口分叉。
 CODE_SUMMARIES = ROOT / "data" / "code_summaries.json"
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "data" / "figures"
@@ -76,17 +77,50 @@ def load_translations():
     供应商错误文本（如额度耗尽/订阅引导）读入即清空，不进入材料包与
     manifest 的 title_zh。清洗规则只有 generate_index._load_translations
     一份，此处不重写；导入失败时直接报错，不静默回退到原始缓存。
+
+    缓存文件缺失/不可解析/顶层非 dict 时同样直接报错（#633）：
+    generate_index._load_translations 对这些情况返回 {} 是它自身
+    「尚无缓存、待重译」的语义，图解工具没有重译环节，拿到 {} 只会
+    静默生成空标题页面并把空标题写进 manifest，故此处先行校验。
+    被清洗清空的字段全量打印告警，作为审计留痕（#631）。
     """
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     try:
-        from generate_index import _load_translations
+        import generate_index
     except ImportError as e:
         raise RuntimeError(
             "翻译缓存必须经 generate_index._load_translations 清洗后读取，"
             "但无法导入 generate_index（见 requirements.txt）；拒绝直读原始缓存"
         ) from e
-    return _load_translations()
+    cache = generate_index.TRANSLATIONS_CACHE
+    if not cache.exists():
+        raise RuntimeError(
+            f"翻译缓存不存在：{cache}；拒绝在无缓存时生成空标题页面"
+        )
+    try:
+        raw = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise RuntimeError(
+            f"翻译缓存不可解析：{cache}：{e}；拒绝静默按空缓存生成页面"
+        ) from e
+    if not isinstance(raw, dict):
+        raise RuntimeError(
+            f"翻译缓存顶层不是对象：{cache}；拒绝静默按空缓存生成页面"
+        )
+    cleaned = generate_index._load_translations()
+    cleared = []
+    for pid, entry in raw.items():
+        if not isinstance(entry, dict):
+            continue
+        cleaned_entry = cleaned.get(pid, {})
+        for field in ("title_zh", "abstract_zh", "key_points_zh"):
+            if entry.get(field) and not cleaned_entry.get(field):
+                cleared.append(f"{pid}:{field}")
+    if cleared:
+        print(f"  [WARN] 翻译缓存有 {len(cleared)} 条供应商错误文本已被清洗清空："
+              f"{', '.join(cleared)}")
+    return cleaned
 
 
 def squash(value) -> str:

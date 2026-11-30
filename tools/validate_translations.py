@@ -27,30 +27,50 @@ try:
 except Exception:  # 未装依赖时用本地同款判定兜底，不静默跳过校验
     import re
 
-    _PROVIDER_ERROR_MARKERS = [
+    # 与 generate_index 同款判定（强/弱标记分层，见 generate_index 注释与 #631）。
+    _PROVIDER_ERROR_STRONG_MARKERS = [
         "额度已用完", "额度耗尽", "免费额度", "开通订阅", "订阅畅享",
-        "开通豆包", "豆包订阅", "豆包", "doubao",
-        "余额不足", "请充值", "会员", "quota", "rate limit",
-        "too many requests", "service unavailable", "insufficient",
-        "subscription", "upgrade your plan",
+        "开通豆包", "豆包订阅", "余额不足", "请充值",
+        "rate limit", "too many requests", "service unavailable",
+        "upgrade your plan",
     ]
-    _SUSPICIOUS_URL_MARKERS = [
-        "doubao", "member/subscription", "/subscribe", "/pricing", "/pay",
+    _PROVIDER_ERROR_WEAK_MARKER_GROUPS = [
+        ("豆包", "doubao"),
+        ("会员",),
+        ("quota",),
+        ("subscription",),
+        ("insufficient",),
+    ]
+    _SUSPICIOUS_URL_STRONG_MARKERS = [
+        "member/subscription", "/subscribe",
         "com_quota_cost", "custom_tracing", "subs_purchase", "trigger_scene",
         "quota_limit", "quota_cost",
+    ]
+    _SUSPICIOUS_URL_WEAK_MARKERS = [
+        "doubao", "/pricing", "/pay",
     ]
     _URL_RE = re.compile(r"https?://\S+")
 
     def _looks_like_provider_error(text):
-        if not text:
+        if not isinstance(text, str) or not text:
             return False
         lowered = text.lower()
-        if any(m.lower() in lowered for m in _PROVIDER_ERROR_MARKERS):
+        if any(m.lower() in lowered for m in _PROVIDER_ERROR_STRONG_MARKERS):
             return True
+        weak_hits = sum(
+            1
+            for group in _PROVIDER_ERROR_WEAK_MARKER_GROUPS
+            if any(m.lower() in lowered for m in group)
+        )
+        url_weak_hits = 0
         for url in _URL_RE.findall(text):
-            if any(m in url.lower() for m in _SUSPICIOUS_URL_MARKERS):
+            url_lowered = url.lower()
+            if any(m in url_lowered for m in _SUSPICIOUS_URL_STRONG_MARKERS):
                 return True
-        return False
+            url_weak_hits += sum(
+                1 for m in _SUSPICIOUS_URL_WEAK_MARKERS if m in url_lowered
+            )
+        return weak_hits >= 2 or url_weak_hits >= 2
 
     def _is_usable_translation(text, min_chinese=10):
         return (

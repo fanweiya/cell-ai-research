@@ -161,19 +161,36 @@ def _has_meaningful_chinese(text):
 
 # 供应商错误提示特征：额度耗尽/订阅推销/服务不可用等非翻译文本。
 # 命中即视为翻译失败，绝不能写入缓存或展示（见 #399/#403）。
-_PROVIDER_ERROR_MARKERS = [
+# 强标记是供应商话术的特异短语，正常译文不会出现，单个命中即判定；
+# 弱标记（产品名/通用词）可能出现在合法译文里——如标题提到豆包模型、
+# 会员制平台、计费 quota——必须至少两个不同概念组同时命中才判定，
+# 避免裸子串误杀合法标题（#631）。
+_PROVIDER_ERROR_STRONG_MARKERS = [
     "额度已用完", "额度耗尽", "免费额度", "开通订阅", "订阅畅享",
-    "开通豆包", "豆包订阅", "豆包", "doubao",
-    "余额不足", "请充值", "会员", "quota", "rate limit",
-    "too many requests", "service unavailable", "insufficient",
-    "subscription", "upgrade your plan",
+    "开通豆包", "豆包订阅", "余额不足", "请充值",
+    "rate limit", "too many requests", "service unavailable",
+    "upgrade your plan",
+]
+# 弱标记按概念分组计数：豆包与 doubao 是同一产品的中英写法，合法标题
+# 常中英并记，只能算一组，不能重复计数凑满阈值。
+_PROVIDER_ERROR_WEAK_MARKER_GROUPS = [
+    ("豆包", "doubao"),
+    ("会员",),
+    ("quota",),
+    ("subscription",),
+    ("insufficient",),
 ]
 # 译文里允许出现项目链接（GitHub、HuggingFace、项目主页等），只有订阅/付费/
 # 额度类链接才是供应商错误文本的特征（如 #399 的豆包订阅链接，含追踪参数）。
-_SUSPICIOUS_URL_MARKERS = [
-    "doubao", "member/subscription", "/subscribe", "/pricing", "/pay",
+# 强标记是付费漏斗/追踪参数，特异性高，单个命中即判定；弱标记（产品域名、
+# /pay、/pricing 路径段）可能出现在合法项目链接里，须至少两个同时命中才判定。
+_SUSPICIOUS_URL_STRONG_MARKERS = [
+    "member/subscription", "/subscribe",
     "com_quota_cost", "custom_tracing", "subs_purchase", "trigger_scene",
     "quota_limit", "quota_cost",
+]
+_SUSPICIOUS_URL_WEAK_MARKERS = [
+    "doubao", "/pricing", "/pay",
 ]
 _URL_RE = re.compile(r"https?://\S+")
 
@@ -183,12 +200,22 @@ def _looks_like_provider_error(text):
     if not isinstance(text, str) or not text:
         return False
     lowered = text.lower()
-    if any(marker.lower() in lowered for marker in _PROVIDER_ERROR_MARKERS):
+    if any(marker.lower() in lowered for marker in _PROVIDER_ERROR_STRONG_MARKERS):
         return True
+    weak_hits = sum(
+        1
+        for group in _PROVIDER_ERROR_WEAK_MARKER_GROUPS
+        if any(marker.lower() in lowered for marker in group)
+    )
+    url_weak_hits = 0
     for url in _URL_RE.findall(text):
-        if any(marker in url.lower() for marker in _SUSPICIOUS_URL_MARKERS):
+        url_lowered = url.lower()
+        if any(marker in url_lowered for marker in _SUSPICIOUS_URL_STRONG_MARKERS):
             return True
-    return False
+        url_weak_hits += sum(
+            1 for marker in _SUSPICIOUS_URL_WEAK_MARKERS if marker in url_lowered
+        )
+    return weak_hits >= 2 or url_weak_hits >= 2
 
 
 def _is_usable_translation(text, min_chinese=10):

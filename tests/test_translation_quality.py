@@ -140,6 +140,43 @@ class ProviderErrorTextTests(unittest.TestCase):
         text = "我们开源了代码，详见 https://github.com/example/repo，实验效果显著提升"
         self.assertFalse(generate_index._looks_like_provider_error(text))
 
+    def test_legit_titles_with_weak_markers_are_not_provider_error(self):
+        # 回归 #631：弱标记（产品名/通用词）单独出现是合法译文，
+        # 裸子串匹配曾把这类标题误判为供应商错误文本并清空。
+        for text in (
+            "基于豆包大模型的细胞图像分割与计数方法",
+            "基于豆包（Doubao）大模型的细胞图像分割与计数方法",
+            "面向会员制众包标注平台的细胞图像标注质量控制方法",
+            "基于采样 quota 的空间转录组细胞类型注释方法",
+        ):
+            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+
+    def test_legit_url_with_pay_path_is_not_provider_error(self):
+        # 回归 #631：项目链接路径含 /pay 不得单独触发误判。
+        text = "我们开源了代码与计费演示，详见 https://github.com/example/pay-tool 仓库"
+        self.assertFalse(generate_index._looks_like_provider_error(text))
+
+    def test_multiple_weak_marker_groups_are_provider_error(self):
+        # 两个不同弱标记概念组同时命中仍是供应商话术，须判定。
+        self.assertTrue(generate_index._looks_like_provider_error(
+            "Your quota is insufficient, please check your subscription status."))
+
+    def test_load_translations_keeps_legit_titles(self):
+        # 回归 #631：合法标题经缓存清洗后必须原样保留，不得静默清空。
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "translations.json"
+            cache.write_text(json.dumps({
+                "2611.25525v1": {
+                    "title_zh": "基于豆包大模型的细胞图像分割与计数方法",
+                    "abstract_zh": "面向会员制众包标注平台的细胞图像标注质量控制方法研究。",
+                    "translation_version": 2,
+                },
+            }, ensure_ascii=False), encoding="utf-8")
+            with patch.object(generate_index, "TRANSLATIONS_CACHE", cache):
+                data = generate_index._load_translations()
+        self.assertEqual(data["2611.25525v1"]["title_zh"], "基于豆包大模型的细胞图像分割与计数方法")
+        self.assertTrue(data["2611.25525v1"]["abstract_zh"].startswith("面向会员制"))
+
     def test_quota_text_fails_quality_gate(self):
         # 回归 #399/#403：额度耗尽提示有足量中文，旧门直接放行。
         source = "We propose a new method for cryo-EM reconstruction from noisy images."
