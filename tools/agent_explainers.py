@@ -272,7 +272,7 @@ def main() -> int:
         return 0
 
     papers = B.load_json(B.PAPERS)["database"]
-    translations = B.load_json(B.TRANSLATIONS)
+    translations = B.load_translations()
     code_summaries = B.load_json(B.CODE_SUMMARIES)
     index = B.result_index()
     B.EXPLAINERS.mkdir(parents=True, exist_ok=True)
