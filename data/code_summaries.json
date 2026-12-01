@@ -13842,5 +13842,991 @@
     "confidence": 0.95,
     "version": 3,
     "generated_at": "2026-11-19T09:31:54.063462"
+  },
+  "2611.26316v1": {
+    "summary": "C-LiTE 仓库是一个 PyTorch 实现的细胞级自监督学习框架，声称提供 ViT-5 编码器、DINO/iBOT 式自蒸馏训练、模型加载器、数据管道和下游评估入口。从文件树和关键源码看，它包含可运行的训练/评估入口、模型定义、数据加载、分布式训练和模型包装器，因此判定为 implementation；但由于未执行代码、未看到完整文件、缺少测试、部分导入和配置依赖未被静态验证，复现性和稳定性仍需确认。",
+    "repository_kind": "implementation",
+    "architecture": "仓库以 `clite` Python 包为核心，入口主要是 `clite/train/train.py` 的 `main()`，通过 `setup()` 加载配置，构造 `SSLMetaArch`，调用 `prepare_for_distributed_training()` 进入分布式训练或 `do_test()` 做评估。模型侧有 `clite/models/vision_transformer.py` 定义 DINOv2 风格的 `DinoVisionTransformer`，`clite/models/vit5_arch.py` 和 `clite/models/vit5_dino_wrapper.py` 定义 ViT-5 风格的 `vit_models`、`DinoViT5`、`ViT5FeatureExtractor`、`load_vit5_teacher_for_eval` 等，支持 register token、mask token、RoPE、qk-norm、flash/xformers/sdpa 后端选择。数据侧有 `clite/data/datasets.py`、`clite/data/loaders.py`、`clite/data/samplers.py`、`clite/data/augmentations.py`、`clite/data/augmentations_bal.py`、`clite/data/collate.py`、`clite/data/masking.py` 等，用于构建细胞 crop 数据集、采样器、增强、掩码和批处理。模型加载器集中在 `clite/eval/models/return_model.py`，通过 `get_models()` 根据模型名分发到 UNI2、Virchow、OWkin、DINOv3、CellViT++、HoverNeXt、HistoPLUS、CytoFormer 等外部模型包装器。训练流程中 `train.py` 还包含 `build_optimizer`、`build_schedulers`、`apply_optim_scheduler`、`do_test`、`periodic_checkpointer` 等组件，说明这是一个完整的训练/评估脚本，而非仅文档或占位代码。",
+    "call_chain": "入口：`clite/train/train.py` 的 `main()` 解析 `args`、调用 `setup(args)` 得到 `cfg`，构造 `SSLMetaArch(cfg)`，调用 `model.prepare_for_distributed_training()`。训练路径：`do_train()` 通过 `clite/data` 提供的数据集、增强、采样器、collate 生成 batch，经过 `SSLMetaArch` 的学生/教师网络、DINO/iBOT 损失、`periodic_checkpointer` 保存检查点。评估路径：`do_test()` 读取教师检查点，调用 `do_test(cfg, model, ...)` 做评估并记录 `smooth_rank` 等指标。模型加载路径：`clite/eval/models/return_model.py` 的 `get_models()` 根据 `modelname` 选择外部模型包装器，返回可用于特征提取的 PyTorch 模型。数据加载路径：`clite/data/datasets.py` 提供 `.zarr` 数据集，`clite/data/loaders.py` 提供 `make_data_loader`，`clite/data/samplers.py` 提供 `InfiniteSampler` 等，`clite/data/augmentations.py` 提供 `DataAugmentationDINO` 和 `DataAugmentationHEMA`。",
+    "core_modules": [
+      {
+        "name": "clite/train/train.py",
+        "role": "训练/评估入口与调度器",
+        "evidence": "clite/train/train.py:main, get_args_parser, build_optimizer, build_schedulers, apply_optim_scheduler, do_test, main"
+      },
+      {
+        "name": "clite/models/vision_transformer.py",
+        "role": "DINOv2 风格 ViT 骨干定义",
+        "evidence": "clite/models/vision_transformer.py:DinoVisionTransformer, BlockChunk, named_apply"
+      },
+      {
+        "name": "clite/models/vit5_arch.py",
+        "role": "ViT-5 架构、RoPE、注意力后端选择、注册/掩码 token",
+        "evidence": "clite/models/vit5_arch.py:vit_models, VisionRotaryEmbedding, DinoViT5, ViT5FeatureExtractor, load_vit5_teacher_for_eval"
+      },
+      {
+        "name": "clite/models/vit5_dino_wrapper.py",
+        "role": "ViT-5 特征提取包装器与教师加载",
+        "evidence": "clite/models/vit5_dino_wrapper.py:DinoViT5, ViT5FeatureExtractor, load_vit5_teacher_for_eval, pi_resize_patch_kernel"
+      },
+      {
+        "name": "clite/data/datasets.py",
+        "role": "细胞数据集合并与 .zarr 数据集",
+        "evidence": "clite/data/datasets.py:TCGACellCropDataset, zarr store loading"
+      },
+      {
+        "name": "clite/data/loaders.py",
+        "role": "数据加载器与采样器工厂",
+        "evidence": "clite/data/loaders.py:make_data_loader, InfiniteSampler, DistributedSampler"
+      },
+      {
+        "name": "clite/data/augmentations.py",
+        "role": "DINO 和 HEMA 增强",
+        "evidence": "clite/data/augmentations.py:DataAugmentationDINO, DataAugmentationHEMA"
+      },
+      {
+        "name": "clite/eval/models/return_model.py",
+        "role": "多模型加载分发器",
+        "evidence": "clite/eval/models/return_model.py:get_models, _interpolate_pos_encoding, get_downloaded_dino_vit_interpolated"
+      },
+      {
+        "name": "clite/utils/config.py",
+        "role": "配置加载与合并",
+        "evidence": "clite/utils/config.py:setup"
+      },
+      {
+        "name": "clite/distributed/__init__.py",
+        "role": "分布式训练环境与检查点辅助",
+        "evidence": "clite/distributed/__init__.py, clite/train/train.py:model.prepare_for_distributed_training()"
+      }
+    ],
+    "dependencies": [
+      "PyTorch、torchvision、transformers、timm、flash-attn、xformers、einops、numpy、pandas、scipy、opencv、tifffile、zarr、wandb、fvcore、PyYAML、omegaconf、datasets、openslide、scikit-learn、matplotlib、tqdm",
+      "外部模型权重：UNI2、Virchow2、OWkin、DINOv3、CellViT++、HoverNeXt、HistoPLUS、CytoFormer 等，部分需要 Hugging Face token 或本地 checkpoint",
+      "预训练数据：BioStudies S-BSST3558，约 60M 细胞 64×64 细胞中心 crop，来自 TCGA",
+      "H&E 64×64 细胞中心 crop，约 0.5 µm/px 20×",
+      "分布式训练需要多 GPU 环境，`LOCAL_RANK` 环境变量用于设备设置"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：安装依赖、准备 64×64 细胞 crop 数据或下载 S-BSST3558 数据、配置 `clite/configs/train/custom.yaml`、运行 `python -m clite.train.train.py --config-file ...`。但静态证据不足以确认：(1) 完整 `setup.py` 依赖清单和 `requirements.txt` 是否与 `pyproject.toml` 一致；(2) `SSLMetaArch`、`do_train`、`do_test` 的完整实现是否与摘录一致；(3) 外部模型包装器和 `vit5_dino_wrapper` 的部分导入是否能在目标环境中解析；(4) 检查点格式、`load_vit5_teacher_for_eval` 所需的 `get_vit5_backbone` 签名和 `ViT5FeatureExtractor` 是否完整；(5) 是否存在未展示的 `models/cellvitpp.py`、`models/hovernext.py`、`models/histoplus.py`、`models/resnet_retccl.py` 等文件；(6) 是否需要 `LOCAL_RANK`、`wandb` 账户、GPU 显存和大规模数据。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "仓库中未发现测试文件，`tests_present` 为 false，`pytest|unittest|test_` 搜索无匹配。",
+        "evidence": [
+          "gread_evidence",
+          "clite/data/datasets.py",
+          "clite/data/loaders.py"
+        ],
+        "impact": "无法通过测试验证数据加载、模型构造、检查点加载和评估流程的正确性。",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "所有结论均来自静态远程摘录，未执行代码，无法确认运行时行为、检查点加载、权重形状、训练收敛或论文结果复现。",
+      "部分关键文件内容被截断或未展示，无法确认完整实现，尤其是 `SSLMetaArch`、`do_train`、`do_test`、`make_dataset`、`make_data_loader`、`ViT5FeatureExtractor`、`get_vit5_backbone`、`load_vit5_teacher_for_eval`、`clite/models/vit-5.py` 完整 `vit_models`、`clite/configs/__init__.py`、`clite/utils/config.py` 配置结构。",
+      "外部模型包装器和第三方依赖的完整实现未在摘录中，无法确认其接口和错误处理。",
+      "无法确认 `LOCAL_RANK`、`wandb`、分布式后端、检查点格式、数据路径和 `config` 默认值是否与 README 命令一致。",
+      "无法确认 `vit5_patch_size`、`vit5_crop_size`、`cellvitpp_input_size`、`hovernext_input_size` 等参数在实际训练/评估中的默认值和一致性。"
+    ],
+    "confidence": 0.55,
+    "version": 3,
+    "generated_at": "2026-12-01T16:30:29.196632"
+  },
+  "2611.39859v1": {
+    "summary": "该仓库是面向 WSI MIL 的预训练注意力先验 Scout 的实现仓库，包含 ABMIL 模型、anchor 坐标编码、零样本定位评估、AKD 下游迁移训练和示例数据。从文件树和源码摘录看，核心模块已有实现，但未提供测试文件，未执行代码，无法确认运行时兼容性、依赖版本行为或论文结果可复现。仓库整体可判定为 implementation，但复现状态为 needs_fixes/unknown，取决于是否补齐测试、依赖安装和数据准备。",
+    "repository_kind": "implementation",
+    "architecture": "数据流上，WSI 特征以 [num_patches, feature_dim] 形式进入，anchor 特征为 [768, feature_dim]；anchor_coordinates 通过 L2 归一化特征后做点积得到 [num_patches, 768] 的 anchor coordinates。Scout 是一个 ABMIL 模型，输入为 768 维 anchor coordinates，输出包含 logits、per-patch scores 和 slide feature。零样本定位流程是：读取 slide h5 特征和 lesion_fraction，计算 anchor coordinates，调用 ABMIL 得到 scores，softmax 后得到 attention，再用 lesion_masks/localization_metrics 计算 AUROC、R-precision 等指标。下游迁移流程是：用 ABMIL 构建带先验的模型，加载 weights/abmil_scout.pt，训练时在每个 batch 计算 task loss，并加上 beta(epoch) * KL(prior attention || model attention)，其中 beta 在前半训练线性衰减到 0。核心模块包括 ABMIL、GatedAttention、attention_pool、init_weights、anchor 路径/编码/坐标计算、lesion 掩码与定位指标、分类指标、AKD 训练循环。",
+    "call_chain": "入口：examples/quickstart.py 读取 examples/data/*.h5，加载 anchor_features_hibou_b.pt 和 weights/abmil_scout.pt；调用 anchors.anchor_coordinates 生成 [num_patches, 768] 坐标；调用 mil_models.build_model('abmil', in_dim=768) 并 load_prior；前向得到 scores，softmax 后保存 attention。评估入口：evaluation.lesion_masks / localization_metrics / mean_localization 基于 lesion_fraction 计算指标。下游入口：downstream_transfer.akd.fit/train_epoch 调用 mil_models.build_model('abmil', in_dim=1024)，加载先验，训练时用 anchor_coordinates 得到 prior attention，再加 AKD loss。核心算法：anchor 坐标为特征余弦相似度；Scout 注意力为 gated attention；AKD 损失为 log-softmax 交叉熵形式的 KL 引导；定位指标为 lesion/background 二分类下的 AUROC、R-precision、precision@5%、lesion_share。",
+    "core_modules": [
+      {
+        "name": "mil_models/abmil.py",
+        "role": "Scout 模型与下游 ABMIL 实现",
+        "evidence": "mil_models/abmil.py:ABMIL"
+      },
+      {
+        "name": "mil_models/common.py",
+        "role": "GatedAttention、attention_pool、init_weights",
+        "evidence": "mil_models/common.py:GatedAttention, attention_pool, init_weights"
+      },
+      {
+        "name": "anchors/coordinates.py",
+        "role": "anchor 图像路径、anchor 特征编码、anchor coordinates 计算",
+        "evidence": "anchors/coordinates.py:anchor_image_paths, encode_anchors, anchor_coordinates"
+      },
+      {
+        "name": "anchors/build_anchors.py",
+        "role": "构建和校验 HISTAI/SPIDER 缺失 anchor 图像",
+        "evidence": "anchors/build_anchors.py:read_table, pixel_hash, crop_histai, stitch_spider, main"
+      },
+      {
+        "name": "evaluation/localization.py",
+        "role": "零样本定位指标：lesion_masks、localization_metrics、mean_localization",
+        "evidence": "evaluation/localization.py:lesion_masks, localization_metrics, mean_localization"
+      },
+      {
+        "name": "evaluation/classification.py",
+        "role": "下游分类指标：accuracy、balanced_accuracy、macro_f1、auroc、qwk",
+        "evidence": "evaluation/classification.py:classification_metrics"
+      },
+      {
+        "name": "downstream_transfer/akd.py",
+        "role": "AKD 训练：akd_weight、akd_loss、prior_attention_scores、train_epoch、fit",
+        "evidence": "downstream_transfer/akd.py:akd_weight, akd_loss, prior_attention_scores, train_epoch, fit"
+      },
+      {
+        "name": "examples/quickstart.py",
+        "role": "零样本定位快速示例入口",
+        "evidence": "examples/quickstart.py:main"
+      },
+      {
+        "name": "feature_extraction/encode_anchors.py",
+        "role": "为 anchor 编码特征，依赖 TRIDENT",
+        "evidence": "feature_extraction/encode_anchors.py:main"
+      },
+      {
+        "name": "mil_models/__init__.py",
+        "role": "模型构建和先验加载",
+        "evidence": "mil_models/__init__.py:build_model, load_prior"
+      }
+    ],
+    "dependencies": [
+      "Python >= 3.10",
+      "torch>=2.0",
+      "numpy",
+      "pillow",
+      "h5py",
+      "scikit-learn",
+      "TRIDENT 用于 feature_extraction/encode_anchors.py 和 anchors/build_anchors.py 的 HISTAI 切片读取",
+      "外部数据：weights/abmil_scout.pt、anchors/anchors.csv、anchor images、示例 CAMELYON16 Hibou-B 特征文件、HISTAI/SPIDER 数据（如需重建 512 个缺失 anchor）",
+      "pyproject.toml 仅声明了 Python、torch、numpy、pillow、h5py、scikit-learn；TRIDENT 未在依赖清单中声明"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：安装依赖后，先确认 weights/abmil_scout.pt、examples/data/*.h5、anchor_features_hibou_b.pt 存在；运行 examples/quickstart.py 即可验证零样本定位流程。若要重建 HISTAI/SPIDER anchor 图像，需要先请求并下载对应数据，再运行 anchors/build_anchors.py --histai-root ... --spider ...。若要复现下游 AKD 结果，需要准备任务数据、anchor 特征、训练循环并运行 downstream_transfer/akd.fit。阻碍包括：无测试文件、未执行代码、未确认 TRIDENT 版本与 encoder_factory 接口、未确认 weights 文件格式、未确认 anchor_features_hibou_b.pt 与示例 h5 的特征维度一致性、未确认 CAMELYON16 数据文件是否完整。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "TRIDENT 依赖未在 pyproject.toml/requirements.txt 中声明，但 anchors/build_anchors.py 和 feature_extraction/encode_anchors.py 显式依赖 TRIDENT",
+        "evidence": [
+          "pyproject.toml dependencies: torch>=2.0, numpy, pillow, h5py, scikit-learn",
+          "anchors/build_anchors.py:25: from trident import load_wsi",
+          "feature_extraction/encode_anchors.py:9: from trident.patch_encoder_models import encoder_factory"
+        ],
+        "impact": "安装后可能缺少 TRIDENT，导致 HISTAI 构建和 anchor 编码失败",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "未执行代码，无法确认依赖版本、模型加载、TRIDENT 接口、h5 文件格式和权重文件格式是否兼容",
+      "未看到完整文件内容，仅能基于提供的源码摘录判断；未展示的文件可能包含额外入口或配置",
+      "无法确认 weights/abmil_scout.pt 的键名、形状和模型结构是否匹配",
+      "无法确认 anchor_features_hibou_b.pt 与示例 h5 的特征维度、归一化方式和坐标计算是否一致",
+      "无法确认 README 宣称的 113/120 性能提升、零样本定位指标和 AKD 训练效果是否可复现",
+      "无法确认 HISTAI/SPIDER 数据下载、校验和重建流程在真实环境中的可用性"
+    ],
+    "confidence": 0.7,
+    "version": 3,
+    "generated_at": "2026-12-01T16:39:56.682606"
+  },
+  "2611.25194v1": {
+    "summary": "该仓库是 MADJEPA 医学图像异常检测框架的完整实现，包含 I-JEPA 自监督训练、目标编码器蒸馏、伪异常分类器训练及推理评估全流程。代码基于 PyTorch 和 DINOv3/ViT 骨干网络，支持 BraTS2021、OCT2017 等 6 个医学影像数据集。仓库提供了训练/推理流水线脚本和 YAML 配置，但缺少自动化测试，且存在硬编码路径和未验证的分布式训练假设。",
+    "repository_kind": "implementation",
+    "architecture": "三阶段流水线架构：Stage 1 使用 I-JEPA（掩码自编码器）训练目标编码器；Stage 2 将目标编码器知识蒸馏到随机初始化的学生模型；Stage 3 训练伪异常分类器。推理时融合 I-JEPA 重建误差、蒸馏模型特征距离和分类器输出，通过加权聚合生成最终异常分数。数据流为：原始图像 → 预处理（Resize/Normalize）→ 掩码生成（multiblock/random）→ ViT 编码器 → 特征比对/分类 → 异常热力图/分数。",
+    "call_chain": "training_pipeline.py → main.py（分布式训练）→ src/train.py（I-JEPA 训练）→ src/train_distilled_model.py（蒸馏）→ src/train_synthetic_anomaly_classifier.py（分类器训练）→ anomaly_detection_pipeline.py → src/inference/generate_predictions_*.py（三模型推理）→ src/evaluation/build_anomaly_maps.py（热力图生成）→ src/evaluation/compute_metrics_random_boxes.py（指标计算）",
+    "core_modules": [
+      {
+        "name": "I-JEPA 训练器",
+        "role": "自监督预训练目标编码器，使用多区块掩码策略",
+        "evidence": "src/train.py:main"
+      },
+      {
+        "name": "蒸馏模型训练器",
+        "role": "训练学生网络模仿目标编码器特征",
+        "evidence": "src/train_distilled_model.py:DistilledModelTrainer"
+      },
+      {
+        "name": "伪异常分类器",
+        "role": "基于合成异常训练分类头，输出异常概率",
+        "evidence": "src/train_synthetic_anomaly_classifier.py:HeadClassifier"
+      },
+      {
+        "name": "掩码工具",
+        "role": "生成多尺度上下文/目标掩码",
+        "evidence": "src/masks/multiblock.py:MaskCollator"
+      },
+      {
+        "name": "推理生成器",
+        "role": "分别生成 I-JEPA、蒸馏模型和分类器的预测结果",
+        "evidence": "src/inference/generate_predictions_distilled_model.py:PredictionsDistilledModelGenerator"
+      },
+      {
+        "name": "数据集加载器",
+        "role": "针对 6 种医学影像数据集提供统一接口",
+        "evidence": "src/datasets/brain_mri.py:BrainMRI"
+      }
+    ],
+    "dependencies": [
+      "PyTorch (torch, torchvision, torch.nn.parallel.DistributedDataParallel)",
+      "Transformers (ViTConfig, ViTModel)",
+      "NumPy, Pandas, Matplotlib, Seaborn",
+      "PyYAML, tqdm, PIL (Pillow)",
+      "CUDA 环境（代码强制 cuda:0 设备）",
+      "BMAD 基准数据集（BraTS2021, hist_DIY, RSNA 等）",
+      "DINOv3 预训练权重（通过 instance_specific_config 配置路径）"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：1) 修改 instance_specific_config.py 中的 DATASET_PATH 和 ROOT_DIRECTORY_EXPERIMENTS_PATH；2) 准备 BMAD 数据集并放置到指定目录；3) 运行 python3 training_pipeline.py --train_ijepa_config_pattern_path=\"configs/train_ijepa/<DATASET>.yaml\"。阻碍：a) 代码硬编码使用 cuda:0，CPU 环境无法运行；b) 分布式训练依赖 SLURM_LOCALID 环境变量，非 SLURM 集群需手动调整；c) 无 requirements.txt 版本锁定，依赖冲突风险高；d) 检查点路径硬编码为 epoch-20，若训练提前终止会导致文件不存在。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "硬编码检查点 epoch 数",
+        "evidence": [
+          "src/train_distilled_model.py:ijepa_ckpt_file_path = f\"{self.ijepa_ckpt_folder_path}/{self.train_ijepa_config.tag}-epoch-20.pth.tar\"",
+          "src/inference/generate_predictions_distilled_model.py:f\"{self.inference_anomaly_detection_config.experiment_name}-epoch-20.pth.tar\""
+        ],
+        "impact": "若 I-JEPA 训练因早停或配置差异未保存 epoch-20 检查点，蒸馏和推理阶段将因文件缺失而崩溃",
+        "confidence": 1.0
+      },
+      {
+        "severity": "medium",
+        "finding": "强制 CUDA 设备假设",
+        "evidence": [
+          "src/train.py:device = torch.device('cuda:0')",
+          "src/train_distilled_model.py:self.device = torch.device('cuda:0')"
+        ],
+        "impact": "在无 GPU 环境下代码无法运行，且多 GPU 时无法指定非 0 号设备",
+        "confidence": 1.0
+      },
+      {
+        "severity": "medium",
+        "finding": "分布式训练环境变量依赖",
+        "evidence": [
+          "src/train.py:os.environ['CUDA_VISIBLE_DEVICES'] = os.environ['SLURM_LOCALID']"
+        ],
+        "impact": "在非 SLURM 集群（如本地多卡或 Kubernetes）上会因缺少 SLURM_LOCALID 导致设备分配错误",
+        "confidence": 1.0
+      },
+      {
+        "severity": "low",
+        "finding": "README 命令与脚本参数不匹配",
+        "evidence": [
+          "README.md:python3 training_pipeline.py --train_ijepa_config_pattern_path=\"configs/train_ijepa/<DATASET_NAME>.yaml\"",
+          "training_pipeline.py:parser.add_argument(\"--train_ijepa_config_pattern_path\", type=str)"
+        ],
+        "impact": "README 中示例使用 <DATASET_NAME> 占位符，但实际脚本期望 glob 模式，用户直接复制粘贴会导致文件找不到",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "未执行代码，无法确认 DINOv3 权重加载是否兼容当前 transformers 版本",
+      "无法验证分布式训练在非 SLURM 环境下的实际行为",
+      "无法确认各数据集 YAML 配置中的路径是否与 BMAD 官方发布结构一致",
+      "无法评估模型精度、推理速度及显存占用",
+      "instance_type 文件内容未展示，无法确认其是否包含敏感信息或额外配置"
+    ],
+    "confidence": 0.85,
+    "version": 3,
+    "generated_at": "2026-12-01T16:45:23.776613"
+  },
+  "2611.27469v1": {
+    "summary": "该仓库是 PathOPEN 病理学视觉问答数据集的构建、增强、评估与验证流水线，主要由 Jupyter Notebook 组成，辅以少量 Python 模块。实现覆盖数据处理、30倍增强、病理学家评分、VLM judge、VLM answerer、指标计算、表格生成等阶段，但多数核心流程仍以 notebook 为主，脚本化入口和完整运行链路未在静态证据中全部展示。仓库不是第三方库或占位符，而是有真实代码和 README 说明的 implementation，但完整复现受限于未执行、依赖环境、绝对路径、数据文件缺失和部分模块未提供。",
+    "repository_kind": "implementation",
+    "architecture": "仓库按 pipeline stage 组织：data_processing 负责原始数据到结构化 JSON；data_augmentation 负责 30 倍增强和类别平衡；data_analysis 做描述性统计；data_evaluation 包含 pathologist 评分、VLM judge、VLM answerer 及指标；data_graphics 负责图表和 LaTeX 表格。数据流大致为：原始数据 → 结构化记录 → 增强/平衡 → 评分/判断 → 指标/表格/图表。入口主要是 notebook，部分脚本化入口包括 data_evaluation/vlm_judge/checkpoint.py、gpu_allocation.py、judge_models.py、data_evaluation/vlm_zeroshot/answerer_models.py、run_answerer.py、launch_all.py、metrics.py、score_mcq.py、score_open_ended.py 等。调用链以 notebook 为主，脚本模块通常被 notebook 导入或通过 launch_all.py 启动。核心算法包括：PathVQA 过滤的三步 funnel（H&E 核检测、问题类型拆分、词数下限）、30 倍增强、类别平衡保留策略、评分分布/同质性/Mann-Whitney 统计、judge 模型加载与评分解析、answerer 模型加载与 MCQ 生成、checkpoint 持久化、LaTeX 表格生成。输入输出无法完全确认：输入依赖 gitignored 的 pathopen_data、PathVQA 外部数据、模型权重和检查点；输出为生成的 JSON/CSV/图表/表格，但这些输出未提交。",
+    "call_chain": "入口：README 指明 conda 环境 path-opendata-vlms，数据处理与评估主要通过 notebook 执行；脚本化入口包括 data_evaluation/vlm_zeroshot/launch_all.py 启动 answerer 管线，data_evaluation/vlm_judge/checkpoint.py 提供 judge 检查点类，data_evaluation/vlm_zeroshot/answerer_models.py 提供模型注册与加载。数据加载：data_processing/raw_pathopen_data_processing.ipynb 将 Google Form 响应和图像转为结构化 JSON；data_evaluation/vlm_zeroshot/tasks.py 提供 dataset loader 到 Task record；data_evaluation/vlm_judge 依赖 pathologist 评分 CSV 和 judge 模型。核心算法：PathVQA 过滤 funnel、30 倍增强、类别平衡、评分统计、judge/answerer 推理与解析、指标计算、表格生成。输出：checkpoint JSONL、评分 CSV、分析图表、LaTeX 表格、生成的 figures/ 和 tables/，但这些输出为 gitignored 生成物，未在仓库中提交。",
+    "core_modules": [
+      {
+        "name": "data_processing",
+        "role": "原始数据到结构化记录",
+        "evidence": "data_processing/raw_pathopen_data_processing.ipynb, data_processing/raw_pathvqa_data_filtering_histocartography.ipynb"
+      },
+      {
+        "name": "data_augmentation",
+        "role": "30 倍增强与类别平衡",
+        "evidence": "data_augmentation/raw_pathopen_data_augmentation.ipynb, data_augmentation/targeted_augmentation_balance.ipynb"
+      },
+      {
+        "name": "data_analysis",
+        "role": "原始数据集描述性统计",
+        "evidence": "data_analysis/raw_pathopen_data_analysis.ipynb, data_analysis/raw_pathvqa_data_analysis.ipynb"
+      },
+      {
+        "name": "data_evaluation/vlm_judge",
+        "role": "病理学家评分、VLM judge、检查点与评分解析",
+        "evidence": "data_evaluation/vlm_judge/checkpoint.py, data_evaluation/vlm_judge/gpu_allocation.py, data_evaluation/vlm_judge/judge_models.py, data_evaluation/vlm_judge/parallel_judges.py, data_evaluation/vlm_judge/prompts/benchmarks.py"
+      },
+      {
+        "name": "data_evaluation/vlm_zeroshot",
+        "role": "VLM answerer 模型注册、任务加载、指标、运行入口",
+        "evidence": "data_evaluation/vlm_zeroshot/answerer_models.py, data_evaluation/vlm_zeroshot/tasks.py, data_evaluation/vlm_zeroshot/metrics.py, data_evaluation/vlm_zeroshot/run_answerer.py, data_evaluation/vlm_zeroshot/launch_all.py, data_evaluation/vlm_zeroshot/score_mcq.py, data_evaluation/vlm_zeroshot/score_open_ended.py"
+      },
+      {
+        "name": "data_graphics",
+        "role": "图表、LaTeX 表格生成与检查",
+        "evidence": "data_graphics/make_tables.py, data_graphics/check_tables.sh, data_graphics/nature_style.py, data_graphics/dataset_composition.ipynb"
+      },
+      {
+        "name": "smoke_tests",
+        "role": "模型加载、视觉路径、盲测、位置混排等预检",
+        "evidence": "data_evaluation/vlm_zeroshot/smoke_tests/pathor1_smoke_test.ipynb, data_evaluation/vlm_zeroshot/smoke_tests/smoke_common.py"
+      }
+    ],
+    "dependencies": [
+      "Python 科学栈：pandas、numpy、matplotlib、PIL、torch、transformers、scipy 等，README 强调必须使用 conda 环境 path-opendata-vlms",
+      "LLaVA-Med 和 Quilt-LLaVA 需要单独环境 path-llava，README 说明依赖冲突和 LD_LIBRARY_PATH 绕过",
+      "Hugging Face 模型权重：InternVL3.5-38B-HF、Qwen3-VL-32B-Thinking 作为 judge；Qwen2.5-VL-7B-Instruct、InternVL3_5-8B-HF、MedGemma-4b、LLaVA-Med、Quilt-LLaVA、Patho-R1-7B 作为 answerer",
+      "外部数据：gitignored 的 pathopen_data、PathVQA 外部数据、PathMMU、PatchVQA 等比较数据集",
+      "GPU 资源：judge 和 answerer 需要多卡，gpu_allocation.py 负责 GPU 分配",
+      "外部工具：LaTeX 编译用于 check_tables.sh，tectonic 或完整 TeX Live，nbconvert 未安装，需用 MPLBACKEND=Agg python 渲染 notebook"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：激活 path-opendata-vlms，克隆仓库后需补齐 gitignored 数据和模型权重；若要运行 answerer 管线，需按 README 启动 launch_all.py 或单独运行 run_answerer.py；若要复现 judge 管线，需运行 judge_runner notebook。阻碍包括：未执行静态证据、nbconvert 未安装、绝对路径和环境变量依赖、数据文件和模型权重未提交、部分模块仅在 notebook 中调用、check_tables.sh 无法复现 sn-jnl 浮动丢失陷阱、README 中部分数字与代码/数据不一致需要人工核对。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "仓库未包含生成输出，所有结果需运行代码；但静态证据未证明代码可执行或能复现论文结果。",
+        "evidence": [
+          "README.md: generated output is never committed",
+          "limitations: Static remote inspection only; files were not executed"
+        ],
+        "impact": "无法从仓库本身验证完整流水线是否可运行或结果是否可复现。",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "关键入口和调用链主要依赖 notebook，部分脚本化模块的导入关系、参数和完整执行流程未在静态摘录中完整展示。",
+        "evidence": [
+          "data_evaluation/vlm_zeroshot/launch_all.py",
+          "data_evaluation/vlm_zeroshot/run_answerer.py",
+          "data_evaluation/vlm_zeroshot/answerer_models.py",
+          "data_evaluation/vlm_judge/checkpoint.py"
+        ],
+        "impact": "研究者难以仅凭仓库快速确定从零开始的最小复现命令。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "high",
+        "finding": "环境和路径依赖强，README 提到绝对路径、conda 环境、LD_LIBRARY_PATH 绕过、GPU 分配和外部数据路径。",
+        "evidence": [
+          "README.md: conda activate path-opendata-vlms",
+          "README.md: path-llava environment",
+          "README.md: /data/mn27889/miniconda3/envs/path-opendata-vlms/bin/python",
+          "README.md: /data/mn27889/pathology-datasets/pvqa/"
+        ],
+        "impact": "在其他机器上复现可能需要大量环境和路径适配。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "README 中部分数字与代码/数据不一致，可能影响复现和表述一致性。",
+        "evidence": [
+          "README.md: PathVQA filter funnel numbers, stale comment about 5 vs 10 nuclei",
+          "README.md: PathVQA pair count 32,799 vs 32,795",
+          "README.md: PathOPEN image count 229 vs 231",
+          "README.md: PathMMU option length 4.81 vs 4.1"
+        ],
+        "impact": "若按 README 数字复现，可能与实际代码或数据不一致。",
+        "confidence": 0.7
+      },
+      {
+        "severity": "medium",
+        "finding": "check_tables.sh 使用 plain article 而非 Springer sn-jnl 类，无法复现表格浮动丢失陷阱。",
+        "evidence": [
+          "data_graphics/check_tables.sh",
+          "README.md: check_tables.sh stubs pathopentablebox, tableorg and TODO",
+          "README.md: cannot reproduce trap 2"
+        ],
+        "impact": "表格生成相关问题可能在真实 manuscript 编译中才暴露。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "medium",
+        "finding": "部分模型加载和运行路径存在环境隔离：LLaVA 系列必须使用 path-llava 环境，answerer_llava.py 不能被主环境导入。",
+        "evidence": [
+          "README.md: path-llava environment",
+          "data_evaluation/vlm_zeroshot/answerer_models.py: llavamed/quiltllava raise NotImplementedError for main env"
+        ],
+        "impact": "完整 answerer 管线需要同时维护两个环境。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "low",
+        "finding": "部分模块的具体实现细节未在静态摘录中展示，无法确认其正确性。",
+        "evidence": [
+          "data_evaluation/vlm_judge/judge_models.py",
+          "data_evaluation/vlm_zeroshot/answerer_models.py",
+          "data_evaluation/vlm_zeroshot/metrics.py",
+          "data_evaluation/vlm_zeroshot/tasks.py"
+        ],
+        "impact": "研究者需要进一步查看完整文件或执行代码才能确认。",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "静态远程检查仅描述 HEAD，不证明运行时兼容性或论文结果可复现。",
+      "未执行代码，无法确认 notebook 实际运行结果、模型推理行为、指标数值或表格输出。",
+      "仓库中生成输出为 gitignored，未提交，无法直接从仓库验证最终结果。",
+      "部分关键文件的完整源码未在摘录中展示，仅能基于 README 和部分文件片段判断。",
+      "依赖外部数据、模型权重、conda 环境和 GPU 资源，静态分析无法验证这些依赖是否可用。",
+      "README 中提到的修复和数字更正需要结合代码和数据进一步验证。"
+    ],
+    "confidence": 0.6,
+    "version": 3,
+    "generated_at": "2026-12-01T16:45:53.001006"
+  },
+  "2611.27050v1": {
+    "summary": "C2Seg 是一个 PyTorch 实现的两阶段医学图像文本分割框架，包含 Stage I 跨模态对比预训练和 Stage II 文本引导分割。仓库目录树和 20 个 Python 文件表明它是实现型仓库，但由于仅通过远程 HEAD 摘录进行静态审阅，未执行代码，因此无法确认训练/评估是否能完整运行、论文指标是否可复现。核心模块包括 HybridVisualEncoder、BCAM、K-Gate、ASPP、CLIP 适配、Stage I 采样器/教师模型和两阶段训练/测试入口。",
+    "repository_kind": "implementation",
+    "architecture": "C2Seg 的主模型 C2Seg 包含 HybridVisualEncoder（3 个 CNN DownBlock + 2 个 KANDownBlock）、ASPP 瓶颈、BCAM 跨模态融合模块、K-Gate 门控和 U-Net++ 风格的多尺度解码器。数据流为：图像和文本 token 进入 CLIP 文本编码器得到语言隐藏表示；每个尺度的视觉特征与 text_hidden/text_mask 经 BCAM 融合；最后通过上采样、跳跃连接和深度监督输出分割结果。Stage I 使用 FullContrastiveBatchSampler 构造全局对比批次，SemanticTeacher 生成软标签，Stage1Heads/Stage1Objective 计算多任务损失；Stage II 训练和独立测试由 train_model.py 和 test_model.py 驱动。",
+    "call_chain": "入口：python train_model.py 或 python test_model.py；配置：args.py get_config/parse_args 生成 SimpleNamespace；数据：datasets/dataset.py MedicalDataset + make_loader 读取 Excel 文本和图像/掩码；Stage I：pretrain_stage1.py 调用 FullContrastiveBatchSampler、SemanticTeacher、Stage1Heads/Stage1Objective 并保存 stage1 检查点；Stage II：train_model.py make_model 构建 C2Seg，make_optimizer 按 encoder/other 分组 AdamW 或 Adam，scheduler 按 cosine/cosine_warm_restarts 选择；评估：test_model.py load_best 载入 best.pth，evaluate 计算 Dice/mIoU/Accuracy/Sensitivity/Specificity/HD95/ASSD 并写入 metrics.json。",
+    "core_modules": [
+      {
+        "name": "C2Seg 主模型",
+        "role": "两阶段主干，定义编码器、BCAM、K-Gate、ASPP 瓶颈和多尺度解码器",
+        "evidence": "nets/C2Seg.py: C2Seg, HybridVisualEncoder, KANDownBlock, UpBlock"
+      },
+      {
+        "name": "HybridVisualEncoder",
+        "role": "混合 CNN+KAN 视觉编码器，输出 5 个尺度特征",
+        "evidence": "nets/C2Seg.py: HybridVisualEncoder, DownBlock, KANDownBlock"
+      },
+      {
+        "name": "BCAM",
+        "role": "双向互补注意力模块，融合视觉特征与 CLIP 文本隐藏表示",
+        "evidence": "nets/C2Seg.py: BCAModule, nets/BCAM.py"
+      },
+      {
+        "name": "K-Gate",
+        "role": "基于 KAN 的注意力门控，用于特征精炼与融合",
+        "evidence": "nets/C2Seg.py: KGate, nets/KGate.py"
+      },
+      {
+        "name": "ASPP",
+        "role": "空洞卷积空间金字塔池合，作为瓶颈特征增强",
+        "evidence": "modules/dilated_conv.py: ASPP, CBR, ASPPConv, ASPPPooling"
+      },
+      {
+        "name": "CLIP 适配与冻结",
+        "role": "加载冻结 CLIP ViT-B/32 文本编码器，提供文本隐藏表示",
+        "evidence": "modules/module_clip.py: load_clip_model, ModifiedResNet, AttentionPool2d, Transformer"
+      },
+      {
+        "name": "Stage I 预训练",
+        "role": "跨模态对比学习，生成 Stage I 检查点用于初始化视觉编码器",
+        "evidence": "pretrain_stage1.py: stage1_settings, _make_stage1_loaders, FullContrastiveBatchSampler, SemanticTeacher, Stage1Heads, stage1_objective"
+      },
+      {
+        "name": "训练与评估入口",
+        "role": "Stage II 训练、保存 best 检查点、独立测试评估和指标报告",
+        "evidence": "train_model.py: make_model, make_optimizer, run_training, launch_pipeline; test_model.py: evaluate_checkpoint, standalone"
+      },
+      {
+        "name": "数据集与采样器",
+        "role": "加载图像/掩码/文本 Excel，构造训练、验证、测试数据加载器",
+        "evidence": "datasets/dataset.py: MedicalDataset, make_loader; datasets/stage1_sampler.py: FullContrastiveBatchSampler"
+      }
+    ],
+    "dependencies": [
+      "Python 3.10+、PyTorch、CUDA（README 安装要求）",
+      "OpenAI CLIP 相关适配代码，仓库内提供模块级实现，但依赖外部 CLIP 权重路径 /CLIP/ViT-B-32.pt",
+      "pandas、PIL、numpy、torch 等常见科学计算依赖",
+      "四个数据集：QaTa-COV19、MosMedData+、CVC-ClinicDB、Kvasir-SEG，每个数据集需按 README 数据根目录结构和 Train/Val/Test 文本 Excel 准备",
+      "训练/评估需要结果目录 results/ 和权重目录 weights/，以及可选的 Stage I 检查点"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：准备四个数据集的图像/掩码/文本 Excel，配置 args.py 或 stage2/config.json，运行 python train_model.py 完成 Stage I 和 Stage II，然后运行 python test_model.py --config <stage2/config.json>。阻碍包括：远程静态摘录未执行代码，无法确认 CLIP 权重路径、数据集路径、依赖版本、Stage I 缓存机制、K-Gate 具体实现细节以及训练/评估是否能在目标环境中成功；README 宣称的指标需要在真实运行和完整数据上验证，不能仅凭仓库文件确认。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "CLIP 权重路径为硬编码默认值 /CLIP/ViT-B-32.pt，且 README 安装说明中未展示完整依赖或权重获取步骤，可能导致运行时找不到模型。",
+        "evidence": [
+          "args.py: CLIP_WEIGHTS_PATH = \"/CLIP/ViT-B-32.pt\"",
+          "README.md: Installation 部分被截断/未完整展示"
+        ],
+        "impact": "若用户未提前放置 CLIP 权重或修改配置，训练/评估可能失败",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "所有结论均来自远程 HEAD 摘录，未执行代码，无法确认运行时行为、训练收敛、指标复现或硬件/显存需求",
+      "部分源码摘录被省略，尤其是 nets/C2Seg.py 后半段、modules/module_clip.py 完整实现、BCAM/K-Gate 内部细节，无法确认这些模块的完整逻辑",
+      "无法确认外部 CLIP 权重文件是否存在、格式是否兼容、是否需要额外下载或转换",
+      "无法确认数据集文件、Excel 格式、文本描述、掩码匹配和数据增强在真实数据上的行为",
+      "无法确认 Stage I 缓存机制、检查点选择和 Stage II 随机状态恢复是否在实际运行中稳定",
+      "无法确认 README 宣称的指标、训练时间和评估协议是否与代码实际输出一致"
+    ],
+    "confidence": 0.45,
+    "version": 3,
+    "generated_at": "2026-12-01T16:45:56.618924"
+  },
+  "2611.33792v1": {
+    "summary": "该仓库是一个 Python 实现仓库，包含 8 个 .py 文件，主要围绕空间转录组/细胞定位图的图构建、拓扑注意力、场域先验、FiLM 解码器和训练脚本。代码结构完整但缺少测试、README 内容为空，且未执行，无法确认是否能复现论文结果。总体判断为 implementation，但需要修复若干接口/依赖/数据假设后才能作为可运行项目。",
+    "repository_kind": "implementation",
+    "architecture": "入口是 trainer_field.py 中的数据加载与训练循环，依赖 build_graph_dens.py 构建图和数据字段，依赖 topo_resampler_field.py 定义 GAT/FFN 编码器与 FiLM 回归头，依赖 topo_field.py 构建密度图、障碍场和拓扑 KL 损失，依赖 gsc_metric.py 计算谱相关性/图谱指标，依赖 topo_edge.py 计算 patch 统计与边的 log_g。数据流为：读取 .h5ad 得到 spot 坐标和表达矩阵，构建 MNN 无向图，加载 ESM2 基因嵌入，通过 GAT 编码器得到节点表示，再经 FiLMHead 回归到基因表达；同时用细胞质心构建密度图和障碍场，通过 topo_kl_from_field 将模型注意力与场域先验对齐。",
+    "call_chain": "trainer_field.py:run_epoch_field / 数据加载 → build_graph_dens.py:slide_to_data_field 构建 Data(x, edge_index, y, pos, cells_xy, slide_hw) → topo_resampler_field.py:GeneFiLMRegressor 编码器 → film_modulation.py:FiLMHead 生成基因条件输出 → topo_field.py:build_density_map_torch / add_density_grads / BarrierNet 生成障碍场 → topo_field.py:topo_kl_from_field 计算拓扑 KL 损失 → gsc_metric.py:compute_gsc_per 计算评估指标。",
+    "core_modules": [
+      {
+        "name": "build_graph_dens.py",
+        "role": "数据加载、图构建、spot 特征与标签组装",
+        "evidence": "build_graph_dens.py:slide_to_data_field, build_mnn_edge_index, load_global_cells_xy_from_geo"
+      },
+      {
+        "name": "topo_resampler_field.py",
+        "role": "图神经网络编码器与基因条件回归头",
+        "evidence": "topo_resampler_field.py:GATFFNBlock, TopoEncoder, GeneFiLMRegressor"
+      },
+      {
+        "name": "film_modulation.py",
+        "role": "FiLM 条件解码器，根据基因嵌入生成 gamma/beta 并回归",
+        "evidence": "film_modulation.py:FiLMHead, FiLMHead_2x, FiLMHead_2x_CA"
+      },
+      {
+        "name": "topo_field.py",
+        "role": "密度图、障碍场、边成本、拓扑 KL 损失",
+        "evidence": "topo_field.py:build_density_map_torch, BarrierNet, edge_cost_from_bmap, topo_kl_from_field"
+      },
+      {
+        "name": "gsc_metric.py",
+        "role": "图谱谱相关性评估与 MNN 图构建辅助",
+        "evidence": "gsc_metric.py:build_mnn_edge_index, edge_index_to_adj, compute_gsc_per"
+      },
+      {
+        "name": "topo_edge.py",
+        "role": "patch 统计、边 log_g 快速计算",
+        "evidence": "topo_edge.py:precompute_patch_stats, log_g_ij_fast, build_edge_log_g_fast"
+      },
+      {
+        "name": "topo_net.py",
+        "role": "带门控的 GAT 变体实现",
+        "evidence": "topo_net.py:GATConvGated, GATv2ConvGated, _FFN"
+      }
+    ],
+    "dependencies": [
+      "Python 运行环境",
+      "PyTorch / PyTorch Geometric",
+      "NumPy, SciPy, scikit-learn, pandas, anndata, geopandas",
+      "torch_scatter",
+      "tqdm（可选，topo_edge.py 有兜底）",
+      "ESM2 基因嵌入文件：Homo_sapiens.GRCh38.gene_symbol_to_embedding_ESM2.pt",
+      "空间转录组 .h5ad 文件与 cellvit seg parquet 文件",
+      "本地数据目录：../hest_data/MEND/、../hest_data/processed_data/、../hest_data/spot_uni_ebd/、../hest_data/spot_conch_ebd/"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：安装依赖、准备 MEND 样本 .h5ad、cellvit seg parquet、ESM2 基因嵌入、spot 特征文件；运行 trainer_field.py 数据加载与训练；再用 gsc_metric.py 计算 GSC。阻碍包括：README 为空、未提供测试、未执行代码、部分函数/类在摘录中未完整展示、trainer_field.py 数据加载部分被截断、依赖路径和样本文件名未公开、GATv2ConvGated 部分代码可能不完整、trainer_field.py 中 batch 循环与 val/test 初始化被截断。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "README.md 为空，无法从仓库说明入口、依赖、数据格式或运行命令。",
+        "evidence": [
+          "README.md"
+        ],
+        "impact": "研究者无法快速判断项目用途和复现步骤",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "trainer_field.py 数据加载与训练循环在摘录中不完整，包含未闭合的 DataLoader 调用、被注释的代码块和可能的截断结构。",
+        "evidence": [
+          "trainer_field.py"
+        ],
+        "impact": "无法确认完整训练脚本是否可直接运行",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "topo_net.py 中 GATv2ConvGated 类在摘录中出现不完整代码，缺少完整 __init__/forward 实现。",
+        "evidence": [
+          "topo_net.py"
+        ],
+        "impact": "可能导致导入或运行失败",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "trainer_field.py 依赖的 topo_resampler_field.py 中存在被注释掉的旧类和可能的未完成代码，无法确认当前激活路径。",
+        "evidence": [
+          "topo_resampler_field.py"
+        ],
+        "impact": "可能存在多版本实现混淆或接口不一致",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "代码依赖外部数据文件和本地路径，未提供数据生成脚本或数据目录说明。",
+        "evidence": [
+          "trainer_field.py",
+          "build_graph_dens.py"
+        ],
+        "impact": "无法在无外部数据时复现训练/评估",
+        "confidence": 1.0
+      },
+      {
+        "severity": "medium",
+        "finding": "topo_edge.py 中 precompute_patch_stats 与 log_g 计算依赖 patch_cells、edge_index、stats 等外部输入，但未在仓库中展示完整调用链或数据来源。",
+        "evidence": [
+          "topo_edge.py"
+        ],
+        "impact": "可能存在输入格式不匹配或边缘情况未处理",
+        "confidence": 0.8
+      },
+      {
+        "severity": "medium",
+        "finding": "gsc_metric.py 中 compute_gsc_per 的完整实现未在摘录中展示，仅看到部分调用和注释。",
+        "evidence": [
+          "gsc_metric.py"
+        ],
+        "impact": "无法确认评估指标的完整性和正确性",
+        "confidence": 0.8
+      },
+      {
+        "severity": "medium",
+        "finding": "trainer_field.py 中未看到完整的验证/测试评估流程，仅看到部分评估代码和注释。",
+        "evidence": [
+          "trainer_field.py"
+        ],
+        "impact": "无法确认验证集、测试集和指标计算是否完整",
+        "confidence": 0.8
+      },
+      {
+        "severity": "low",
+        "finding": "film_modulation.py 中 FiLMHead 的 forward 摘录在 H_u 之后被截断，无法确认完整输出计算。",
+        "evidence": [
+          "film_modulation.py"
+        ],
+        "impact": "可能存在未展示的代码或接口不完整",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "所有文件均为远程静态读取，未执行代码，无法确认运行时行为、训练收敛或论文结果复现。",
+      "部分关键文件的源码摘录被截断，无法确认完整实现。",
+      "无法确认外部数据文件、样本名称、嵌入文件格式和本地路径是否真实存在。",
+      "无法确认 GATv2ConvGated、compute_gsc_per、FiLMHead 完整 forward 等函数是否完整。",
+      "无法确认训练脚本中 val_set/test_set、评估循环和最终指标是否完整。"
+    ],
+    "confidence": 0.7,
+    "version": 3,
+    "generated_at": "2026-12-01T16:46:37.735327"
+  },
+  "2611.40639v1": {
+    "summary": "该仓库是 UniSTEM 的评估发布版本，包含多任务验证器、指标层、链式构建脚本和采样基准数据，但不包含模型权重。源码直接证明了 G1+U4、G2、U1、U2、U3 的评估入口、BAGEL 依赖、相对路径解析和 CPU 指标重算；但模型推理、权重加载、完整基准复现和论文数值复现无法在静态状态下确认。仓库整体可判定为 implementation，但部分评估脚本是占位/未验证实现，尤其 g1_reconstruct_fields.py 显式标记为 stub。",
+    "repository_kind": "implementation",
+    "architecture": "仓库采用“验证器 + 指标层 + 链式构建 + 采样数据”的结构。入口主要是 scripts/run_full_eval_8gpu.sh 启动 8 GPU 评估，先由 shard_manifest.py 切分 G2/U2 清单，再用 g2_validate_standalone.py、u1_validate_standalone.py、u2_validate_standalone.py、u3_coord_validate_standalone.py 并行推理；随后用 g1_u4_validate_standalone.py 做 G1+U4 8 路分片。所有任务都依赖 BAGEL 代码库和模型权重，通过 BAGEL_ROOT、MODEL_PATH、CHECKPOINT、UNISTEM_DATA_ROOT、UNISTEM_OUT 等环境变量配置。评估完成后，scripts/run_metrics.sh 通过 code/metrics 下的纯 Python 指标脚本从已有 metrics.json 重新计算指标。数据流上，manifest 指向 data/ 下的图像和标注，验证器生成预测结果并写入 metrics.json，指标层再汇总为 *_full.json。",
+    "call_chain": "入口：scripts/run_full_eval_8gpu.sh → 环境变量加载 scripts/env.sh → shard_manifest.py 生成 G2/U2 分片 → 并行启动 g2_validate_standalone.py、u1_validate_standalone.py、u2_validate_standalone.py、u3_coord_validate_standalone.py、g1_u4_validate_standalone.py → 每个验证器调用 BAGEL 的 InterleaveInferencer 生成预测 → 输出 metrics.json → scripts/run_metrics.sh → code/metrics/*.py 汇总 *_full.json → scripts/submit_rjob.sh 用于 probe/smoke/full/metrics 作业提交。关键模块：code/eval/g2_validate.py、code/eval/u1_validate.py、code/eval/u2_validate.py、code/eval/u3_validate.py、code/eval/g1_u4_validate.py、code/eval/release_paths.py、code/eval/shard_manifest.py、code/metrics/*.py、code/chain/chain_e2e_build.py。",
+    "core_modules": [
+      {
+        "name": "code/eval/g2_validate.py",
+        "role": "G2 去噪验证主逻辑，包含 DeviceAwareInferencer、PSNR/SSIM 计算和样本指标写入",
+        "evidence": "code/eval/g2_validate.py:DeviceAwareInferencer, code/eval/g2_validate.py:_psnr, code/eval/g2_validate.py:_ssim_gray"
+      },
+      {
+        "name": "code/eval/u1_validate.py",
+        "role": "U1 空位缺陷坐标验证，解析模型 JSON 坐标并计算 precision/recall/F1",
+        "evidence": "code/eval/u1_validate.py:VLMInferencer, code/eval/u1_validate.py:parse_coords_json, code/eval/u1_validate.py:greedy_match"
+      },
+      {
+        "name": "code/eval/u2_validate.py",
+        "role": "U2 晶体结构验证，解析 formula/lattice/orientation 并计算相对误差和角度指标",
+        "evidence": "code/eval/u2_validate.py:parse_structure_json, code/eval/u2_validate.py:structure_score, code/eval/u2_validate.py:lattice_rel_errors"
+      },
+      {
+        "name": "code/eval/u3_validate.py",
+        "role": "U3 位错框检测验证，计算 IoU、PRF 并生成可视化网格",
+        "evidence": "code/eval/u3_validate.py:run_b5_validation, code/eval/u3_validate.py:sweep_iou_thresholds, code/eval/u3_validate.py:greedy_match_boxes"
+      },
+      {
+        "name": "code/eval/g1_u4_validate.py",
+        "role": "G1+U4 双头验证，VAE 生成 DPC 场并同时预测标量 JSON",
+        "evidence": "code/eval/g1_u4_validate.py:G1U4DualInferencer, code/eval/g1_u4_validate.py:validate_manifest"
+      },
+      {
+        "name": "code/eval/release_paths.py",
+        "role": "相对路径解析、任务名映射和 manifest 解析入口",
+        "evidence": "code/eval/release_paths.py, code/eval/release_paths.py::paper_task, code/eval/release_paths.py::task_table"
+      },
+      {
+        "name": "code/eval/shard_manifest.py",
+        "role": "将全量 manifest 切分为多分片，供 8 GPU 并行评估使用",
+        "evidence": "code/eval/shard_manifest.py"
+      },
+      {
+        "name": "code/metrics/*.py",
+        "role": "从 per-sample metrics.json 重新计算全量指标，输出 *_full.json",
+        "evidence": "code/metrics/g1_u4_full_metrics.py, code/metrics/g2_full_metrics.py, code/metrics/u1_full_metrics.py, code/metrics/u2_full_metrics.py, code/metrics/u3_full_metrics.py, code/metrics/compute_tables.py, code/metrics/extract_all.py, code/metrics/dump_eval_metrics.py"
+      },
+      {
+        "name": "code/chain/chain_e2e_build.py",
+        "role": "构建端到端评估链的 manifest，包含 G1+U4/G2 数据准备、去噪恢复、VLM 准备等步骤",
+        "evidence": "code/chain/chain_e2e_build.py:main, code/chain/chain_e2e_build.py:cmd_a1_prepare, code/chain/chain_e2e_build.py:cmd_a1_denoised, code/chain/chain_e2e_build.py:cmd_vlm_prepare"
+      },
+      {
+        "name": "code/tools/sample_benchmark.py",
+        "role": "从完整基准重建采样数据子集，用于发布版本的可运行性验证",
+        "evidence": "code/tools/sample_benchmark.py"
+      }
+    ],
+    "dependencies": [
+      "BAGEL 代码库（BAGEL_ROOT），包含 modeling、data、inferencer 等模块",
+      "BAGEL-7B-MoT 基础权重（MODEL_PATH），包含 llm_config.json、vit_config.json、ae.safetensors、tokenizer.json",
+      "UniSTEM 微调检查点（CHECKPOINT），包含 model.safetensors 或 ema.safetensors",
+      "transformers==4.49.0、tokenizers>=0.20,<0.22、torch>=2.4、numpy>=1.26,<3、Pillow>=10.0、scipy>=1.11、scikit-image==0.25.2、safetensors>=0.4.3、accelerate>=0.33、einops>=0.7、sentencepiece>=0.2.0、PyYAML>=6.0",
+      "UNISTEM_DEPS 可选目录，用于预置 transformers449/ 和 skimage0252/ 到 PYTHONPATH",
+      "数据根目录 UNISTEM_DATA_ROOT，默认 ./data；输出根目录 UNISTEM_OUT，默认 ./runs",
+      "五个 manifest 变量：UNISTEM_MANIFEST_G1_U4、UNISTEM_MANIFEST_G2、UNISTEM_MANIFEST_U1、UNISTEM_MANIFEST_U2、UNISTEM_MANIFEST_U3",
+      "GPU 环境：G1+U4 需要 CUDA；G2/U1/U2/U3 验证器也依赖 BAGEL 推理和 FSDP 相关代码，probe_runtime.sh 检查 CUDA 可用性"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：安装 requirements.txt 依赖，准备 BAGEL 代码库、BAGEL-7B-MoT 权重和 UniSTEM 检查点，设置 BAGEL_ROOT、MODEL_PATH、CHECKPOINT、UNISTEM_DATA_ROOT、UNISTEM_OUT 和五个 manifest 变量，然后运行 scripts/probe_runtime.sh 做环境探针，再运行 scripts/run_full_eval_8gpu.sh 做 8 GPU 评估，最后运行 scripts/run_metrics.sh 生成指标。阻碍包括：仓库不含模型权重；G1+U4 验证器显式要求 CUDA；g1_reconstruct_fields.py 是显式 stub；采样基准数据量较小，指标不能代表论文数值；部分指标依赖内部不存在的 dDPC/iDPC PNG，故重建 SSIM 可能为空；静态分析无法确认权重加载、推理输出和完整基准复现。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "模型权重和完整基准数据未包含，仓库仅提供采样数据和评估代码，无法直接复现论文结果",
+        "evidence": [
+          "README.md:15-17",
+          "README.md:227-229",
+          "requirements.txt"
+        ],
+        "impact": "无法在本仓库内完成端到端论文数值复现",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "g1_reconstruct_fields.py 被显式标记为 TODO stub，当前实现只是按 manifest 系数缩放 DPCDir，而非基于色轮反转的正确重建",
+        "evidence": [
+          "code/eval/g1_reconstruct_fields.py:28-30"
+        ],
+        "impact": "该脚本不应被视为有效的 DPC 场重建实现",
+        "confidence": 1.0
+      },
+      {
+        "severity": "high",
+        "finding": "G1+U4 的重建 SSIM 依赖内部不存在的 dDPC/iDPC PNG，当前 release 中这些字段为 null，指标层会跳过该指标",
+        "evidence": [
+          "README.md:227-229",
+          "code/eval/g1_u4_validate.py"
+        ],
+        "impact": "G1+U4 场重建指标可能不完整或不可用",
+        "confidence": 0.8
+      },
+      {
+        "severity": "medium",
+        "finding": "采样基准数据量较小，G1/U4 共 256 条、G2 383 条、U1 500 条、U2 400 条、U3 300 条，指标仅用于代码验证，不能代表论文数值",
+        "evidence": [
+          "README.md:227-229",
+          "README.md:240-243"
+        ],
+        "impact": "发布版指标不能用于论文结果复现",
+        "confidence": 1.0
+      },
+      {
+        "severity": "medium",
+        "finding": "多个验证器和指标脚本依赖 BAGEL 内部数据管道、transforms、inferencer 和 FSDP 接口，静态检查无法确认这些外部依赖的版本兼容性",
+        "evidence": [
+          "code/eval/g2_validate.py",
+          "code/eval/u1_validate.py",
+          "code/eval/u3_validate.py",
+          "requirements.txt"
+        ],
+        "impact": "安装或运行时可能因 BAGEL 版本、transformers 版本或 CUDA 环境不匹配而失败",
+        "confidence": 0.7
+      },
+      {
+        "severity": "medium",
+        "finding": "scripts/probe_runtime.sh 只检查导入和权重路径，未验证模型推理输出、指标数值或端到端结果",
+        "evidence": [
+          "scripts/probe_runtime.sh"
+        ],
+        "impact": "probe 通过不代表评估结果正确",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "未执行代码，无法确认模型推理、权重加载、生成结果或指标数值是否正确",
+      "未克隆仓库，无法确认完整源码中是否存在未在摘录中展示的实现细节",
+      "无法确认 BAGEL 外部依赖的实际版本兼容性和运行时行为",
+      "无法确认完整基准数据和内部标注文件是否与发布采样数据一致",
+      "无法确认论文数值是否可复现，README 明确说明采样子集指标会与论文不同",
+      "无法确认 g1_reconstruct_fields.py 是否会在后续补充正确实现"
+    ],
+    "confidence": 0.75,
+    "version": 3,
+    "generated_at": "2026-12-01T16:49:33.256414"
+  },
+  "2611.25525v1": {
+    "summary": "MoMDeni 是一个 Python 实现的基于矩的单颗粒 cryo-EM 无初始模型重建工具，包含从 STAR 文件粒子读取、FastPCA 去噪、粒子选择、矩计算、基于球谐/球贝塞尔参数化的 M1-M3 匹配、对称约束重建和命令行管道。仓库包含 9 个 Python 源文件、sphere_rules 数据文件、示例数据和 pyproject.toml，属于 implementation；但由于未执行代码，无法确认其是否能复现论文结果或通过依赖安装。",
+    "repository_kind": "implementation",
+    "architecture": "入口为 src/kam/command_line.py 的 main/denoise_main/select_main/reconstruct_main/fit_main/pipeline_main。数据流通常为：RELION STAR 读取粒子 -> FastPCA 去噪 -> 按 64x64 选择最不拥挤粒子 -> 计算 M1/M2/M3 矩并保存 moments.npz/report.json -> 基于 SphFBParam 的球谐-球贝塞尔参数化、点群不变子空间、shift rings 和 viewing density 做 M1-M3 匹配 -> 输出 MRC 体积。核心模块包括 moments.py（矩基、准备和加载）、volume.py（SphFB 参数化、投影、对称约束）、shift.py（环形平移模型和 M3 梯度）、optimization.py（随机初始化、M2 选择、拟合循环）、particles.py（STAR 读取、去噪、选择）、viewing.py（球面求积和低阶观察方向密度）、utils.py（JSON/MRC/哈希/设备/日志工具）和 command_line.py（管道编排）。",
+    "call_chain": "MoM pipeline particles.star -> particles.RelionParticles 读取 STAR/stack -> particles.denoise_relion_particles 调用 fast-cryoEM-PCA/fle_2d 去噪 -> particles.select_particles 选择最不拥挤粒子 -> moments.prepare_moments 计算 M1/M2/M3 并写入 moments.npz -> optimization/reconstruct 读取 moments -> volume.SphFBParam 建立球谐-球贝塞尔参数化和对称约束 -> shift.ShiftRings 提供 M3 环形平移算子 -> viewing 提供观察方向求积 -> 优化输出 M3/recon.mrc。",
+    "core_modules": [
+      {
+        "name": "src/kam/moments.py",
+        "role": "Steerable Fourier-Bessel 矩的定义、准备、加载和归档",
+        "evidence": "src/kam/moments.py: FBMomentBasis, prepare_moments, load_prepared_moments, M1/M2/M3 公式"
+      },
+      {
+        "name": "src/kam/volume.py",
+        "role": "球谐-球贝塞尔体积参数化、投影、点群不变子空间",
+        "evidence": "src/kam/volume.py: SphFBParam, _rotation, generators, invariant_basis"
+      },
+      {
+        "name": "src/kam/shift.py",
+        "role": "粒子平移环模型、M3 行算子、M3 梯度和 ShiftLaw 拟合记录",
+        "evidence": "src/kam/shift.py: ShiftRings, ShiftLaw, ring_radii, m3_rings, m3_gradients"
+      },
+      {
+        "name": "src/kam/optimization.py",
+        "role": "M1-M3 拟合优化、随机初始化、M2 选择、重建配置和完成记录",
+        "evidence": "src/kam/optimization.py: reconstruct_order, select_m2_start, select_best_fit, M3_MAXITER, MAXITER, N_INIT"
+      },
+      {
+        "name": "src/kam/particles.py",
+        "role": "RELION STAR 读取、FastPCA 去噪、粒子选择和 manifest 生成",
+        "evidence": "src/kam/particles.py: RelionParticles, denoise_relion_particles, select_particles"
+      },
+      {
+        "name": "src/kam/viewing.py",
+        "role": "球面观察方向求积、低阶观察方向密度和投影方向矩阵",
+        "evidence": "src/kam/viewing.py: ViewingGrid, sphere_quadrature, LowDegreeViewingDensity"
+      },
+      {
+        "name": "src/kam/utils.py",
+        "role": "JSON/MRC 输出、哈希、git 提交、设备选择、中心 FFT、运行日志",
+        "evidence": "src/kam/utils.py: save_mrc, centered_fft2, use_device, on_gpu, sha256_file"
+      },
+      {
+        "name": "src/kam/command_line.py",
+        "role": "CLI 入口和管道编排，包含 reconstruct/fit/pipeline/denoise/select 子命令",
+        "evidence": "src/kam/command_line.py: main, reconstruct_main, fit_main, pipeline_main, denoise_main, select_main"
+      }
+    ],
+    "dependencies": [
+      "Python >=3.9",
+      "numpy, scipy, matplotlib, mrcfile, finufft, aspire, torch",
+      "GPU 模式需要 cupy-cuda12x, cufinufft 和 CUDA 构建的 PyTorch",
+      "git submodules fle_2d 和 fast-cryoEM-PCA，需 git clone --recursive",
+      "示例数据：EMPIAR-10081 去噪 MRC 栈、EMPIAR-10017/10028/10073/10081/11005/11618 矩 npz、对应 64x64x64 体积 MRC"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：git clone --recursive，conda 创建 python=3.9 环境，pip install -e . 或 pip install -e \".[gpu]\"，然后运行 MoM reconstruct 或 MoM fit。阻碍包括：未执行代码，无法确认依赖安装、GPU 环境、STAR 文件路径、去噪子模块可用性、moment 归档格式和重建收敛性；README 宣称的 6 个数据集结果需要实际运行才能验证。",
+    "issues": [],
+    "static_limitations": [
+      "所有结论均来自静态远程源码摘录，未执行任何文件，因此无法确认运行时行为、依赖解析、GPU 兼容性或论文结果复现。",
+      "gread 摘录省略了部分函数体，尤其是 shift.py 的 m3_gradients、volume.py 的 SphFBParam 投影/对称实现、moments.py 的部分矩计算和 particles.py 的去噪/选择实现。",
+      "无法确认示例数据、npz 格式、STAR 文件结构和外部子模块版本是否与代码匹配。",
+      "无法确认命令行参数、默认值、设备选择和并发行为在真实输入下的表现。"
+    ],
+    "confidence": 0.0,
+    "version": 3,
+    "generated_at": "2026-12-01T16:50:35.769360"
+  },
+  "2611.25335v1": {
+    "summary": "SEANA 是一个 Python 实现的噪声鲁棒自监督学习视图生成库，核心为可逆方差稳定变换（VST）+ 冻结去噪器 + 噪声重采样，用于生成两个噪声感知 SSL 视图。仓库包含多个数据集实验目录（CIFAR-10、ImageNet-100、BBBC048、fetal ultrasound）、去噪器模块、配置、训练/评估脚本和 API 入口，但未提供测试文件，静态远程检查无法证明运行、复现或论文结果。整体可判定为 implementation，但部分实验入口和关键算法细节在提供的源码摘录中未完整展示，需进一步审阅。",
+    "repository_kind": "implementation",
+    "architecture": "SEANA 的核心是 `seana.py` / `_seana_api.py` 中的 `SEANA` 类：它在训练时拟合一个可逆 VST，将噪声图像映射到稳定空间；在该空间用冻结去噪器估计干净信号；再在 VST 空间重采样噪声，生成两个噪声感知视图。训练流程通常为：加载噪声训练数据 -> 构建 `ViewTreatment` 或 `IsolationTreatment` -> 调用 `treatment.fit()` 拟合 SEANA/VST -> 通过 `treatment(x)` 生成两个视图 -> 送入现有 SSL 编码器和对比/自监督损失 -> 冻结 SEANA 后训练 encoder/projection head -> 冻结 backbone 训练线性探针。评估入口会检查 checkpoint 格式、数据集一致性、探针输入预处理和哈希一致性。多个数据集目录共享 `cifar10.train`、`cifar10.models`、`cifar10.data` 等基础模块，并通过各自 `train.py`、`evaluate.py`、`config.py` 组装实验。",
+    "call_chain": "入口：`python -m <dataset>.train --config <json>` 或 `SEANA` API；数据加载：各数据集 `data.py` / `dataset_archive.py` 生成 manifest/数据集；核心算法：`seana.py` / `_seana_api.py` 的 `SEANA.fit()` 拟合 VST，`denoisers/` 提供 DRUNet/N2N/NSP 去噪；视图生成：`views.py` 的 `ViewTreatment` / `IsolationTreatment` 调用 `SEANA` 生成两个噪声感知视图；训练：`cifar10.train` / `fluorescence_imaging_bbbc048.train` / `imagenet100.train` 等执行 SSL 预训练；评估：`evaluate.py` 按配置加载 backbone/probe 并计算指标。",
+    "core_modules": [
+      {
+        "name": "seana.py / _seana_api.py",
+        "role": "SEANA 核心 API 与 VST 拟合/视图生成",
+        "evidence": "seana.py, _seana_api.py: SEANA class, fit(), forward(), denoise(), fitted, train()"
+      },
+      {
+        "name": "denoisers/",
+        "role": "去噪器实现与 DRUNet 包装",
+        "evidence": "denoisers/__init__.py, denoisers/_n2n_unet.py, denoisers/n2n.py, denoisers/nsp.py"
+      },
+      {
+        "name": "cifar10/",
+        "role": "CIFAR-10 实验入口、数据、模型、探针、训练和评估",
+        "evidence": "cifar10/train.py, cifar10/evaluate.py, cifar10/config.py, cifar10/models.py, cifar10/data.py, cifar10/probe.py, cifar10/views.py"
+      },
+      {
+        "name": "imagenet100/",
+        "role": "ImageNet-100 实验入口、数据、模型、训练和评估",
+        "evidence": "imagenet100/train.py, imagenet100/evaluate.py, imagenet100/config.py, imagenet100/models.py, imagenet100/data.py, imagenet100/views.py"
+      },
+      {
+        "name": "fluorescence_imaging_bbbc048/",
+        "role": "BBBC048 实验入口、数据、模型、探针、训练和评估",
+        "evidence": "fluorescence_imaging_bbbc048/train.py, fluorescence_imaging_bbbc048/evaluate.py, fluorescence_imaging_bbbc048/config.py, fluorescence_imaging_bbbc048/models.py, fluorescence_imaging_bbbc048/data.py, fluorescence_imaging_bbbc048/views.py"
+      },
+      {
+        "name": "fetal_ultrasound/",
+        "role": "胎儿超声实验入口、数据、探针、训练和评估",
+        "evidence": "fetal_ultrasound/train.py, fetal_ultrasound/evaluate.py, fetal_ultrasound/config.py, fetal_ultrasound/data.py, fetal_ultrasound/views.py, fetal_ultrasound/probe.py"
+      },
+      {
+        "name": "denoiser_oracle_isolation_experiments/",
+        "role": "去噪器/奥秘对照实验入口，复用 CIFAR 训练引擎",
+        "evidence": "denoiser_oracle_isolation_experiments/train.py, views.py, config.py"
+      },
+      {
+        "name": "noise_invariance_analysis/",
+        "role": "噪声不变性分析，冻结 backbone 特征分解",
+        "evidence": "noise_invariance_analysis/analyze.py, metrics.py, config.py"
+      },
+      {
+        "name": "examples/ssl_pipeline.py",
+        "role": "LightlySSL 示例入口，展示 SEANA 拟合与视图生成",
+        "evidence": "examples/ssl_pipeline.py"
+      }
+    ],
+    "dependencies": [
+      "Python 3.10+",
+      "PyTorch / torchvision",
+      "LightlySSL / lightly",
+      "DeepInverse（用于内置 DRUNet）",
+      "numpy, pillow, datasets, pyarrow, huggingface-hub",
+      "uv 包管理与依赖文件：requirements.txt, requirements-bbbc048.txt, requirements-imagenet100.txt, requirements-colab.txt",
+      "Git LFS（用于 fetal_ultrasound 数据集）",
+      "uv run（部分实验使用）",
+      "外部数据：CIFAR-10、ImageNet-100、BBBC048、FETAL_PLANES_DB 数据集归档",
+      "DRUNet 权重首次使用时下载"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：安装依赖后，先用 `uv run --no-sync python -m fluorescence_imaging_bbbc048.dataset_archive extract --archive fluorescence_imaging_bbbc048/dataset/bbbc048_merged_v1.zip --output data/bbbc048` 或 fetal 数据集的 `git lfs pull` 提取数据；然后用对应 `configs/*.json` 运行 `python -m fluorescence_imaging_bbbc048.train --config ... --output-dir ...`。但仓库未提供测试文件，静态证据不能确认训练、评估、去噪器下载、数据集解压、VST 拟合、SSL 收敛或论文指标可复现。需要进一步执行或提供完整源码以确认。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "多个实验入口依赖外部数据集和 DRUNet 权重，未在仓库中包含完整数据或权重；README 命令中使用 `uv run`、Git LFS、`dataset_archive extract` 等，环境与数据准备复杂。",
+        "evidence": [
+          "fetal_ultrasound/dataset/fetal_planes_native192_v1.zip",
+          "fluorescence_imaging_bbbc048/dataset/bbbc048_merged_v1.zip",
+          "README.md: 提及 DRUNet weights are downloaded on first use"
+        ],
+        "impact": "复现需要额外下载数据和模型，可能因网络、许可或版本差异失败。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "medium",
+        "finding": "不同数据集配置中 `sigma_vst`、`sigma_d`、`view_order`、`probe_preprocessing` 等关键参数差异较大，README 宣称的默认值和实际 JSON 配置需要逐个核对；静态摘录未覆盖全部配置文件。",
+        "evidence": [
+          "fluorescence_imaging_bbbc048/configs/README.md",
+          "fetal_ultrasound/configs/README.md",
+          "configs/cifar10/resnet18.json",
+          "configs/imagenet100/resnet18.json"
+        ],
+        "impact": "若按 README 默认值运行，可能与实际配置不一致，导致结果不可比。",
+        "confidence": 0.7
+      },
+      {
+        "severity": "low",
+        "finding": "README 中存在明显拼写错误 `Try the Cola`，可能影响文档可读性，但不影响代码行为。",
+        "evidence": [
+          "README.md: 提及 Try the Cola"
+        ],
+        "impact": "文档质量问题。",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "仅通过 gread 远程 HEAD 摘录分析，未克隆仓库、未执行代码，无法确认运行时行为、训练收敛、指标真实性或论文结果可复现。",
+      "部分关键文件内容在源码摘录中被省略，无法确认完整实现。",
+      "无法确认依赖版本、硬件、显存、随机种子、数据预处理和外部权重下载的实际兼容性。",
+      "无法确认 `SEANA` 内部 VST 拟合、噪声重采样、去噪器调用和视图生成的具体数学实现。",
+      "无法确认 `cifar10/evaluate.py`、`fluorescence_imaging_bbbc048/evaluate.py`、`fetal_ultrasound/evaluate.py` 在真实数据上的评估流程是否稳定。"
+    ],
+    "confidence": 0.7,
+    "version": 3,
+    "generated_at": "2026-12-01T16:50:45.820071"
   }
 }
