@@ -272,7 +272,7 @@ def main() -> int:
         return 0
 
     papers = B.load_json(B.PAPERS)["database"]
-    translations = B.load_translations()
+    translations, cleared_fields = B.load_translations_with_audit()
     code_summaries = B.load_json(B.CODE_SUMMARIES)
     index = B.result_index()
     B.EXPLAINERS.mkdir(parents=True, exist_ok=True)
@@ -281,6 +281,12 @@ def main() -> int:
     manifest = B.load_json(B.MANIFEST) if B.MANIFEST.exists() else {"entries": {}, "failures": {}}
     manifest.setdefault("entries", {})
     manifest.setdefault("failures", {})
+    # 清洗审计立即落盘（#631 N2）：本工具由每日流水线 capture_output 调用，
+    # stdout 告警会被丢弃；且 write_manifest 按 pid 逐篇重写，审计先落盘
+    # 才不会被后续重写覆盖丢失。
+    if B.record_cleared_translations(manifest, cleared_fields):
+        manifest["updated_at"] = B.now()
+        B.MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
 
     by_id = {p["arxiv_id"]: p for p in papers}
     if args.pid:

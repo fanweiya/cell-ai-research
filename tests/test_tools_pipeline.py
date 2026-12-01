@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -248,11 +250,103 @@ class LoadTranslationsWrapperTests(unittest.TestCase):
                 B.load_translations()
 
     def test_call_sites_use_wrapper(self):
-        # 两处调用点必须走包装器（清洗路径），改回 load_json 直读即失败。
-        self.assertIn("B.load_translations()", Path(agent_explainers.__file__).read_text(encoding="utf-8"))
+        # 两处调用点必须走带审计的包装器（清洗路径），改回 load_json 直读即失败。
+        self.assertIn("B.load_translations_with_audit()", Path(agent_explainers.__file__).read_text(encoding="utf-8"))
         build_src = Path(B.__file__).read_text(encoding="utf-8")
-        self.assertIn("translations = load_translations()", build_src)
+        self.assertIn("translations, cleared_fields = load_translations_with_audit()", build_src)
         self.assertNotIn("load_json(TRANSLATIONS)", build_src)
+
+    def test_wrapper_returns_cleared_audit_and_stays_silent(self):
+        # #631 N2：被清空字段须经 cleared 结构化返回供调用方落 manifest；
+        # 包装器本身不再打印第二条 WARN（全仓只留 generate_index 一处）。
+        payload = {"2611.25525v1": {"abstract_zh": self.QUOTA_TEXT}}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self._patched_cache(tmp, payload):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    data, cleared = B.load_translations_with_audit()
+        self.assertEqual(data["2611.25525v1"]["abstract_zh"], "")
+        self.assertEqual(cleared, ["2611.25525v1:abstract_zh"])
+        self.assertNotIn("[WARN]", out.getvalue())
+
+    def test_generate_index_load_translations_warns_exactly_once(self):
+        # #631 N2：generate_index._load_translations 是唯一 WARN 入口，
+        # 同一次清洗不得在两个文件里各打一条同义告警。
+        payload = {"2611.25525v1": {"abstract_zh": self.QUOTA_TEXT}}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self._patched_cache(tmp, payload):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    generate_index._load_translations()
+        self.assertEqual(out.getvalue().count("[WARN]"), 1)
+
+    def test_record_cleared_translations_lands_in_manifest(self):
+        # #631 N2：审计并入 manifest 独立键、落盘回读仍在（自动化路径
+        # capture_output 丢弃 stdout，只认盘上 manifest）；重复上报不堆叠。
+        manifest = {"entries": {}, "failures": {}}
+        changed = B.record_cleared_translations(
+            manifest, ["2611.25525v1:abstract_zh", "2611.25525v1:title_zh"])
+        self.assertEqual(changed, ["2611.25525v1"])
+        record = manifest["translation_cleared"]["2611.25525v1"]
+        self.assertEqual(sorted(record["fields"]), ["abstract_zh", "title_zh"])
+        self.assertIn("at", record)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            reloaded = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            reloaded["translation_cleared"]["2611.25525v1"]["fields"], record["fields"])
+        self.assertEqual(
+            B.record_cleared_translations(manifest, ["2611.25525v1:abstract_zh"]), [])
+        self.assertEqual(B.record_cleared_translations(manifest, []), [])
+
+
+class SharedTranslationQualityTests(unittest.TestCase):
+    """回归 #631 N3/N5：供应商错误判定只有 translation_quality 一份实现，
+    generate_index 与 validate_translations 必须用同一份，不许再出现
+    手工同步的第二份（兜底副本曾与主实现漂移且缺 isinstance 守卫）。"""
+
+    CORPUS = [
+        ("近 7 天免费额度已用完，预计11月28日恢复。开通订阅畅享更多额度。", True),
+        ("基于豆包大模型的细胞图像分割方法", False),
+        ("面向会员制众包标注平台的细胞图像标注质量控制方法", False),
+        ("Your quota is insufficient, please check your subscription status.", True),
+        ("代码见 https://github.com/example/repo，实验效果显著提升", False),
+        ("代码与演示见 https://a.com/pay-x 与 https://b.com/pay-y 两个页面", False),
+        ("详情见 https://www.doubao.com/chat 与 https://example.com/pay 页面", True),
+        ("", False),
+        (123, False),
+        (None, False),
+    ]
+
+    def test_all_entry_points_use_the_single_implementation(self):
+        import translation_quality
+        import validate_translations
+        self.assertIs(generate_index._looks_like_provider_error,
+                      translation_quality.looks_like_provider_error)
+        self.assertIs(generate_index._is_usable_translation,
+                      translation_quality.is_usable_translation)
+        self.assertIs(validate_translations._looks_like_provider_error,
+                      translation_quality.looks_like_provider_error)
+        self.assertIs(validate_translations._is_usable_translation,
+                      translation_quality.is_usable_translation)
+
+    def test_validator_and_pipeline_agree_on_corpus(self):
+        import validate_translations
+        for text, expected in self.CORPUS:
+            self.assertEqual(
+                validate_translations._looks_like_provider_error(text), expected, text)
+            self.assertEqual(
+                generate_index._looks_like_provider_error(text), expected, text)
+
+    def test_validator_reports_non_string_fields_instead_of_crashing(self):
+        # 旧兜底副本缺 isinstance 守卫：title_zh 为 list 时 TypeError 崩溃，
+        # 而不是把该条报为不合格。
+        import validate_translations
+        problems = validate_translations.validate(
+            {"2611.25525v1": {"title_zh": ["不是字符串"]}})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("title_zh", problems[0])
 
 
 if __name__ == "__main__":

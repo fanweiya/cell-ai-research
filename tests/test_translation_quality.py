@@ -237,6 +237,27 @@ class ProviderErrorTextTests(unittest.TestCase):
         self.assertEqual(data["2611.25525v1"]["key_points_zh"], "")
         self.assertTrue(data["2611.25525v1"]["abstract_zh"].startswith("这是一段正常"))
 
+    def test_legit_multiple_urls_each_with_one_weak_marker_are_not_provider_error(self):
+        # 回归 #631 N1：URL 弱标记须按概念组计数、跨 URL 只计组不计次数；
+        # 旧实现按「每 URL × 每标记」累加出现次数，两个合法链接各含一个
+        # 同组弱标记（合计出现 2 次）即被判报错页。
+        for text in (
+            "代码与演示见 https://a.com/pay-x 与 https://b.com/pay-y 两个页面",
+            "代码见 https://github.com/doubao-lab/a 与 https://github.com/x/doubao-b 两个仓库",
+        ):
+            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+
+    def test_legit_single_url_with_two_weak_markers_same_group_is_not_provider_error(self):
+        # 回归 #631 N1：单个 URL 同时含 /pay 与 /pricing 属同一概念组，只算一组。
+        text = "工具的付费说明见 https://example.com/pay/pricing 页面，代码开源免费使用"
+        self.assertFalse(generate_index._looks_like_provider_error(text))
+
+    def test_urls_with_weak_markers_from_two_groups_are_provider_error(self):
+        # 两个不同 URL 弱概念组（产品域名 + 付费路径）同时命中仍须判定，
+        # 防止把 URL 弱标记整体删掉或改成永不触发也全绿。
+        text = "详情见 https://www.doubao.com/chat 与 https://example.com/pay 页面"
+        self.assertTrue(generate_index._looks_like_provider_error(text))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,62 +21,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TRANSLATIONS = ROOT / "data" / "translations.json"
 
-try:
-    sys.path.insert(0, str(ROOT))
-    from generate_index import _is_usable_translation, _looks_like_provider_error
-except Exception:  # 未装依赖时用本地同款判定兜底，不静默跳过校验
-    import re
-
-    # 与 generate_index 同款判定（强/弱标记分层，见 generate_index 注释与 #631）。
-    _PROVIDER_ERROR_STRONG_MARKERS = [
-        "额度已用完", "额度耗尽", "免费额度", "开通订阅", "订阅畅享",
-        "开通豆包", "豆包订阅", "余额不足", "请充值",
-        "rate limit", "too many requests", "service unavailable",
-        "upgrade your plan",
-    ]
-    _PROVIDER_ERROR_WEAK_MARKER_GROUPS = [
-        ("豆包", "doubao"),
-        ("会员",),
-        ("quota",),
-        ("subscription",),
-        ("insufficient",),
-    ]
-    _SUSPICIOUS_URL_STRONG_MARKERS = [
-        "member/subscription", "/subscribe",
-        "com_quota_cost", "custom_tracing", "subs_purchase", "trigger_scene",
-        "quota_limit", "quota_cost",
-    ]
-    _SUSPICIOUS_URL_WEAK_MARKERS = [
-        "doubao", "/pricing", "/pay",
-    ]
-    _URL_RE = re.compile(r"https?://\S+")
-
-    def _looks_like_provider_error(text):
-        if not isinstance(text, str) or not text:
-            return False
-        lowered = text.lower()
-        if any(m.lower() in lowered for m in _PROVIDER_ERROR_STRONG_MARKERS):
-            return True
-        weak_hits = sum(
-            1
-            for group in _PROVIDER_ERROR_WEAK_MARKER_GROUPS
-            if any(m.lower() in lowered for m in group)
-        )
-        url_weak_hits = 0
-        for url in _URL_RE.findall(text):
-            url_lowered = url.lower()
-            if any(m in url_lowered for m in _SUSPICIOUS_URL_STRONG_MARKERS):
-                return True
-            url_weak_hits += sum(
-                1 for m in _SUSPICIOUS_URL_WEAK_MARKERS if m in url_lowered
-            )
-        return weak_hits >= 2 or url_weak_hits >= 2
-
-    def _is_usable_translation(text, min_chinese=10):
-        return (
-            len(re.findall(r"[\u4e00-\u9fff]", text or "")) >= min_chinese
-            and not _looks_like_provider_error(text)
-        )
+sys.path.insert(0, str(ROOT))
+# 判定逻辑只有 translation_quality 一份（零第三方依赖，任何环境可导入）；
+# 此处不再自带兜底副本——副本与主实现会漂移，且旧兜底缺 isinstance
+# 守卫、非字符串字段会 TypeError 崩溃（#631 N3/N5）。导入失败即仓库
+# 不完整，让它响亮报错退出，不要带一份可能过时的复制品继续校验。
+from translation_quality import (  # noqa: E402
+    is_usable_translation as _is_usable_translation,
+    looks_like_provider_error as _looks_like_provider_error,
+)
 
 
 def _load_at_ref(ref: str) -> dict:

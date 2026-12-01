@@ -30,6 +30,7 @@ from collections import Counter
 from PIL import Image
 from evidence_export import export_evidence
 from text_render import render_prose
+import translation_quality
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
@@ -159,73 +160,22 @@ def _has_meaningful_chinese(text):
     return len(re.findall(r"[\u4e00-\u9fff]", text or "")) >= 10
 
 
-# 供应商错误提示特征：额度耗尽/订阅推销/服务不可用等非翻译文本。
-# 命中即视为翻译失败，绝不能写入缓存或展示（见 #399/#403）。
-# 强标记是供应商话术的特异短语，正常译文不会出现，单个命中即判定；
-# 弱标记（产品名/通用词）可能出现在合法译文里——如标题提到豆包模型、
-# 会员制平台、计费 quota——必须至少两个不同概念组同时命中才判定，
-# 避免裸子串误杀合法标题（#631）。
-_PROVIDER_ERROR_STRONG_MARKERS = [
-    "额度已用完", "额度耗尽", "免费额度", "开通订阅", "订阅畅享",
-    "开通豆包", "豆包订阅", "余额不足", "请充值",
-    "rate limit", "too many requests", "service unavailable",
-    "upgrade your plan",
-]
-# 弱标记按概念分组计数：豆包与 doubao 是同一产品的中英写法，合法标题
-# 常中英并记，只能算一组，不能重复计数凑满阈值。
-_PROVIDER_ERROR_WEAK_MARKER_GROUPS = [
-    ("豆包", "doubao"),
-    ("会员",),
-    ("quota",),
-    ("subscription",),
-    ("insufficient",),
-]
-# 译文里允许出现项目链接（GitHub、HuggingFace、项目主页等），只有订阅/付费/
-# 额度类链接才是供应商错误文本的特征（如 #399 的豆包订阅链接，含追踪参数）。
-# 强标记是付费漏斗/追踪参数，特异性高，单个命中即判定；弱标记（产品域名、
-# /pay、/pricing 路径段）可能出现在合法项目链接里，须至少两个同时命中才判定。
-_SUSPICIOUS_URL_STRONG_MARKERS = [
-    "member/subscription", "/subscribe",
-    "com_quota_cost", "custom_tracing", "subs_purchase", "trigger_scene",
-    "quota_limit", "quota_cost",
-]
+# 供应商错误文本判定（强/弱标记分层、概念组计数，见 #399/#403/#631）
+# 已收敛到 translation_quality 单一实现（零第三方依赖），本文件与
+# tools/validate_translations 共用同一份，不再各存副本（#631 N3/N5）。
+# 以下保留旧名别名，兼容本文件既有调用点与测试。
+_PROVIDER_ERROR_STRONG_MARKERS = translation_quality.PROVIDER_ERROR_STRONG_MARKERS
+_PROVIDER_ERROR_WEAK_MARKER_GROUPS = translation_quality.PROVIDER_ERROR_WEAK_MARKER_GROUPS
+_SUSPICIOUS_URL_STRONG_MARKERS = translation_quality.SUSPICIOUS_URL_STRONG_MARKERS
 _SUSPICIOUS_URL_WEAK_MARKERS = [
-    "doubao", "/pricing", "/pay",
+    marker
+    for group in translation_quality.SUSPICIOUS_URL_WEAK_MARKER_GROUPS
+    for marker in group
 ]
-_URL_RE = re.compile(r"https?://\S+")
+_URL_RE = translation_quality._URL_RE
 
-
-def _looks_like_provider_error(text):
-    """识别供应商额度/订阅/服务异常提示文本，而非正常翻译。"""
-    if not isinstance(text, str) or not text:
-        return False
-    lowered = text.lower()
-    if any(marker.lower() in lowered for marker in _PROVIDER_ERROR_STRONG_MARKERS):
-        return True
-    weak_hits = sum(
-        1
-        for group in _PROVIDER_ERROR_WEAK_MARKER_GROUPS
-        if any(marker.lower() in lowered for marker in group)
-    )
-    url_weak_hits = 0
-    for url in _URL_RE.findall(text):
-        url_lowered = url.lower()
-        if any(marker in url_lowered for marker in _SUSPICIOUS_URL_STRONG_MARKERS):
-            return True
-        url_weak_hits += sum(
-            1 for marker in _SUSPICIOUS_URL_WEAK_MARKERS if marker in url_lowered
-        )
-    return weak_hits >= 2 or url_weak_hits >= 2
-
-
-def _is_usable_translation(text, min_chinese=10):
-    """缓存复用/入库前的可用性判定：有足量中文且不是供应商错误文本。"""
-    if not isinstance(text, str):
-        return False
-    return (
-        len(re.findall(r"[\u4e00-\u9fff]", text or "")) >= min_chinese
-        and not _looks_like_provider_error(text)
-    )
+_looks_like_provider_error = translation_quality.looks_like_provider_error
+_is_usable_translation = translation_quality.is_usable_translation
 
 
 def _translate_text(text):
@@ -752,30 +702,32 @@ def translate_and_summarize(papers, translations, force=False):
 # ============================================================
 # Cache I/O
 # ============================================================
+def _load_translations_detailed():
+    """读缓存并清洗，返回 (data, cleared)：cleared 是被清空的
+    「pid:field」列表，供调用方做审计留痕（#631 N2）；本函数不打印
+    告警，避免与调用方的审计/告警重复。本文件内的 _load_translations
+    是唯一打印 WARN 的入口。"""
+    if not TRANSLATIONS_CACHE.exists():
+        return {}, []
+    try:
+        with open(TRANSLATIONS_CACHE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}, []
+    if not isinstance(data, dict):
+        return {}, []
+    cleared = translation_quality.clean_translation_cache(data)
+    return data, cleared
+
+
 def _load_translations():
     """读缓存。供应商错误文本（如额度耗尽提示）不可能是有效翻译：
     读入时直接清空该字段并告警，调用方会按正常流程重译该篇（见 #399/#403）。"""
-    if TRANSLATIONS_CACHE.exists():
-        try:
-            with open(TRANSLATIONS_CACHE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            return {}
-        if not isinstance(data, dict):
-            return {}
-        cleared = []
-        for pid, entry in data.items():
-            if not isinstance(entry, dict):
-                continue
-            for field in ("title_zh", "abstract_zh", "key_points_zh"):
-                if _looks_like_provider_error(entry.get(field, "")):
-                    entry[field] = ""
-                    cleared.append(f"{pid}:{field}")
-        if cleared:
-            print(f"  [WARN] 缓存中有 {len(cleared)} 条供应商错误文本，已清空待重译："
-                  f"{', '.join(cleared[:10])}")
-        return data
-    return {}
+    data, cleared = _load_translations_detailed()
+    if cleared:
+        print(f"  [WARN] 缓存中有 {len(cleared)} 条供应商错误文本，已清空待重译："
+              f"{', '.join(cleared[:10])}")
+    return data
 
 
 def _save_translations(translations):

@@ -71,18 +71,21 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def load_translations():
-    """读翻译缓存，走 generate_index 的清洗口径（#587）。
+def load_translations_with_audit():
+    """读翻译缓存，走 generate_index 的清洗口径（#587），返回
+    (cleaned, cleared)：cleared 是被清洗清空的「pid:field」列表，
+    调用方须经 record_cleared_translations 落进 manifest 审计（#631 N2）。
 
     供应商错误文本（如额度耗尽/订阅引导）读入即清空，不进入材料包与
-    manifest 的 title_zh。清洗规则只有 generate_index._load_translations
-    一份，此处不重写；导入失败时直接报错，不静默回退到原始缓存。
+    manifest 的 title_zh。清洗规则只有 generate_index 一份，此处不重写；
+    导入失败时直接报错，不静默回退到原始缓存。
 
     缓存文件缺失/不可解析/顶层非 dict 时同样直接报错（#633）：
     generate_index._load_translations 对这些情况返回 {} 是它自身
     「尚无缓存、待重译」的语义，图解工具没有重译环节，拿到 {} 只会
     静默生成空标题页面并把空标题写进 manifest，故此处先行校验。
-    被清洗清空的字段全量打印告警，作为审计留痕（#631）。
+    本函数不打印告警：全仓只保留 generate_index._load_translations
+    一处 WARN，审计走 manifest 落盘，不靠 stdout（#631 N2）。
     """
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
@@ -108,19 +111,43 @@ def load_translations():
         raise RuntimeError(
             f"翻译缓存顶层不是对象：{cache}；拒绝静默按空缓存生成页面"
         )
-    cleaned = generate_index._load_translations()
-    cleared = []
-    for pid, entry in raw.items():
-        if not isinstance(entry, dict):
-            continue
-        cleaned_entry = cleaned.get(pid, {})
-        for field in ("title_zh", "abstract_zh", "key_points_zh"):
-            if entry.get(field) and not cleaned_entry.get(field):
-                cleared.append(f"{pid}:{field}")
-    if cleared:
-        print(f"  [WARN] 翻译缓存有 {len(cleared)} 条供应商错误文本已被清洗清空："
-              f"{', '.join(cleared)}")
+    return generate_index._load_translations_detailed()
+
+
+def load_translations():
+    """load_translations_with_audit 的兼容包装：只取清洗后的缓存。"""
+    cleaned, _cleared = load_translations_with_audit()
     return cleaned
+
+
+def record_cleared_translations(manifest: dict, cleared: list) -> list:
+    """把被清洗清空的字段并入 manifest 的 translation_cleared 审计表，
+    返回本次新记录到的 pid 列表（无新记录返回 []）。
+
+    审计必须落盘（#631 N2）：每日流水线以 capture_output 方式调用
+    agent_explainers，stdout 告警会被丢弃，manifest 是唯一会被回看的
+    持久记录。不写进 failures：failures[pid] 会在该篇生成成功时被清掉、
+    审计会跟着消失；字段被清是缓存层面的事实，与单篇生成成败无关，
+    故用独立键留存。调用方在有新记录时须立即把 manifest 写回文件，
+    不能等单篇生成完成才写——无待生成任务时也要留痕。
+    """
+    if not cleared:
+        return []
+    audit = manifest.setdefault("translation_cleared", {})
+    stamp = now()
+    by_pid: dict[str, list] = {}
+    for item in cleared:
+        pid, _, field = item.rpartition(":")
+        by_pid.setdefault(pid, []).append(field)
+    changed = []
+    for pid, fields in by_pid.items():
+        record = audit.setdefault(pid, {"fields": [], "at": stamp})
+        new_fields = [f for f in fields if f not in record["fields"]]
+        if new_fields:
+            record["fields"].extend(new_fields)
+            record["at"] = stamp
+            changed.append(pid)
+    return changed
 
 
 def squash(value) -> str:
@@ -628,7 +655,7 @@ def main() -> int:
         return 0
 
     papers = load_json(PAPERS)["database"]
-    translations = load_translations()
+    translations, cleared_fields = load_translations_with_audit()
     code_summaries = load_json(CODE_SUMMARIES)
     index = result_index()
 
@@ -641,6 +668,10 @@ def main() -> int:
         manifest = {"entries": {}, "failures": {}}
     manifest.setdefault("entries", {})
     manifest.setdefault("failures", {})
+    # 清洗审计立即落盘（#631 N2）：不依赖后面是否有单篇生成写 manifest。
+    if not args.dry_run and record_cleared_translations(manifest, cleared_fields):
+        manifest["updated_at"] = now()
+        MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
 
     by_id = {p["arxiv_id"]: p for p in papers}
     if args.pid:
