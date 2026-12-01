@@ -64,6 +64,32 @@ _URL_RE = re.compile(r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
 # 缓存中会被清洗检查的译文字段。
 TRANSLATION_FIELDS = ("title_zh", "abstract_zh", "key_points_zh")
 
+# 核心要点的四个固定标签（与 generate_index 的生成提示词一致）。结构校验
+# 只此一份：生成端质量门与入库前校验共用，避免两处口径漂移。
+KEY_POINT_LABELS = ("问题与价值", "方法创新", "实验结论", "局限与应用")
+_KEY_POINT_MARKER_RE = re.compile(
+    r"([1-4])[.、]\s*(问题与价值|方法创新|实验结论|局限与应用)\s*[：:]")
+
+
+def key_points_structure_issue(text):
+    """核心要点结构校验：四个标签须在全文（含句中）恰好各出现一次、
+    编号与顺序与规定一致。合格返回 ""，不合格返回问题描述。
+
+    只数行首编号会漏掉句中重复标签：2611.35983v1 的 key_points_zh 曾被
+    拼进一段残缺的重复开头（「…本文以1. 问题与价值：…」），行首计数仍是
+    4 条、校验放行，公开页要点首条断成残句（#676）。空值/非字符串不在
+    此处判，由调用方按各自语义处理（生成端判不合格、校验端跳过空字段）。
+    """
+    if not isinstance(text, str) or not text.strip():
+        return ""
+    markers = _KEY_POINT_MARKER_RE.findall(text)
+    if len(markers) != len(KEY_POINT_LABELS):
+        return f"要点标签应恰好 {len(KEY_POINT_LABELS)} 个，实测 {len(markers)} 个"
+    for index, (number, label) in enumerate(markers):
+        if int(number) != index + 1 or label != KEY_POINT_LABELS[index]:
+            return "要点标签编号或顺序与规定不一致"
+    return ""
+
 
 def looks_like_provider_error(text):
     """识别供应商额度/订阅/服务异常提示文本，而非正常翻译。"""

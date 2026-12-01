@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -147,6 +148,35 @@ def record_cleared_translations(manifest: dict, cleared: list) -> list:
             record["fields"].extend(new_fields)
             record["at"] = stamp
             changed.append(pid)
+    return changed
+
+
+def write_manifest_atomic(manifest: dict) -> None:
+    """与 agent_explainers.write_manifest 同纪律：tmp 文件写完再
+    os.replace 原子替换，避免写一半被杀留下截断的 manifest.json
+    让下次 load_json 直接崩溃（#666）。"""
+    tmp_path = MANIFEST.with_name(MANIFEST.name + ".tmp")
+    tmp_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp_path, MANIFEST)
+
+
+def persist_cleared_translations(cleared: list) -> list:
+    """把清洗审计按 write_manifest 同纪律落盘（#666）：先读盘上最新版
+    manifest 再合并 translation_cleared，tmp 写 + os.replace 原子替换，
+    返回本次新记录到的 pid 列表。
+
+    两处 main 此前直接把启动时加载的旧快照 write_text 回盘：两个图解
+    工具的进程锁是不同文件、可交叉并发，旧快照会覆盖对方在此期间
+    写入的 entries/failures；且 write_text 非原子，写一半被杀会留下
+    截断文件。故审计落盘一律走本函数，不再由调用方拿旧快照直写。
+    """
+    fresh = load_json(MANIFEST) if MANIFEST.exists() else {"entries": {}, "failures": {}}
+    fresh.setdefault("entries", {})
+    fresh.setdefault("failures", {})
+    changed = record_cleared_translations(fresh, cleared)
+    if changed:
+        fresh["updated_at"] = now()
+        write_manifest_atomic(fresh)
     return changed
 
 
@@ -662,16 +692,18 @@ def main() -> int:
     EXPLAINERS.mkdir(parents=True, exist_ok=True)
     BRIEF.mkdir(parents=True, exist_ok=True)
 
+    # 清洗审计立即落盘（#631 N2）：不依赖后面是否有单篇生成写 manifest。
+    # 落盘走 persist_cleared_translations（读盘最新版合并 + 原子替换，
+    # #666），之后再加载内存快照，保证快照含刚落盘的审计与并发写入。
+    if not args.dry_run:
+        persist_cleared_translations(cleared_fields)
+
     if MANIFEST.exists():
         manifest = load_json(MANIFEST)
     else:
         manifest = {"entries": {}, "failures": {}}
     manifest.setdefault("entries", {})
     manifest.setdefault("failures", {})
-    # 清洗审计立即落盘（#631 N2）：不依赖后面是否有单篇生成写 manifest。
-    if not args.dry_run and record_cleared_translations(manifest, cleared_fields):
-        manifest["updated_at"] = now()
-        MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
 
     by_id = {p["arxiv_id"]: p for p in papers}
     if args.pid:
@@ -757,7 +789,7 @@ def main() -> int:
                 }
                 manifest["failures"].pop(pid, None)
                 manifest["updated_at"] = now()
-                MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+                write_manifest_atomic(manifest)
             print(f"    {pid} 完成 {time.time() - began:.0f}s  {words} 字  修复 {repairs} 次", flush=True)
             return True
         except Exception as error:
@@ -765,7 +797,7 @@ def main() -> int:
                 failures += 1
                 manifest["failures"][pid] = {"at": now(), "error": str(error)[:800]}
                 manifest["updated_at"] = now()
-                MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+                write_manifest_atomic(manifest)
             print(f"    {pid} 失败：{type(error).__name__}: {error}", file=sys.stderr, flush=True)
             return False
 
