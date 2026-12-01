@@ -257,6 +257,13 @@ def _numeric_tokens(text):
     from decimal import Decimal, InvalidOperation
 
     text = (text or "").replace(r"\%", "%").replace("％", "%")
+    # 千位分组只改变书写形式：10,004 与 10004 表示同一数值。
+    grouped_number_pattern = re.compile(
+        r"(?<![\d,])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\d,])"
+    )
+    text = grouped_number_pattern.sub(
+        lambda match: match.group(0).replace(",", ""), text
+    )
     # 章节/步骤编号允许自然译为“第一阶段”“图二”，不属于实验数值。
     text = re.sub(
         r"\b(?:stage|step|phase|figure|fig\.?|table|section|equation|eq\.?)\s*\d+\b",
@@ -277,17 +284,33 @@ def _numeric_tokens(text):
         "万": Decimal("10000"),
         "亿": Decimal("100000000"),
     }
-    number_pattern = re.compile(r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)")
+    number_source = r"\d+(?:\.\d+)?"
+    percent_unit_source = r"(?:%|percent(?![A-Za-z])|per\s+cent(?![A-Za-z]))"
+    number_pattern = re.compile(rf"(?<![A-Za-z0-9.])({number_source})")
     unit_pattern = re.compile(
-        r"\s*(%|thousand|million|billion|[kmbtKM](?![A-Za-z])|[万亿])"
+        rf"\s*({percent_unit_source}|thousand|million|billion|"
+        rf"[kmbtKM](?![A-Za-z])|[万亿])",
+        flags=re.IGNORECASE,
     )
-    # 范围写法（60 to 80%、60–80%、60~80%、60%～80%）的百分号作用于两端。
+    # 范围写法（60 to 80%、60–80%、60~80%、60 percent to 80 percent）
+    # 的百分比单位作用于两端。
     # 范围两端使用独立的 percent_range 标签：同一文本里出现的裸数字
     # （如 "60 GPUs"）不得被范围端点吸收成百分比。
     range_pattern = re.compile(
-        r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*%?\s*~?\s*"
-        r"(?:to|[–—~-]|至|到|～)\s*~?\s*"
-        r"(\d+(?:\.\d+)?)\s*%"
+        rf"(?<![A-Za-z0-9.])({number_source})\s*"
+        rf"(?:{percent_unit_source})?\s*~?\s*"
+        rf"(?:to|[–—~-]|至|到|～)\s*~?\s*"
+        rf"({number_source})\s*{percent_unit_source}",
+        flags=re.IGNORECASE,
+    )
+    # 英文枚举可在末尾共享百分比单位，如 "7.6 and 7.7 percent"。
+    # 数字之间出现名词时不会匹配，因此独立裸数字不会被末尾单位吸收。
+    shared_percent_pattern = re.compile(
+        rf"(?<![A-Za-z0-9.])"
+        rf"({number_source}(?:\s*,\s*{number_source})*"
+        rf"\s*(?:,\s*)?(?:and|or)\s*{number_source})"
+        rf"\s*{percent_unit_source}",
+        flags=re.IGNORECASE,
     )
 
     def _normalize(raw_number, multiplier):
@@ -311,23 +334,35 @@ def _numeric_tokens(text):
             if normalized is not None:
                 range_tokens["percent_range:" + normalized] += 1
 
-    def _in_range_span(position):
-        return any(start <= position < end for start, end in range_spans)
+    shared_percent_tokens = Counter()
+    shared_percent_spans = []
+    for match in shared_percent_pattern.finditer(text):
+        shared_percent_spans.append((match.start(), match.end()))
+        for number_match in number_pattern.finditer(match.group(1)):
+            normalized = _normalize(number_match.group(1), None)
+            if normalized is not None:
+                shared_percent_tokens["percent:" + normalized] += 1
 
-    values = Counter(range_tokens)
+    covered_spans = range_spans + shared_percent_spans
+
+    def _in_covered_span(position):
+        return any(start <= position < end for start, end in covered_spans)
+
+    values = Counter(range_tokens + shared_percent_tokens)
     for match in number_pattern.finditer(text):
-        if _in_range_span(match.start()):
+        if _in_covered_span(match.start()):
             continue
         raw_number = match.group(1)
         raw_unit = ""
         unit_match = unit_pattern.match(text, match.end())
         if unit_match:
             raw_unit = unit_match.group(1)
-        unit = raw_unit.lower()
+        unit = re.sub(r"\s+", " ", raw_unit.strip().lower())
         normalized = _normalize(raw_number, multipliers.get(unit))
         if normalized is None:
             continue
-        values[("percent:" if unit == "%" else "number:") + normalized] += 1
+        is_percent = unit in {"%", "percent", "per cent"}
+        values[("percent:" if is_percent else "number:") + normalized] += 1
     return values
 
 
