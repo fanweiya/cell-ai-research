@@ -56,7 +56,10 @@ SUSPICIOUS_URL_WEAK_MARKER_GROUPS = [
     ("doubao",),
     ("/pricing", "/pay"),
 ]
-_URL_RE = re.compile(r"https?://\S+")
+# URL 字符集只取 ASCII 合法字符（RFC 3986 的 unreserved/reserved 与 % 编码）：
+# 不能用 \S+——它会把 URL 后无空白紧跟的中文正文与中文标点一并吞进匹配，
+# 正文池剥离时连带删掉这段正文，「URL 后紧随报错话术」即被漏判（DSH r3）。
+_URL_RE = re.compile(r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
 
 # 缓存中会被清洗检查的译文字段。
 TRANSLATION_FIELDS = ("title_zh", "abstract_zh", "key_points_zh")

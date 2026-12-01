@@ -298,6 +298,41 @@ class ProviderErrorTextTests(unittest.TestCase):
         self.assertIn("doubao-lab", data["2611.25525v1"]["abstract_zh"])
         self.assertEqual(data["2611.25525v1"]["title_zh"], "基于 quota 的细胞分割方法研究")
 
+    def test_error_text_glued_after_url_without_space_is_provider_error(self):
+        # 回归（DSH r3 新发现）：URL 正则曾用 \S+，会把 URL 后无空白紧跟的
+        # 中文正文一并吞进 URL 匹配，正文池剥离后报错话术被删掉而漏判。
+        for text in (
+            "详见 https://github.com/example/x，您的额度已用完，请充值",
+            "代码见 https://github.com/example/x，会员制quota不足",
+        ):
+            self.assertTrue(generate_index._looks_like_provider_error(text), text)
+
+    def test_chinese_text_glued_after_url_is_not_provider_error(self):
+        # 对照：URL 后无空白紧跟的正常中文正文不得误判（正文回到正文池后
+        # 本就无标记，不能因收紧 URL 正则反而凑出命中）。
+        for text in (
+            "我们开源了代码，详见 https://github.com/example/repo，实验效果显著提升",
+            "详见 https://github.com/example/x，本文方法在三个数据集上均取得最佳效果",
+        ):
+            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+
+    def test_load_translations_clears_error_text_glued_after_url(self):
+        # 回归（DSH r3）：上述漏判形态经缓存清洗必须被清空待重译，
+        # validate 侧同函数，结论一致。
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "translations.json"
+            cache.write_text(json.dumps({
+                "2611.25525v1": {
+                    "title_zh": "基于去噪图像矩的从头 cryo-EM 重建",
+                    "abstract_zh": "详见 https://github.com/example/x，您的额度已用完，请充值",
+                    "translation_version": 2,
+                },
+            }, ensure_ascii=False), encoding="utf-8")
+            with patch.object(generate_index, "TRANSLATIONS_CACHE", cache):
+                data = generate_index._load_translations()
+        self.assertEqual(data["2611.25525v1"]["abstract_zh"], "")
+        self.assertEqual(data["2611.25525v1"]["title_zh"], "基于去噪图像矩的从头 cryo-EM 重建")
+
 
 if __name__ == "__main__":
     unittest.main()
