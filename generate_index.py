@@ -171,6 +171,7 @@ _URL_RE = translation_quality._URL_RE
 
 _looks_like_provider_error = translation_quality.looks_like_provider_error
 _is_usable_translation = translation_quality.is_usable_translation
+_key_points_structure_issue = translation_quality.key_points_structure_issue
 
 
 def _translate_text(text):
@@ -546,6 +547,11 @@ def _key_points_quality(text, abstract_zh):
     """检查条数、长度和摘要复制程度。"""
     if not text:
         return False, "输出为空"
+    # 结构校验走 translation_quality 单一实现：四个标签须在全文（含句中）
+    # 恰好各一次——只数行首编号会漏掉句中拼入的重复标签残段（#676）。
+    structure_issue = _key_points_structure_issue(text)
+    if structure_issue:
+        return False, structure_issue
     numbered = len(re.findall(r"(?m)^\s*[1-4][.、]\s*", text))
     compact = re.sub(r"\s+", "", text)
     abstract_compact = re.sub(r"\s+", "", abstract_zh or "")

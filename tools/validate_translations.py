@@ -7,7 +7,8 @@
                                                          # 供提交信息如实写范围（提交信息须列出全部新增编号）
 
 校验项：每条 title_zh/abstract_zh/key_points_zh 不得是供应商错误文本
-（额度耗尽/订阅推销/服务异常等），title_zh/abstract_zh 须含足量中文。
+（额度耗尽/订阅推销/服务异常等），title_zh/abstract_zh 须含足量中文，
+key_points_zh 须通过要点结构校验（四标签恰好各一次、编号顺序正确）。
 任一不合格即退出码 1，并列出全部不合格编号；提交 data/translations.json 前必须跑过本脚本。
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 # 不完整，让它响亮报错退出，不要带一份可能过时的复制品继续校验。
 from translation_quality import (  # noqa: E402
     is_usable_translation as _is_usable_translation,
+    key_points_structure_issue as _key_points_structure_issue,
     looks_like_provider_error as _looks_like_provider_error,
 )
 
@@ -63,6 +65,12 @@ def validate(data: dict) -> list[str]:
             problems.append(f"{pid}：abstract_zh 不可用（无有效中文或疑似供应商错误文本）")
         if key_points and _looks_like_provider_error(key_points):
             problems.append(f"{pid}：key_points_zh 疑似供应商错误文本")
+        elif key_points:
+            # 要点结构校验与生成端质量门共用 translation_quality 单一实现：
+            # 标签重复/缺失/乱序（如句中拼入残缺的重复标签，#676）同样判不合格。
+            issue = _key_points_structure_issue(key_points)
+            if issue:
+                problems.append(f"{pid}：key_points_zh 结构不合格（{issue}）")
     return problems
 
 

@@ -130,6 +130,97 @@ class WriteManifestTests(unittest.TestCase):
             self.assertIn(PID, data["failures"])
 
 
+class PersistClearedTranslationsTests(unittest.TestCase):
+    """回归 #666：审计落盘必须读盘最新版合并 + 原子替换，不许拿启动时
+    加载的旧快照直写回盘覆盖其他进程刚写入的 entries/failures。"""
+
+    def test_persist_merges_into_fresh_disk_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "manifest.json"
+            # 模拟另一进程在本进程启动之后刚写入的条目。
+            manifest_path.write_text(json.dumps({
+                "entries": {"other_pid": {"generator": "agent"}},
+                "failures": {},
+            }, ensure_ascii=False), encoding="utf-8")
+            with patch.object(B, "MANIFEST", manifest_path):
+                changed = B.persist_cleared_translations(["2611.25525v1:abstract_zh"])
+            self.assertEqual(changed, ["2611.25525v1"])
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertIn("other_pid", data["entries"])
+            self.assertEqual(
+                data["translation_cleared"]["2611.25525v1"]["fields"], ["abstract_zh"])
+            self.assertFalse(
+                manifest_path.with_name(manifest_path.name + ".tmp").exists())
+
+    def test_persist_without_changes_does_not_rewrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "manifest.json"
+            original = json.dumps({"entries": {}, "failures": {}}, ensure_ascii=False)
+            manifest_path.write_text(original, encoding="utf-8")
+            with patch.object(B, "MANIFEST", manifest_path):
+                self.assertEqual(B.persist_cleared_translations([]), [])
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), original)
+
+    def test_persist_creates_manifest_when_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "manifest.json"
+            with patch.object(B, "MANIFEST", manifest_path):
+                changed = B.persist_cleared_translations(["2611.25525v1:title_zh"])
+            self.assertEqual(changed, ["2611.25525v1"])
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                data["translation_cleared"]["2611.25525v1"]["fields"], ["title_zh"])
+
+
+class KeyPointsStructureTests(unittest.TestCase):
+    """回归 #676：句中拼入的重复标签残段必须被生成端质量门与入库校验
+    拦住；已修复的入库缓存整体必须过校验。"""
+
+    GOOD = (
+        "1. 问题与价值：针对稀有病理标注稀缺的问题，提出从单个标注体积生成任务专属网络的框架。\n\n"
+        "2. 方法创新：超网络显式预测解码器全部卷积权重，并融合任务感知位置嵌入与全局任务描述子。\n\n"
+        "3. 实验结论：在两个基准上单样本设定下分割精度显著优于随机基线，少量标注微调后接近全监督。\n\n"
+        "4. 局限与应用：对异质低对比目标性能有限且对参考对选择敏感，适合解剖同质结构的快速部署。"
+    )
+    CORRUPT = (
+        "1. 问题与价值：分割依赖大量标注，稀有病灶难以获得足够标注；本文以"
+        "1. 问题与价值：针对标注稀缺提出超网络框架。\n\n"
+        "2. 方法创新：显式预测解码器全部卷积权重。\n\n"
+        "3. 实验结论：单样本设定下精度显著优于随机基线。\n\n"
+        "4. 局限与应用：对异质低对比目标性能有限。"
+    )
+
+    def test_structure_issue_flags_mid_sentence_duplicate_label(self):
+        import translation_quality
+        self.assertNotEqual(
+            translation_quality.key_points_structure_issue(self.CORRUPT), "")
+        self.assertEqual(
+            translation_quality.key_points_structure_issue(self.GOOD), "")
+
+    def test_quality_gate_rejects_duplicate_label(self):
+        valid, _reason = generate_index._key_points_quality(
+            self.CORRUPT, "与要点内容无关的摘要文本")
+        self.assertFalse(valid)
+        valid, _reason = generate_index._key_points_quality(
+            self.GOOD, "与要点内容无关的摘要文本")
+        self.assertTrue(valid)
+
+    def test_validator_flags_corrupt_key_points(self):
+        import validate_translations
+        problems = validate_translations.validate(
+            {"2611.35983v1": {"key_points_zh": self.CORRUPT}})
+        self.assertTrue(any("key_points_zh" in p for p in problems))
+        self.assertEqual(
+            validate_translations.validate(
+                {"2611.35983v1": {"key_points_zh": self.GOOD}}), [])
+
+    def test_current_cache_passes_validation(self):
+        import validate_translations
+        data = json.loads(
+            (ROOT_DIR / "data" / "translations.json").read_text(encoding="utf-8"))
+        self.assertEqual(validate_translations.validate(data), [])
+
+
 class PrepareTests(unittest.TestCase):
     def _setup_dirs(self, tmp):
         prompts = Path(tmp) / "prompts"
