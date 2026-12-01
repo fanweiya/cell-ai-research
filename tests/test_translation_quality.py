@@ -258,6 +258,46 @@ class ProviderErrorTextTests(unittest.TestCase):
         text = "详情见 https://www.doubao.com/chat 与 https://example.com/pay 页面"
         self.assertTrue(generate_index._looks_like_provider_error(text))
 
+    def test_body_weak_word_plus_doubao_url_is_not_provider_error(self):
+        # 回归（DSH 二轮复核新发现）：正文弱计数曾把 URL 子串算进正文池——
+        # 正文一个弱词（quota/会员）加上 GitHub 链接里的 doubao 子串就凑满
+        # 两个弱组误判。正文池与 URL 池隔离后不得再判。
+        for text in (
+            "基于 quota 的细胞分割方法，代码见 https://github.com/doubao-lab/x",
+            "面向会员制平台的研究，代码见 https://github.com/doubao-lab/x",
+        ):
+            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+
+    def test_body_weak_word_plus_plain_url_is_not_provider_error(self):
+        # 对照：正文弱词 + 普通项目链接同样不得判。
+        for text in (
+            "基于 quota 的细胞分割方法，代码见 https://github.com/example/cellseg",
+            "面向会员制平台的研究，代码见 https://github.com/example/platform",
+        ):
+            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+
+    def test_body_two_weak_groups_with_legit_url_still_provider_error(self):
+        # 对照：正文本身已有两个弱组时，剥 URL 不得把真报错文案放过去。
+        text = "您的 quota 已不足，subscription 已过期，详情见 https://github.com/example/repo"
+        self.assertTrue(generate_index._looks_like_provider_error(text))
+
+    def test_load_translations_keeps_body_weak_word_with_doubao_url(self):
+        # 回归（DSH 二轮复核新发现）：上述形态经缓存清洗必须原样保留，
+        # 不得被静默清空（validate 侧同函数，结论一致）。
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "translations.json"
+            cache.write_text(json.dumps({
+                "2611.25525v1": {
+                    "title_zh": "基于 quota 的细胞分割方法研究",
+                    "abstract_zh": "基于 quota 的细胞分割方法，代码见 https://github.com/doubao-lab/x，实验效果显著。",
+                    "translation_version": 2,
+                },
+            }, ensure_ascii=False), encoding="utf-8")
+            with patch.object(generate_index, "TRANSLATIONS_CACHE", cache):
+                data = generate_index._load_translations()
+        self.assertIn("doubao-lab", data["2611.25525v1"]["abstract_zh"])
+        self.assertEqual(data["2611.25525v1"]["title_zh"], "基于 quota 的细胞分割方法研究")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,10 @@
   才判定；同组中英并记（如豆包与 doubao）只算一组，不重复计数；
 - URL 弱标记同理按概念组计数、跨 URL 只计组不计出现次数（#631 N1）：
   同一合法项目链接在多少个 URL 里出现同一弱标记都只算一组。
+- 正文池与 URL 池隔离：正文强/弱标记只对剥掉 URL 后的正文计数，URL
+  只走 URL 自己的强/弱计数，URL 里的子串不回流正文池。否则正文一个
+  弱词（如 quota）加上项目链接里的产品名子串（如 github.com/doubao-lab）
+  就凑满两个弱组误判（DSH 二轮复核新发现）。
 """
 from __future__ import annotations
 
@@ -62,15 +66,17 @@ def looks_like_provider_error(text):
     """识别供应商额度/订阅/服务异常提示文本，而非正常翻译。"""
     if not isinstance(text, str) or not text:
         return False
-    lowered = text.lower()
-    if any(marker.lower() in lowered for marker in PROVIDER_ERROR_STRONG_MARKERS):
+    urls = _URL_RE.findall(text)
+    # 池隔离：正文计数前先剥掉 URL，链接里的子串（如 doubao-lab 仓库名）
+    # 不许回流正文池凑弱组；URL 只在下面走自己的强/弱计数。
+    body = _URL_RE.sub(" ", text).lower()
+    if any(marker.lower() in body for marker in PROVIDER_ERROR_STRONG_MARKERS):
         return True
     weak_hits = sum(
         1
         for group in PROVIDER_ERROR_WEAK_MARKER_GROUPS
-        if any(marker.lower() in lowered for marker in group)
+        if any(marker.lower() in body for marker in group)
     )
-    urls = _URL_RE.findall(text)
     for url in urls:
         if any(marker in url.lower() for marker in SUSPICIOUS_URL_STRONG_MARKERS):
             return True

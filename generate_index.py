@@ -167,11 +167,6 @@ def _has_meaningful_chinese(text):
 _PROVIDER_ERROR_STRONG_MARKERS = translation_quality.PROVIDER_ERROR_STRONG_MARKERS
 _PROVIDER_ERROR_WEAK_MARKER_GROUPS = translation_quality.PROVIDER_ERROR_WEAK_MARKER_GROUPS
 _SUSPICIOUS_URL_STRONG_MARKERS = translation_quality.SUSPICIOUS_URL_STRONG_MARKERS
-_SUSPICIOUS_URL_WEAK_MARKERS = [
-    marker
-    for group in translation_quality.SUSPICIOUS_URL_WEAK_MARKER_GROUPS
-    for marker in group
-]
 _URL_RE = translation_quality._URL_RE
 
 _looks_like_provider_error = translation_quality.looks_like_provider_error
