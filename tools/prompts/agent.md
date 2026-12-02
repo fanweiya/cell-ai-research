@@ -6,8 +6,8 @@
 
 ## 你拿到的东西
 
-- `data/explainers/agent/<编号>/paper.md`：题录、中文摘要、核心要点、结构化分析、全文（可能有核心代码片段）。
-- `data/explainers/agent/<编号>/repo.txt`：作者仓库地址；写着「无公开仓库」时说明没有可读代码。
+- `data/explainers/agent/<编号>/paper.md`：题录、中文摘要、核心要点、结构化分析、全文，以及 gread 远程读取的公开代码证据（若有）。
+- `data/explainers/agent/<编号>/repo.txt`：作者仓库地址，仅作来源标识。
 - 技能目录 `tools/visual-explainer/plugins/visual-explainer`：
   - `SKILL.md` 是总说明，`references/kit.md` 讲样式与类名，`references/diagrams.md` 讲图怎么画，`references/style-guide.md` 讲排版与语气，`examples/` 里有完整示例页。
 - 已完成的页面可以拿来对照：`explainers/` 里任意一个 `.html` 是渲染结果，`data/explainers/src/` 里有对应的源文件。
@@ -34,7 +34,7 @@
 
 1. 先读 `SKILL.md` 与 `references/kit.md`、`references/diagrams.md`，看清类名与图的画法，再读 `examples/` 里的完整示例与一篇已完成页面，照它的骨架写。
 2. 读 `paper.md`，用三五句话在 `data/explainers/agent/<编号>/notes.md` 里写清：这篇论文解决什么问题、核心机制是什么、凭什么说自己有效、边界在哪。
-3. `repo.txt` 有地址时，`git clone --depth 1 <地址> data/explainers/agent/<编号>/repo`，读模型定义、损失、训练循环这几处关键文件，把张量走向对应到 Fig. 1 的节点上。克隆失败就跳过，在 `notes.md` 记一句原因。分析完成后，必须主动删除 `data/explainers/agent/<编号>/repo` 目录，不保留代码仓库。
+3. 若 `paper.md` 含 gread 代码证据，只使用其中的远程文件树、模型定义、损失或训练循环片段，把有明确证据的张量走向对应到 Fig. 1。材料中没有代码证据时，按论文正文作图并在 `notes.md` 说明。
 4. 写页面，渲染，按 `✗` 逐条改到通过。
 5. 收尾自检：六个版块是否齐、三个 figure 是否有图注、每个数字能否在 `paper.md` 找到、有没有出现下面这些词。
 

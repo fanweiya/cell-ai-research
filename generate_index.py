@@ -72,6 +72,8 @@ MAX_WORKERS = 8          # 并行 LLM 调用数
 CODE_SUMMARY_WORKERS = max(1, int(os.environ.get("CELL_AI_CODE_SUMMARY_WORKERS", "2")))
 CODE_SUMMARY_ATTEMPTS = 3
 CODE_SUMMARY_MAX_TOKENS = 6400
+FIGURE_FETCH_WORKERS = max(1, int(os.environ.get("CELL_AI_FIGURE_FETCH_WORKERS", "8")))
+FIGURE_ANALYSIS_WORKERS = max(1, int(os.environ.get("CELL_AI_FIGURE_ANALYSIS_WORKERS", "4")))
 MAX_FIGURES_PER_PAPER = 3
 MAX_FIGURE_WIDTH = 600   # px, 仅用于多模态分析缩略图；网页展示原图
 ARXIV_LINK_CACHE_TTL = 7 * 24 * 60 * 60
@@ -82,6 +84,52 @@ KEY_POINTS_VERSION = 2
 OLLAMA_BASE = "http://10.0.0.240:11434"
 OLLAMA_TRANSLATE_MODEL = "kaelri/hy-mt2:1.8b"
 USE_OLLAMA_TRANSLATE = True  # 用 Ollama 翻译模型代替 Agent-A1 做翻译
+PIPELINE_PROGRESS_LOG = WORKSPACE / "logs" / "index-pipeline-progress.json"
+
+
+def _record_pipeline_stage(stage, status, **details):
+    PIPELINE_PROGRESS_LOG.parent.mkdir(parents=True, exist_ok=True)
+    if stage == "pipeline" and status == "started":
+        payload = {"started_at": datetime.now().isoformat(), "stages": {}}
+    else:
+        try:
+            payload = json.loads(PIPELINE_PROGRESS_LOG.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, ValueError):
+            payload = {"started_at": datetime.now().isoformat(), "stages": {}}
+    stages = payload.setdefault("stages", {})
+    previous = stages.get(stage, {})
+    stages[stage] = {
+        **previous,
+        "status": status,
+        "at": datetime.now().isoformat(),
+        **details,
+    }
+    payload["updated_at"] = datetime.now().isoformat()
+    temporary = PIPELINE_PROGRESS_LOG.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(PIPELINE_PROGRESS_LOG)
+
+
+def _run_recorded_stage(stage, action):
+    started = time.monotonic()
+    _record_pipeline_stage(stage, "started")
+    print(f"[stage:{stage}] started", flush=True)
+    try:
+        result = action()
+    except Exception as exc:
+        elapsed = round(time.monotonic() - started, 3)
+        _record_pipeline_stage(
+            stage,
+            "failed",
+            elapsed_seconds=elapsed,
+            error=f"{type(exc).__name__}: {exc}"[:1000],
+        )
+        print(f"[stage:{stage}] failed after {elapsed}s: {type(exc).__name__}: {exc}", flush=True)
+        raise
+    elapsed = round(time.monotonic() - started, 3)
+    _record_pipeline_stage(stage, "completed", elapsed_seconds=elapsed)
+    print(f"[stage:{stage}] completed in {elapsed}s", flush=True)
+    return result
 
 
 # ============================================================
@@ -989,7 +1037,7 @@ def _parse_code_report(raw_result, coverage=None):
     return report
 
 
-def summarize_code_repositories(papers, summaries, force=False):
+def summarize_code_repositories(papers, summaries, force=False, pipeline_failures=None):
     """Turn gread source evidence into structured Chinese static reports."""
     tasks = []
     for i, p in enumerate(papers):
@@ -1049,8 +1097,7 @@ def summarize_code_repositories(papers, summaries, force=False):
                 summaries[pid] = report
                 done += 1
                 print(f"  [{done}/{len(tasks)}] ✓ {pid}")
-                if done % 5 == 0:
-                    _save_code_summaries(summaries)
+                _save_code_summaries(summaries)
         pending = failed
         if not pending:
             break
@@ -1059,6 +1106,11 @@ def summarize_code_repositories(papers, summaries, force=False):
 
     _save_code_summaries(summaries)
     print(f"  Done: {done} repository summaries; incomplete: {len(pending)}.")
+    if pipeline_failures is not None:
+        pipeline_failures.extend(
+            {"stage": "code_summary", "paper_id": task[0], "error": "summary incomplete after retries"}
+            for task in pending
+        )
     return summaries
 
 
@@ -1178,6 +1230,13 @@ def _safe_figure_extension(rel_path, image_format):
 FIGURE_NEGATIVE_CACHE_TTL = 7 * 24 * 3600
 
 
+def _write_figure_json(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(path)
+
+
 def _figure_negative_cache_fresh(cache_file):
     """无图论文的负缓存是否仍在有效期内（文件存在且内容为 []）。"""
     if not cache_file.exists():
@@ -1281,7 +1340,7 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
     fetch_failed = False
     try:
         result = subprocess.run(
-            ["curl", "-sfL", html_url],
+            ["curl", "-sSfL", html_url],
             capture_output=True, text=True, timeout=30
         )
         if result.returncode != 0:
@@ -1304,12 +1363,9 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
     if fetch_failed:
         if no_html:
             # 确认无 HTML：写负缓存，7 天内不再重复请求。
-            FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-            temp_marker = cache_file.with_suffix(".tmp")
-            temp_marker.write_text("[]", encoding="utf-8")
-            temp_marker.replace(cache_file)
-        # 瞬时失败不落缓存，下次构建会重新抓取。
-        return []
+            _write_figure_json(cache_file, [])
+            return []
+        raise RuntimeError(f"figure HTML request failed for {pid}; cache unchanged")
 
     from PIL import Image
 
@@ -1336,6 +1392,7 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
 
     # 按出现顺序（已在 HTML 中顺序），但只保留前 N 张最大的
     if not fig_urls:
+        _write_figure_json(cache_file, [])
         return []
 
     fig_urls.sort(key=lambda x: x[0])
@@ -1343,6 +1400,7 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
         return []
 
     figures = []
+    download_failures = 0
     for idx, (seq_num, url, rel_path) in enumerate(fig_urls[:MAX_FIGURES_PER_PAPER]):
         try:
             result = subprocess.run(
@@ -1350,6 +1408,7 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
                 capture_output=True, timeout=30
             )
             if result.returncode != 0 or len(result.stdout) < 2000:
+                download_failures += 1
                 continue
 
             img_bytes = result.stdout
@@ -1393,71 +1452,154 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
             })
         except Exception as exc:
             print(f"  [WARN] figure download failed for {pid} #{idx + 1}: {type(exc).__name__}: {exc}")
+            download_failures += 1
             continue
 
-    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-    temp_cache = cache_file.with_suffix(".tmp")
-    temp_cache.write_text(json.dumps(figures, ensure_ascii=False), encoding="utf-8")
-    temp_cache.replace(cache_file)
+    if not figures:
+        raise RuntimeError(
+            f"figure download produced no usable image for {pid}; "
+            f"failed candidates: {download_failures}/{min(len(fig_urls), MAX_FIGURES_PER_PAPER)}"
+        )
+    if download_failures:
+        print(
+            f"  [WARN] {pid} kept {len(figures)} images; "
+            f"{download_failures} candidate downloads failed",
+            flush=True,
+        )
+    _write_figure_json(cache_file, figures)
 
     return figures
 
 
-def extract_all_figures(papers, force=False):
-    """提取所有论文的 HTML 页面图片，并用多模态 LLM 过滤"""
-    papers_map = {p.get("arxiv_id", ""): p for p in papers}
-    total = len(papers)
-    extracted = 0
-    analyzed = 0
+def _figure_paths(pid):
+    clean_id = re.sub(r"v\d+$", "", pid)
+    if pid.startswith("biorxiv:"):
+        clean_id = pid.replace("biorxiv:", "").split("/")[-1]
+    return (
+        clean_id,
+        FIGURES_DIR / f"{clean_id}.json",
+        FIGURES_DIR / f"{clean_id}_analysis.json",
+    )
 
-    for i, p in enumerate(papers):
-        pid = p.get("arxiv_id", f"unknown_{i}")
-        clean_id = re.sub(r"v\d+$", "", pid)
-        if pid.startswith("biorxiv:"):
-            clean_id = pid.replace("biorxiv:", "").split("/")[-1]
 
-        cache_file = FIGURES_DIR / f"{clean_id}.json"
-        analysis_file = FIGURES_DIR / f"{clean_id}_analysis.json"
-
+def _extract_figure_task(paper, papers_map, force):
+    pid = paper["arxiv_id"]
+    clean_id, cache_file, _ = _figure_paths(pid)
+    problem = _figure_cache_problem(cache_file)
+    if problem == "originals_missing":
+        restored, failed = _restore_figure_originals(cache_file)
+        print(
+            f"  Restored figure originals: {clean_id} "
+            f"(restored {restored}, failed {failed})",
+            flush=True,
+        )
         problem = _figure_cache_problem(cache_file)
-        if problem == "originals_missing":
-            # 原图丢失优先按 source_url 找回原文件，避免整篇重新抓取和重新分析。
-            restored, failed = _restore_figure_originals(cache_file)
-            print(f"  [{i+1}/{total}] Restored figure originals: {clean_id} (restored {restored}, failed {failed})")
-            problem = _figure_cache_problem(cache_file)
+    if not force and not problem:
+        return False
+    figures = _extract_figures_for_paper(pid, papers_map, force=True)
+    return bool(figures)
 
-        # 空缓存、损坏缓存、无法恢复的原图都必须重新提取；强制刷新时穿透旧的 base64 缓存。
-        if force or problem:
-            print(f"  [{i+1}/{total}] Extracting figures: {clean_id} ({problem or 'force'})...")
-            figs = _extract_figures_for_paper(pid, papers_map, force=True)
-            if figs:
-                extracted += 1
-        else:
-            figs = []
 
-        # Analyze if not cached
-        if _figure_analysis_missing(analysis_file) and cache_file.exists():
-            if not figs:
+def _analyze_figure_task(paper):
+    pid = paper["arxiv_id"]
+    _, cache_file, analysis_file = _figure_paths(pid)
+    if not cache_file.exists() or not _figure_analysis_missing(analysis_file):
+        return False
+    figures = json.loads(cache_file.read_text(encoding="utf-8"))
+    if not figures:
+        return False
+    filtered = _filter_figures_by_relevance(figures, paper.get("title", ""), pid)
+    _write_figure_json(cache_file, filtered)
+    return True
+
+
+def extract_all_figures(papers, force=False):
+    """提取论文 HTML 原图，并以有界并发完成逐篇相关性分析。"""
+    papers_map = {p.get("arxiv_id", ""): p for p in papers}
+    extraction_tasks = []
+    for paper in papers:
+        pid = paper.get("arxiv_id", "")
+        if not pid:
+            continue
+        _, cache_file, _ = _figure_paths(pid)
+        if force or _figure_cache_problem(cache_file):
+            extraction_tasks.append(paper)
+
+    failures = []
+    extracted = 0
+    fetch_workers = min(FIGURE_FETCH_WORKERS, len(extraction_tasks)) if extraction_tasks else 0
+    print(
+        f"  Figure extraction queue: {len(extraction_tasks)} papers, {fetch_workers} workers",
+        flush=True,
+    )
+    if extraction_tasks:
+        with ThreadPoolExecutor(max_workers=fetch_workers) as pool:
+            futures = {
+                pool.submit(_extract_figure_task, paper, papers_map, force): paper
+                for paper in extraction_tasks
+            }
+            for completed, future in enumerate(as_completed(futures), 1):
+                paper = futures[future]
+                pid = paper["arxiv_id"]
                 try:
-                    figs = json.loads(cache_file.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    continue
-            if figs:
-                title = p.get("title", "")
-                print(f"  [{i+1}/{total}] Analyzing figures: {clean_id} ({len(figs)} images)...")
-                try:
-                    filtered = _filter_figures_by_relevance(figs, title, pid)
+                    extracted += int(future.result())
+                    print(
+                        f"  [figure fetch {completed}/{len(extraction_tasks)}] {pid}",
+                        flush=True,
+                    )
                 except Exception as exc:
-                    # 分析失败：不写任何缓存，保留原缓存文件，下次构建重试。
-                    print(f"  [WARN] figure analysis skipped for {clean_id}: {exc}")
-                    continue
-                # Save filtered figures back (atomic + explicit encoding)
-                temp_cache = cache_file.with_suffix(".tmp")
-                temp_cache.write_text(json.dumps(filtered, ensure_ascii=False), encoding="utf-8")
-                temp_cache.replace(cache_file)
-                analyzed += 1
+                    message = f"{type(exc).__name__}: {exc}"
+                    failures.append({"stage": "figure_fetch", "paper_id": pid, "error": message})
+                    print(f"  [WARN] figure fetch failed for {pid}: {message}", flush=True)
 
-    print(f"  Extracted: {extracted}, Analyzed: {analyzed} papers")
+    analysis_tasks = []
+    for paper in papers:
+        pid = paper.get("arxiv_id", "")
+        if not pid:
+            continue
+        _, cache_file, analysis_file = _figure_paths(pid)
+        if not cache_file.exists() or not _figure_analysis_missing(analysis_file):
+            continue
+        try:
+            figures = json.loads(cache_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            failures.append({
+                "stage": "figure_analysis",
+                "paper_id": pid,
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+            continue
+        if figures:
+            analysis_tasks.append(paper)
+
+    analyzed = 0
+    analysis_workers = min(FIGURE_ANALYSIS_WORKERS, len(analysis_tasks)) if analysis_tasks else 0
+    print(
+        f"  Figure analysis queue: {len(analysis_tasks)} papers, {analysis_workers} workers",
+        flush=True,
+    )
+    if analysis_tasks:
+        with ThreadPoolExecutor(max_workers=analysis_workers) as pool:
+            futures = {pool.submit(_analyze_figure_task, paper): paper for paper in analysis_tasks}
+            for completed, future in enumerate(as_completed(futures), 1):
+                paper = futures[future]
+                pid = paper["arxiv_id"]
+                try:
+                    analyzed += int(future.result())
+                    print(
+                        f"  [figure analysis {completed}/{len(analysis_tasks)}] {pid}",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    message = f"{type(exc).__name__}: {exc}"
+                    failures.append({"stage": "figure_analysis", "paper_id": pid, "error": message})
+                    print(f"  [WARN] figure analysis failed for {pid}: {message}", flush=True)
+
+    print(
+        f"  Extracted: {extracted}, Analyzed: {analyzed}, Failed: {len(failures)} papers",
+        flush=True,
+    )
+    return failures
 
 
 def _analyze_image(b64_data, paper_title):
@@ -4351,6 +4493,9 @@ def main():
     if args.no_ollama_translate:
         USE_OLLAMA_TRANSLATE = False
 
+    _record_pipeline_stage("pipeline", "started")
+    pipeline_failures = []
+
     # Load
     if not PAPERS_FILE.is_file():
         raise SystemExit("缺少 papers.json。首次在 Git 检出目录构建时，请运行 python tools/init_papers.py")
@@ -4366,14 +4511,28 @@ def main():
     translations = _load_translations()
     if not args.no_translate:
         print("🌐 Translating + summarizing (parallel)...")
-        translations = translate_and_summarize(papers, translations, force=args.force_translate)
+        translations = _run_recorded_stage(
+            "translations",
+            lambda: translate_and_summarize(papers, translations, force=args.force_translate),
+        )
     else:
         print("⏭  Skipping translation (--no-translate)")
 
     # Extract figures
     if not args.no_images:
         print("🖼  Extracting figures from arXiv HTML...")
-        extract_all_figures(papers, force=args.refresh_images)
+        figure_failures = _run_recorded_stage(
+            "figures",
+            lambda: extract_all_figures(papers, force=args.refresh_images),
+        )
+        pipeline_failures.extend(figure_failures)
+        if figure_failures:
+            _record_pipeline_stage(
+                "figures",
+                "incomplete",
+                failure_count=len(figure_failures),
+                failures=figure_failures[:50],
+            )
     else:
         print("⏭  Skipping image extraction (--no-images)")
 
@@ -4385,18 +4544,36 @@ def main():
     code_summaries = _load_code_summaries()
     if not args.no_translate and not args.no_code_analysis:
         print("🔎 Summarizing code repositories...")
-        code_summaries = summarize_code_repositories(papers, code_summaries, force=args.force_code_analysis)
+        code_summaries = _run_recorded_stage(
+            "code_summaries",
+            lambda: summarize_code_repositories(
+                papers,
+                code_summaries,
+                force=args.force_code_analysis,
+                pipeline_failures=pipeline_failures,
+            ),
+        )
     else:
         print("⏭  Skipping code summary (--no-translate/--no-code-analysis)")
 
-    arxiv_html_status = refresh_arxiv_link_status(papers, offline=args.offline)
-    html_content = generate_html(
-        papers,
-        translations,
-        generated_at,
-        arxiv_html_status=arxiv_html_status,
-        code_summaries=code_summaries,
-        evidence_manifest=export_evidence(papers, PAPER_CONTEXT_DIR, WORKSPACE / "data" / "evidence"),
+    arxiv_html_status = _run_recorded_stage(
+        "arxiv_links",
+        lambda: refresh_arxiv_link_status(papers, offline=args.offline),
+    )
+    html_content = _run_recorded_stage(
+        "html_render",
+        lambda: generate_html(
+            papers,
+            translations,
+            generated_at,
+            arxiv_html_status=arxiv_html_status,
+            code_summaries=code_summaries,
+            evidence_manifest=export_evidence(
+                papers,
+                PAPER_CONTEXT_DIR,
+                WORKSPACE / "data" / "evidence",
+            ),
+        ),
     )
 
     # 原子写入：先写临时文件再替换，写一半被终止不会破坏现有页面。
@@ -4417,6 +4594,22 @@ def main():
     except Exception as error:  # 目录失败不该拦住整站构建
         print(f"⚠️ 图解目录未生成：{type(error).__name__}: {error}")
 
+    if pipeline_failures:
+        _record_pipeline_stage(
+            "pipeline",
+            "incomplete",
+            failure_count=len(pipeline_failures),
+            failures=pipeline_failures[:50],
+        )
+        sample = "; ".join(
+            f"{item['stage']}:{item['paper_id']}:{item['error']}"
+            for item in pipeline_failures[:5]
+        )
+        raise RuntimeError(
+            f"pipeline completed with {len(pipeline_failures)} reported failures: {sample}"
+        )
+
+    _record_pipeline_stage("pipeline", "completed", failure_count=0)
     print("Done!")
 
 

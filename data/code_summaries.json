@@ -14828,5 +14828,528 @@
     "confidence": 0.7,
     "version": 3,
     "generated_at": "2026-12-01T16:50:45.820071"
+  },
+  "2611.36211v1": {
+    "summary": "EasyPeeler 是一个面向医学图像配准的模块化 PyTorch 框架，核心思路是将冻结的预训练视觉特征与轻量级可训练形变解码网络解耦，并附带 OASIS-1 数据集上的多种配准基线对比实现（VoxelMorph、TransMorph、LKUNet、ANTsSyN）。从仓库结构看，已包含 58 个 Python 文件，涵盖了 2D/3D 及金字塔形变架构定义、ResNet18/152 特征提取脚本及完整的 OASIS-1 训练与测试流水线，属于有实质代码和部分预训练权重的实现仓库；但 README 中宣称的其余 9 个数据集实验以及 DINOv2/v3、SAM/MedSAM/SAM2 等其余 12 个编码器的特征提取代码并未包含在仓库中。",
+    "repository_kind": "implementation",
+    "architecture": "依据可见源码与符号索引，核心网络定义位于 Architecture/ 目录下的四个独立模块（EasyPeeler_2D.py、EasyPeeler_3D.py、EasyPeeler_Pyramid_2D.py、EasyPeeler_Pyramid_3D.py），包含 Sobel 边缘提取、res_encoder、skip_encoder、AttentionFusion、Gating_Selection、SpatialTransform（3D 中另有 SpatialTransform_1）以及金字塔版本的 fourier_resize_flow 多尺度流场缩放与组合逻辑。由 torchinfo.summary 调用签名可见，2D 网络接收两组预提取特征与原图张量 [(1, 768, 32, 32), (1, 768, 32, 32), (1, 1, 160, 192), (1, 1, 160, 192)]，3D 网络接收 [(1, 768, 64, 32, 32), (1, 768, 64, 32, 32), (1, 1, 160, 192, 224), (1, 1, 160, 192, 224)]。在 OASIS-1/EasyPeeler/ 实验目录中，Baseline_EP 与 Baseline_Py_EP 使用 UNet(start_channel)，EP_with_Feature 与 Py_EP_with_Feature 使用 UNet(start_channel, feat_number)（feat==6 时 feat_number=256，否则为 768），输出位移场或速度场 V_xy，可选经 DiffeomorphicTransform(time_step=7) 积分后由 SpatialTransform 进行空间变形；各 Models.py 与 Functions.py 中的具体层结构基于当前静态片段无法确认。",
+    "call_chain": "训练入口（OASIS-1/EasyPeeler/*/train.py 及 OASIS-1/ComparedMethods/*/train.py）→ 解析命令行参数并通过 setup_seed/seed_worker 固定随机性 → 构建配准模型（UNet、LKUNet、TransMorph/TransMorphDiff、VxmDense_1/2）、相似性损失（MSE().loss / SAD().loss / NCC(win=9)）、平滑正则（smoothloss）与 SpatialTransform/DiffeomorphicTransform → 经 TrainDataset(train_list.txt) 与 ValidationDataset(val_list.txt) 配合 DataLoader 加载图像（特征版模型额外读取 feat_to_use 对应特征） → 执行优化迭代（前向与损失细节位于摘录省略段，仅见 loss = loss1 + smooth * loss5 与 Adam 更新） → 每隔 checkpoint 步在验证集上调用 model(...) 预测形变场、以 nearest 模式变形分割标签计算 dice，保存 .pth 检查点、Loss.npy 与验证集 Dice CSV；测试评估入口（*/test_nearest.py 与 ANTsSyN/SyN_Test.py）通过 ValidationDataset(test_list.txt) 与 batch_size=1 的 DataLoader 遍历测试对（完整测试指标逻辑基于当前片段无法确认）。",
+    "core_modules": [
+      {
+        "name": "2D/3D EasyPeeler 架构模块",
+        "role": "定义特征融合门控与形变解码基础组件（res_encoder、skip_encoder、Sobel、AttentionFusion、Gating_Selection、SpatialTransform）",
+        "evidence": "Architecture/EasyPeeler_2D.py:AttentionFusion,Gating_Selection; Architecture/EasyPeeler_3D.py:SpatialTransform,SpatialTransform_1"
+      },
+      {
+        "name": "金字塔形变架构模块",
+        "role": "提供基于 fourier_resize_flow 的多尺度流场放大与逐级残差组合逻辑",
+        "evidence": "Architecture/EasyPeeler_Pyramid_2D.py:fourier_resize_flow; Architecture/EasyPeeler_Pyramid_3D.py:fourier_resize_flow"
+      },
+      {
+        "name": "OASIS-1 EasyPeeler 训练流程",
+        "role": "分别实现无预提取特征基线（Baseline_EP/Baseline_Py_EP）与融合预提取特征（EP_with_Feature/Py_EP_with_Feature）的训练、Dice 验证与模型保存",
+        "evidence": "OASIS-1/EasyPeeler/EP_with_Feature/train.py:train,dice,save_checkpoint; OASIS-1/EasyPeeler/Baseline_EP/train.py:train"
+      },
+      {
+        "name": "对比基线训练与测试脚本",
+        "role": "实现 LKUNet、TransMorph、VoxelMorph 的训练/测试以及 ANTsSyN 测试评估",
+        "evidence": "OASIS-1/ComparedMethods/LKUNet/train.py:train; OASIS-1/ComparedMethods/TransMorph/train.py:train; OASIS-1/ComparedMethods/VoxelMorph/train.py:train; OASIS-1/ComparedMethods/ANTsSyN/SyN_Test.py"
+      },
+      {
+        "name": "ResNet 特征提取脚本",
+        "role": "提供基于 ResNet18 与 ResNet152 的 2D/3D 预提取特征示例脚本",
+        "evidence": "FeatureExtraction/ExtractFeatures_OASIS_2D_resnet18_32x32.py; FeatureExtraction/ExtractFeatures_OASIS_2D_resnet152_32x32.py; FeatureExtraction/Res18_PreNorm_Dim1.py"
+      }
+    ],
+    "dependencies": [
+      "无依赖声明文件（manifest_files 仅含 README.md 与 LICENSE，无 requirements.txt / pyproject.toml / environment.yml）",
+      "Python 第三方库（依据源码 import 语句）：torch、numpy、matplotlib、natsort、einops、pytorch_msssim、torchinfo",
+      "外部数据要求：OASIS-1 仿射配准数据（train_list.txt/val_list.txt/test_list.txt 所列样本），以及 EP_with_Feature / Py_EP_with_Feature 所需的预提取 32x32 特征文件",
+      "外部配准工具：OASIS-1/ComparedMethods/ANTsSyN 目录用于 SyN 评估，推测依赖 ANTs 相关 Python 绑定（具体 import 依据片段无法确认）"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：需自行配置 Python 环境并安装 torch、numpy、natsort、einops、pytorch_msssim、matplotlib 等依赖，下载或准备 OASIS-1 数据集（及先通过 FeatureExtraction/ 或自行提取特征）；进入 OASIS-1/EasyPeeler/Baseline_EP 或 EP_with_Feature 目录后，必须显式覆盖 --datapath，特征版还必须传入 --feat 1~6（否则触发 AssertionError），且应避免使用 --using_l2 3。主要阻碍包括：缺少依赖锁定文件、私有路径硬编码、部分分支存在已知 bug（如 TransMorph 的 VMnel 拼写错误、Baseline 缺少 MS_SSIM 导入、EP_with_Feature 验证忽略 --diff），以及仓库仅包含 OASIS-1 与 ResNet18/152 示例，无法直接复现 README 所述的其余 9 个数据集和 12 个基础模型实验。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "EP_with_Feature 与 Py_EP_with_Feature 的 --feat 默认值与断言冲突：参数默认值设为 0，但 train() 中要求 assert feat >= 1 and feat <= 6，不传 --feat 直接运行必定触发 AssertionError。",
+        "evidence": [
+          "OASIS-1/EasyPeeler/EP_with_Feature/train.py:parser,train",
+          "OASIS-1/EasyPeeler/Py_EP_with_Feature/train.py:parser,train"
+        ],
+        "impact": "使用默认参数启动训练脚本立即崩溃。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "high",
+        "finding": "EP_with_Feature 与 Py_EP_with_Feature 在验证阶段硬编码 DV_xy = V_xy，并将 diff_transform(V_xy) 注释掉，导致 --diff 命令行选项在验证集评估时完全失效。",
+        "evidence": [
+          "OASIS-1/EasyPeeler/EP_with_Feature/train.py:train",
+          "OASIS-1/EasyPeeler/Py_EP_with_Feature/train.py:train"
+        ],
+        "impact": "即使开启微分同胚选项（--diff 1），验证集 Dice 计算与检查点筛选仍使用未积分的速度场，可能造成模型选择与实际推理不一致。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "high",
+        "finding": "using_l2 == 3 分支存在多处损坏：TransMorph/train.py 将 MS_SSIM 的 channel 参数误写为 VMnel=1（明显是全局替换残留）；Baseline_EP/train.py 与 Baseline_Py_EP/train.py 调用了 MS_SSIM 但文件顶部未导入 pytorch_msssim；且 LKUNet、TransMorph、Baseline 四个脚本实例化 ms_ssim_module 后均未实际使用，而是赋值为 SAD().loss。",
+        "evidence": [
+          "OASIS-1/ComparedMethods/TransMorph/train.py:train",
+          "OASIS-1/EasyPeeler/Baseline_EP/train.py:train",
+          "OASIS-1/EasyPeeler/Baseline_Py_EP/train.py:train",
+          "OASIS-1/ComparedMethods/LKUNet/train.py:train"
+        ],
+        "impact": "传入 --using_l2 3 时在 TransMorph 中触发 TypeError，在 Baseline_EP/Baseline_Py_EP 中触发 NameError，在 LKUNet 中则静默退化为 SAD 损失。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "疑似数组索引越界风险：LKUNet、TransMorph、VoxelMorph、EP_with_Feature 与 Py_EP_with_Feature 的 train.py 均初始化 lossall = np.zeros((3, iteration))（长度为 iteration），而在循环末尾使用 step += 1; if step > iteration: break；相比之下 Baseline_EP 与 Baseline_Py_EP 初始化为 np.zeros((3, iteration + 1))。由于 step 初始值位于省略片段中，若训练迭代至 step == iteration 再执行 lossall[:, step] = ... 将疑似触发 IndexError。",
+        "evidence": [
+          "OASIS-1/ComparedMethods/LKUNet/train.py:train",
+          "OASIS-1/ComparedMethods/TransMorph/train.py:train",
+          "OASIS-1/ComparedMethods/VoxelMorph/train.py:train",
+          "OASIS-1/EasyPeeler/EP_with_Feature/train.py:train",
+          "OASIS-1/EasyPeeler/Baseline_EP/train.py:train"
+        ],
+        "impact": "训练跑满 --iteration 步数（默认 320001 步）时在最后一步疑似报错中断。",
+        "confidence": 0.75
+      },
+      {
+        "severity": "medium",
+        "finding": "缺少环境依赖清单且训练脚本硬编码本地路径：仓库仅有 README.md 与 LICENSE 作为元文件，未提供依赖列表；且各 train.py 的 --datapath 默认指向作者集群或根目录私有路径（如 /well/papiez/users/vod872/...、/Datasets/...、/Dataset_OASIS/）。",
+        "evidence": [
+          "OASIS-1/ComparedMethods/LKUNet/train.py:parser",
+          "OASIS-1/EasyPeeler/Baseline_EP/train.py:parser",
+          "OASIS-1/ComparedMethods/VoxelMorph/train.py:parser",
+          "Architecture/EasyPeeler_2D.py"
+        ],
+        "impact": "外部研究者需要手动排查第三方库版本并逐一覆盖路径参数才能启动实验。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "实验覆盖范围与 README 宣称存在缺口：README 描述了在 10 个生物医学数据集上评估 14 个预训练编码器的 47 种特征表示，但仓库目录树仅包含 OASIS-1 基准实验与 ResNet18/152 特征提取脚本，其余 9 个数据集及 FCN、DeepLabv3、DINOv2/v3、SAM/MedSAM/SAM2 提取脚本未在代码库中公开。",
+        "evidence": [
+          "README.md",
+          "FeatureExtraction/",
+          "OASIS-1/"
+        ],
+        "impact": "无法仅基于本仓库代码直接复现论文中跨 10 个数据集与 14 个编码器的完整对比结论。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "辅助脚本健壮性与细节瑕疵：VoxelMorph/train.py 在输出 CSV 已存在时直接 assert 0 == 1 崩溃；EasyPeeler_Pyramid_2D.py 在校验 len(target_size) != 2 时报错字符串仍写为 \"exactly three values: H, W.\"；各 train.py 使用已废弃的 param.volatile = True 属性。",
+        "evidence": [
+          "OASIS-1/ComparedMethods/VoxelMorph/train.py:train",
+          "Architecture/EasyPeeler_Pyramid_2D.py:fourier_resize_flow",
+          "OASIS-1/EasyPeeler/Baseline_EP/train.py:train"
+        ],
+        "impact": "影响调试体验及异常提示准确性，但不阻塞核心配准逻辑。",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "本次分析仅基于远程静态摘录与正则搜索结果，未克隆仓库且未执行任何训练、推理或测试脚本。",
+      "受分析摘录范围限制，各目录下的 Models.py、Functions.py、test_nearest.py、summary.py、FeatureExtraction/*.py 以及 Architecture/EasyPeeler_*.py 的完整函数体未被展示，因此 UNet、SpatialTransform、损失函数、数据集加载器及特征提取具体实现细节无法确认。",
+      "所有 train.py 文件中关于训练前向传播与特征拼接的中间循环体处于摘录省略段，训练阶段的 --diff 分支与损失张量维度匹配情况无法在静态层面最终确认。",
+      "无法验证仓库内附带的 .pth 检查点文件（Baseline_EP、Baseline_Py_EP、VoxelMorph）与当前 Models.py 定义是否完全匹配以及能否直接加载复现验证集 Dice 数值。"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-02T12:07:30.906368"
+  },
+  "2611.38046": {
+    "summary": "该仓库是论文《Auditing Liver Fibrosis Staging under Scanner Shift》（WACV 2027 Workshop）的官方实现，包含基于 CARE LiFS 多中心肝脏 MRI 数据的分割、特征提取、深度学习与留一扫描仪（LOSO）评测审计流程，以及基于 MiniCAMELYON17 组织病理学数据的复现实验。仓库以 7 个 Jupyter Notebook 为载体提供了完整实验代码（repository_kind 为 implementation），但未拆分为模块化 Python 包，也无任何自动化测试；运行高度依赖 Google Colab、Google Drive 目录结构及外部非随库分发的数据集。",
+    "repository_kind": "implementation",
+    "architecture": "项目采用按步骤串联的 Colab Notebook 流水线架构，所有中间产物与结果表统一读写至 Google Drive 目录 /content/drive/MyDrive/CARE2026_ckpts：1）segmentation/liver_segmentation.ipynb 使用 3D nnU-Net（ResEnc-L）在 18 例手工掩膜上训练并经两轮自训练生成分割模型 Dataset503_LiverST2；2）notebooks/1_masks_and_crops.ipynb 调用 nnUNetPredictor 生成 460 例肝脏掩膜，并分别生成刻意保留物理坐标裁剪 bug 的 7 序列缓存 lifs_roi_cache 与修复后的统一 ST2 GED4 裁剪缓存 lifs_ged4_hires_train_v2；3）notebooks/2_radiomic_features.ipynb 从上述两种裁剪中提取 7 序列 STAD 影像组学特征（lifs_stad_features/stad_features.csv 与 lifs_stad_fixed.csv）；4）notebooks/3_deep_stream.ipynb 构建基于 ConvNeXt-Tiny 切片编码器与注意力池化的 SliceAttnNet，在留一扫描仪设置下训练并输出 4 视角 TTA 预测 loco_deep_preds.csv；5）notebooks/4_liver_experiments.ipynb（内容未在本次摘录中展开）与 notebooks/6_paper_numbers.ipynb 汇总随机森林、深度流、融合及多种干预实验的 AUC 与分层 Bootstrap C-index；6）notebooks/5_histopathology.ipynb 独立接入 Hugging Face 数据集与 DINOv2、Phikon/Phikon-v2 冻结特征进行交叉验证与医院可解码性审计。",
+    "call_chain": "Colab 挂载 Google Drive 并解压外部数据 Liver-Train.zip → segmentation/liver_segmentation.ipynb 训练 nnU-Net 分割权重 → 1_masks_and_crops.ipynb 推理肝脏掩膜并导出 .npz 影像裁剪（lifs_roi_cache 与 lifs_ged4_hires_train_v2） → 2_radiomic_features.ipynb 计算形态/一阶/GLCM 特征并合并特征输出 lifs_stad_fixed.csv → 3_deep_stream.ipynb 读取 .npz 数据经 SliceAttnNet + FairCVaR（top-k 加权交叉熵）在 A/B1/B2 留一划分下训练 3 个随机种子并保存 loco_deep_preds.csv → 4_liver_experiments.ipynb（未在摘录中展示）与 6_paper_numbers.ipynb（CELL 19）拟合 RandomForestClassifier、融合预测、执行 2000 次扫描仪内 Bootstrap 计算 C-index 并汇总 paper_results/*.csv 至 LEDGER_all_results.csv；并行分支 5_histopathology.ipynb 下载 MiniCAMELYON17 并提取冻结基础模型表征输出 X_camelyon_*.csv 与 X_pathology_*.csv。",
+    "core_modules": [
+      {
+        "name": "肝脏分割训练流程",
+        "role": "基于 18 例手工掩膜与 430 例无掩膜数据执行 3D nnU-Net（ResEnc-L）训练及两轮自训练，产出 ST2 分割权重 Dataset503_LiverST2",
+        "evidence": "segmentation/liver_segmentation.ipynb:文档头说明"
+      },
+      {
+        "name": "掩膜推理与图像裁剪流水线",
+        "role": "向 nnunetv2 注入自定义训练器类并运行 nnUNetPredictor，提供物理包围盒裁剪（含用于复现 Table 2 的旧版错误流程）及基于 SimpleITK 的重采样与 Z-score 标准化重裁剪",
+        "evidence": "notebooks/1_masks_and_crops.ipynb:nnUNetTrainer_250epochs, nnUNetTrainerST2, physical_bbox_from_mask, resample_to_grid, normalize"
+      },
+      {
+        "name": "STAD 影像组学特征提取",
+        "role": "针对 7 个 MRI 序列（T1/T2/DWI_800/GED1-4）计算体积/表面积/紧致度等形态特征、分位数与偏度/峰度等一阶统计量及 GLCM 纹理特征，并对比修复前后特征差异",
+        "evidence": "notebooks/2_radiomic_features.ipynb:shape_features, firstorder_features"
+      },
+      {
+        "name": "深度分期模型与 LOSO 训练推理",
+        "role": "以 timm ConvNeXt-Tiny 作为 2D 切片编码器结合注意力池化与 4 分类头构建 SliceAttnNet，采用类别加权 Top-k 交叉熵 FairCVaR 与 4 视角翻转 TTA 输出留一扫描仪预测",
+        "evidence": "notebooks/3_deep_stream.ipynb:DS, SliceAttnNet, FairCVaR, train, predict"
+      },
+      {
+        "name": "组织病理学跨院复现审计",
+        "role": "加载 MiniCAMELYON17 切片并抽取 vit_base_patch14_dinov2.lvd142m 与 owkin/phikon（及文档提及的 phikon-v2）嵌入，对比随机/按患者/LOHO 划分、z-score 与 ComBat 协调及医院身份可解码性",
+        "evidence": "notebooks/5_histopathology.ipynb:CELL X1"
+      },
+      {
+        "name": "论文指标与台账汇总",
+        "role": "使用 SimpleImputer 与 RandomForestClassifier 复核分布内与 LOSO AUC、计算等权融合分数与 2000 次扫描仪内 Bootstrap C-index，并将不超过 400 行的结果表堆叠为 LEDGER_all_results.csv",
+        "evidence": "notebooks/6_paper_numbers.ipynb:CELL 19, pooled"
+      }
+    ],
+    "dependencies": [
+      "Python 科学计算与深度学习库：torch、timm、nnunetv2、numpy<2.1、SimpleITK、scikit-image（graycomatrix/graycoprops）、scipy（ndimage）、pandas、scikit-learn、datasets、transformers、inmoose、google.colab（requirements.txt 存在但未在源码摘录中展示）",
+      "外部医学影像数据：CARE 肝纤维化挑战赛训练压缩包 Liver-Train.zip（含 info_2026.csv 与 30 例手工掩膜），需自行下载并放置于 Google Drive 根目录",
+      "外部病理数据与基础模型权重：Hugging Face 数据集 chehablab/MiniCAMELYON17、timm 预训练权重（convnext_tiny、vit_base_patch14_dinov2.lvd142m）及受非商业许可约束的 owkin/phikon 与 owkin/phikon-v2",
+      "运行环境与硬件要求：深度耦合 Google Colab 与 Google Drive（/content/drive/MyDrive/CARE2026_ckpts）；notebook 文档声称 nnU-Net ResEnc-L 需约 24GB 显存 GPU（作者使用 A100 40GB），其余深度与病理特征提取需 GPU，组学特征与汇总可在 CPU 运行"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：在 Google Colab 环境挂载 Drive 并上传 Liver-Train.zip → 依次运行 segmentation/liver_segmentation.ipynb（若无预训练 liseg_v1 权重）→ notebooks/1_masks_and_crops.ipynb → 2_radiomic_features.ipynb → 3_deep_stream.ipynb → 4_liver_experiments.ipynb → 6_paper_numbers.ipynb；病理分支可独立在 Colab GPU 运行 5_histopathology.ipynb。主要阻碍包括：1）必须自行获取外部 CARE LiFS 数据并接受非商业模型许可；2）硬编码 google.colab 与 /content/drive 路径，无法直接在本地环境开箱运行；3）静态审查发现两处疑似会在未修改情况下报错的路径与构造函数调用问题，以及依赖环境包目录写权限的隐式状态。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "疑似 SliceAttnNet 构造函数参数不匹配：Cell D 定义的 SliceAttnNet.__init__(s, n=4, b=\"convnext_tiny\") 不接受 pretrained 参数，但后续 LOSO 评估循环中多处直接调用 SliceAttnNet(pretrained=False).cuda()；因两段代码之间存在被省略的单元格，若中间未重定义该类则运行时将抛出 TypeError",
+        "evidence": [
+          "notebooks/3_deep_stream.ipynb:SliceAttnNet.__init__",
+          "notebooks/3_deep_stream.ipynb:SliceAttnNet(pretrained=False)"
+        ],
+        "impact": "在未预先缓存 preds_{held}_seed{s}.npy 的情况下，留一扫描仪推理或加载已保存权重时会直接中断失败",
+        "confidence": 0.65
+      },
+      {
+        "severity": "high",
+        "finding": "疑似原始数据解压目录与 Cell 3a 读取路径不一致：notebooks/1_masks_and_crops.ipynb Step 3 将 Liver-Train.zip 解压至 /content/Liver-Train-data，而后续 Cell 3a（见 grep 检索结果）将 RAW_ROOT 设为 /content/Liver-Train/Liver-Train（notebooks/2_radiomic_features.ipynb Step 1 使用 /content/Liver-Train-data/Liver-Train）；若省略单元中未另行迁移或建链，将找不到原始 NIfTI 文件",
+        "evidence": [
+          "notebooks/1_masks_and_crops.ipynb:Step 3 (z.extractall(\"/content/Liver-Train-data\"))",
+          "notebooks/1_masks_and_crops.ipynb:Cell 3a (RAW_ROOT = \"/content/Liver-Train/Liver-Train\")",
+          "notebooks/2_radiomic_features.ipynb:Step 1 (DATA = \"/content/Liver-Train-data/Liver-Train\")"
+        ],
+        "impact": "在全新 Colab 会话按顺序执行 notebooks/1_masks_and_crops.ipynb 时，Cell 3a 无法定位 GED4 原始影像，阻断下游裁剪流程",
+        "confidence": 0.7
+      },
+      {
+        "severity": "medium",
+        "finding": "强耦合 Google Colab 与硬编码个人 Drive 路径：可见 notebook 均顶层导入 google.colab.drive 并写死 CKPT = \"/content/drive/MyDrive/CARE2026_ckpts\" 及 /content/* 临时路径，缺乏统一配置文件或环境变量抽象",
+        "evidence": [
+          "notebooks/1_masks_and_crops.ipynb:CKPT",
+          "notebooks/2_radiomic_features.ipynb:CKPT",
+          "notebooks/3_deep_stream.ipynb:CKPT",
+          "notebooks/5_histopathology.ipynb:RES",
+          "notebooks/6_paper_numbers.ipynb:CKPT"
+        ],
+        "impact": "研究者无法在本地工作站、SLURM 集群或非 Colab 容器中直接运行，需逐文件批量修改路径与导入",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "运行时修改第三方库安装目录及强制降级依赖：notebooks/1_masks_and_crops.ipynb 通过向 os.path.dirname(nnunetv2.__file__) 写入自定义 Trainer Python 文件来注册类，并在 notebook 单元格内执行 !pip install \"numpy<2.1\"",
+        "evidence": [
+          "notebooks/1_masks_and_crops.ipynb:Step 5 (!pip install -q \"numpy<2.1\")",
+          "notebooks/1_masks_and_crops.ipynb:Step 6 (tdir = f\"{nn_dir}/training/nnUNetTrainer/variants/training_length\")"
+        ],
+        "impact": "在只读 site-packages 环境（如共享集群或容器）会权限报错，且高度依赖特定 nnunetv2 内部目录结构，版本升级易失效",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "旧版裁剪缓存的实际依赖与文档说明冲突：notebooks/1_masks_and_crops.ipynb 说明称 lifs_ged4_hires_train 仅为早期版本、后续步骤仅用其列出病例，但末尾重裁剪循环实际上从 OLD_CACHE/{case}.npz 读取 stage、vendor 与 avail 字段作为标签与元数据来源",
+        "evidence": [
+          "notebooks/1_masks_and_crops.ipynb:文档头说明",
+          "notebooks/1_masks_and_crops.ipynb:末尾重裁剪单元 (OLD_CACHE/{case}.npz)"
+        ],
+        "impact": "若研究者跳过生成旧版 lifs_ged4_hires_train，将无法完成新版 lifs_ged4_hires_train_v2 裁剪并触发 no label 跳过",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "缺少模块化代码与测试且存在隐式执行顺序约束：仓库无任何测试文件（tests_present=false），核心函数（如 shape_features）在 notebook 内部重复定义，多处全局关闭 warnings，且 5_histopathology.ipynb 显式依赖先在 CELL X1 顶部安装 inmoose 再导入 pandas 的会话顺序",
+        "evidence": [
+          "coverage:tests_present (false)",
+          "notebooks/2_radiomic_features.ipynb:shape_features",
+          "notebooks/5_histopathology.ipynb:CELL X2 注释",
+          "notebooks/6_paper_numbers.ipynb:warnings.filterwarnings(\"ignore\")"
+        ],
+        "impact": "静默吞掉数值/版本警告且对 Colab 运行时重启高度敏感，不利于外部研究者复用单模块或开展回归验证",
+        "confidence": 0.85
+      },
+      {
+        "severity": "low",
+        "finding": "疑似台账汇总脚本缺乏幂等性过滤：notebooks/6_paper_numbers.ipynb 遍历 {RES}/*.csv 并仅跳过 len(df) > 400 的文件后输出至同目录下的 {RES}/LEDGER_all_results.csv，未排除 LEDGER_all_results.csv 本身",
+        "evidence": [
+          "notebooks/6_paper_numbers.ipynb:CELL 19 (glob.glob(f\"{RES}/*.csv\"))"
+        ],
+        "impact": "若汇总前结果总行数不超过 400 行且重复执行 CELL 19，可能将既有台账再次叠加入新台账造成结果行重复",
+        "confidence": 0.75
+      }
+    ],
+    "static_limitations": [
+      "本次审阅仅基于远程 gread 静态摘录，未 clone 仓库、未安装依赖且未运行任何代码，无法验证运行时兼容性或论文实验数值（如 C-index 0.646、各类 AUC）的真实可复现性",
+      "受分析摘录范围限制，notebooks/4_liver_experiments.ipynb 与 requirements.txt 的具体源码内容未在摘录中展示，且多个已展示 notebook 的中间单元格存在省略（如 3_deep_stream.ipynb 中段、1_masks_and_crops.ipynb 中段、5_histopathology.ipynb 中段等），未能核查其内部全部实现细节",
+      "所有 .ipynb 单元格均未保留执行输出（outputs 为空），且 CARE Liver-Train.zip 数据集、预训练权重及中间产物均不在仓库内，无法静态核实数据标签分布或中间文件 schema 的完整性"
+    ],
+    "confidence": 0.72,
+    "version": 3,
+    "generated_at": "2026-12-02T12:07:30.980072"
+  },
+  "2508.17261": {
+    "summary": "该仓库是面向二维量子材料光学显微图像的薄片检测与层数分类框架 QuantumFlake，同时在同一仓库中附带 CLIFF（持续学习）、φ-Adapt（物理引导域适应，内含第三方 ColorPy）以及 QuPAINT（仅文档占位）三个相关研究子项目。基于可见源码，主工程包 quantumflake 具备完整的 CLI 入口、多后端检测器封装、推理管线与训练调度接口，整体实现完整度判定为 implementation；但 qupaint 暂无实现代码，phi_adapt 在主管线中的集成标注为实验性，且 cliff/main.py 存在可直接阻断运行的导入与参数解析问题。",
+    "repository_kind": "implementation",
+    "architecture": "仓库由四个相对独立的模块群组成：(1) quantumflake 核心工程框架，围绕“配置加载/覆盖 → 可选 LAB 参考图颜色校准 → 整图或网格切块（patching）目标检测 → 裁剪并缩放至 224x224 → ResNet 芯片分类器预测层数 → 输出可视化叠加图与 JSON sidecar”构建，检测端通过 StandardizedResults 统一输出格式并支持 YOLO、OpenVINO-YOLO 以及配置的 DETR/ViTDet/MaskTerial 后端；(2) cliff 子项目，使用 ViT（vit_base_patch16_224）结合 Prompt 池、CLIFFHead（基础头 + 材料嵌入 + 余弦门控 delta 头）与 MemoryBank 回放蒸馏进行材料增量持续学习；(3) phi_adapt 子项目，提供 ShiftModule（供 FlakePipeline 在 use_phi_adapt=true 时初始化）并内嵌第三方光学色彩库 colorpy；(4) qupaint 子项目，目前仅有说明文档和 QF-Bench 统计描述。由于 classifier.py、trainers/*、utils/* 及 phi_adapt/modules.py 等文件未在摘录中展示，其内部网络层定义与训练循环细节无法确认。",
+    "call_chain": "主框架推理：quantumflake/cli.py:main → run_predict（调用 load_config / merge_configs 加载配置并 glob 搜索图像）→ quantumflake/pipeline.py:FlakePipeline.__init__（按配置加载颜色校准参考图、可选初始化 phi_adapt.modules.ShiftModule、get_detector 创建检测器、torch.load 加载分类权重至 FlakeLayerClassifier）→ FlakePipeline.__call__ / _process_single（可选 calibration → _run_detection 整图或切块调用 detector.predict → 裁剪预处理 → classifier 前向与 softmax → _package_results）→ draw_overlay 输出 vis_<image_name> 并用 json.dump 写出 <stem>.json。主框架训练：quantumflake/cli.py:main → run_train_detector / run_train_classifier → trainers/detect.py（train_yolo / train_detr / train_vitdet）或 trainers/classify.py:train（具体训练实现未在摘录中展示，无法确认）。CLIFF 训练：cliff/main.py:main → MaterialDataset / MemoryBank → vit_base_patch16_224(prompt) → CLIFFHead.logits_3M 与 knowledge_distillation_loss → torch.save（当前因模块导入错误在启动时即会中断）。",
+    "core_modules": [
+      {
+        "name": "CLI 命令行入口",
+        "role": "解析 predict 与 train（detector/classifier）子命令、合并 --opts 配置覆盖并分派推理与训练任务",
+        "evidence": "quantumflake/cli.py:main / run_predict / run_train_detector / run_train_classifier"
+      },
+      {
+        "name": "FlakePipeline 推理管线",
+        "role": "串联颜色校准、可选 ShiftModule 初始化、整图或切块检测、区域裁剪分类、结果打包与可视化/JSON 保存",
+        "evidence": "quantumflake/pipeline.py:FlakePipeline"
+      },
+      {
+        "name": "检测器适配层",
+        "role": "以 StandardizedResults 统一检测框与置信度输出，实现 YOLO 封装、OpenVINO IR 推理预处理及 Detectron2/Transformers 导入配置",
+        "evidence": "quantumflake/models/detector.py:StandardizedResults / YOLODetector / FastOpenVINOYOLO"
+      },
+      {
+        "name": "层数分类器",
+        "role": "根据 num_materials、material_dim、num_classes 接收 224x224 裁剪块并输出层数分类 logits（内部结构未在摘录中展示，无法确认）",
+        "evidence": "quantumflake/pipeline.py:FlakeLayerClassifier (imported from .models.classifier)"
+      },
+      {
+        "name": "训练器调度接口",
+        "role": "分别承担 YOLO/DETR/ViTDet 检测器与分类器训练任务（具体实现未在摘录中展示，无法确认）",
+        "evidence": "quantumflake/cli.py:detect.train_yolo / detect.train_detr / detect.train_vitdet / classify.train"
+      },
+      {
+        "name": "CLIFF 持续学习模块",
+        "role": "实现材料增量类别映射、MemoryBank 样本回放、知识蒸馏损失及门控多头分类训练",
+        "evidence": "cliff/main.py:MemoryBank / knowledge_distillation_loss / train_one_epoch_improved / main; cliff/cliff_head.py:CLIFFHead"
+      },
+      {
+        "name": "φ-Adapt 与第三方 ColorPy",
+        "role": "提供实验性光谱偏移模块 ShiftModule 及嵌入的 ColorPy 光谱-XYZ-RGB-Lab 色彩转换工具",
+        "evidence": "quantumflake/pipeline.py:ShiftModule (from phi_adapt.modules); phi_adapt/colorpy/colormodels.py:rgb_from_xyz / lab_from_xyz"
+      }
+    ],
+    "dependencies": [
+      "Python 3.11+（README 标注；phi_adapt/colorpy 内含较早期的 setup.py 与测试脚本）",
+      "核心 Python 库（由源码导入直接确认）：torch、torchvision、cv2 (opencv-python)、numpy、PIL (Pillow)、tqdm、ultralytics、transformers、omegaconf（可选安全全局类注册）",
+      "可选后端依赖（由源码导入及文档确认）：openvino（OpenVINO-YOLO CPU/GPU/NPU 推理）、detectron2（ViTDet 与 MaskTerial）、MultiScaleDeformableAttention（MaskTerial）",
+      "外部权重与数据：需从 Hugging Face 下载检测权重（如 uark_detector_v3.pt）与分类权重（flake_monolayer_classifier.pth），可选 OpenVINO IR (.xml/.bin)、MaskTerial 权重、校准参考图及实验性 spectrum_inv.pth；因 pyproject.toml 与 requirements.txt 内容未在摘录中展示，精确版本约束无法确认"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "主框架最短推理路径：准备 Python 3.11+ 与 PyTorch/torchvision 环境并执行 pip install -e .，从 Hugging Face 下载 uark_detector_v3.pt 与 flake_monolayer_classifier.pth，运行 `python -m quantumflake.cli predict <image_or_glob> --opts models.detector.type=yolo models.detector.yolo.weights=... models.classifier.weights=... device=cpu`。阻碍与限制：(1) quantumflake/models/detector.py 顶层无条件导入 ultralytics 与 transformers，即使仅使用 OpenVINO-YOLO 也需安装这两个重型依赖；(2) cliff/main.py 存在拼写错误的模块导入（clifff_head）、parser.parse_args(args=[]) 以及硬编码的 Colab Google Drive 路径，不修改无法运行；(3) phi_adapt 在 FlakePipeline 中尚无完整权重加载与适配推理闭环，qupaint 仅存 README 占位；(4) 因未本地执行且部分文件未展示，具体运行兼容性与训练脚本可用性无法完全确认。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "cliff/main.py 导入不存在的模块名 clifff_head 与类名 cliffFHead（多出一个字母 f），而仓库中实际文件为 cliff/cliff_head.py 且 grep 显示其类名为 CLIFFHead，直接运行 cliff/main.py 必然触发 ModuleNotFoundError。",
+        "evidence": [
+          "cliff/main.py:from clifff_head import cliffFHead",
+          "cliff/cliff_head.py:class CLIFFHead"
+        ],
+        "impact": "CLIFF 持续学习入口脚本无法导入依赖并直接启动失败。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "high",
+        "finding": "cliff/main.py 在 __main__ 块中调用 parser.parse_args(args=[])，强制忽略所有外部命令行参数并使用 Colab 默认路径（--data_path='/content/drive/MyDrive/data_crops/data_crops'），且 main() 开头硬编码 save_path = '/content/drive/MyDrive/clifff_model.pth'。",
+        "evidence": [
+          "cliff/main.py:parser.parse_args(args=[])",
+          "cliff/main.py:save_path = \"/content/drive/MyDrive/clifff_model.pth\""
+        ],
+        "impact": "用户无法通过命令行传参指定数据集或超参数，在非 Google Colab 环境下会因路径不存在而失败。",
+        "confidence": 0.96
+      },
+      {
+        "severity": "high",
+        "finding": "quantumflake/models/detector.py 在模块顶层无条件导入 ultralytics.YOLO 与 transformers（AutoImageProcessor、AutoModelForObjectDetection），而 detectron2 与 openvino 采用了容错或延迟导入。疑似导致仅部署轻量 OpenVINO CPU 推理的用户仍被强制要求安装 ultralytics 与 transformers。",
+        "evidence": [
+          "quantumflake/models/detector.py:from ultralytics import YOLO",
+          "quantumflake/models/detector.py:from transformers import AutoImageProcessor, AutoModelForObjectDetection"
+        ],
+        "impact": "增大轻量 CPU 推理环境的部署体积并可能引发非预期 ImportError。",
+        "confidence": 0.88
+      },
+      {
+        "severity": "medium",
+        "finding": "quantumflake/pipeline.py 使用 torch.load(..., weights_only=False) 且 quantumflake/models/detector.py 默认设置 TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD='1'；同时 FlakePipeline.__init__ 调用 self.classifier.load_state_dict(state_dict, strict=False)。禁用 weights_only 加载存在反序列化安全隐患，而 strict=False 疑似静默吞掉配置与分类器权重键名或维度不匹配的错误。",
+        "evidence": [
+          "quantumflake/pipeline.py:FlakePipeline.__init__",
+          "quantumflake/models/detector.py:TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"
+        ],
+        "impact": "加载不可信 checkpoint 时存在安全风险；分类器结构配置错误时可能无报错但输出无效预测。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "quantumflake/pipeline.py 的 FlakePipeline.calibration 在 LAB 颜色校准中直接计算 src_std / tgt_std，未对 tgt_std 为 0 的情况做保护，疑似在单色或饱和裁剪区域触发零除异常并产生 NaN/inf。",
+        "evidence": [
+          "quantumflake/pipeline.py:FlakePipeline.calibration"
+        ],
+        "impact": "启用颜色校准遇到单通道标准差为零的图像时疑似导致校准结果异常或报错。",
+        "confidence": 0.85
+      },
+      {
+        "severity": "medium",
+        "finding": "主仓库包含未完整接入或未发布代码的研究子项目：qupaint 目录仅有 README.md（明确标注 Code: TBD）；phi_adapt/README.md 说明主推理管线不加载 spectrum_inv.pth 且 models.use_phi_adapt 路径仍处于实验阶段（FlakePipeline 仅初始化 ShiftModule）。",
+        "evidence": [
+          "qupaint/README.md",
+          "phi_adapt/README.md",
+          "quantumflake/pipeline.py:FlakePipeline.__init__"
+        ],
+        "impact": "研究者无法直接从本仓库获取 QuPAINT 代码或开箱即用的 φ-Adapt 完整推理流程。",
+        "confidence": 0.92
+      },
+      {
+        "severity": "low",
+        "finding": "phi_adapt/colorpy 为内嵌的第三方旧版 ColorPy (0.1.0) 代码，setup.py 依赖 distutils.core（Python 3.12 已移除），test_colormodels.py 使用隐式同级导入（import colormodels, ciexyz），且 test_blackbody.py 中带有未修复的 FIXME/TODO 注释，在当前环境直接执行其打包或测试疑似报错。",
+        "evidence": [
+          "phi_adapt/colorpy/setup.py",
+          "phi_adapt/colorpy/test_colormodels.py",
+          "phi_adapt/colorpy/test_blackbody.py"
+        ],
+        "impact": "colorpy 独立安装与自身旧测试套件在现代 Python 环境下兼容性存疑，但不一定影响主流程。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "low",
+        "finding": "cliff/main.py 中的 build_order_and_maps 通过 name.split('_')[1] 解析材料名称，疑似对非 'Thickness_Material' 格式或含多下划线的类别名不够健壮。",
+        "evidence": [
+          "cliff/main.py:build_order_and_maps"
+        ],
+        "impact": "使用自定义命名数据集时可能导致材料 ID 映射错误或触发 IndexError。",
+        "confidence": 0.78
+      }
+    ],
+    "static_limitations": [
+      "全程仅依据 gread HTTP API 返回的 HEAD 静态摘录进行分析，未 clone 仓库，未安装环境依赖，也未执行任何推理、训练或单元测试。",
+      "quantumflake/models/classifier.py、quantumflake/trainers/detect.py、quantumflake/trainers/classify.py、quantumflake/utils/*、phi_adapt/modules.py、pyproject.toml 与 requirements.txt 等文件未在本次源码摘录中展开，相关实现细节与精确包版本无法确认。",
+      "quantumflake/pipeline.py 中 _run_detection 与 _process_single 的中间省略片段未展示，切块检测后的框坐标合并/NMS 逻辑及 shift_module 是否参与前向计算无法确认。",
+      "quantumflake/models/detector.py 后半段（DETR、ViTDet、MaskTerial 与 OpenVINO 后处理实现）未在摘录中展示，各后端的具体推理逻辑与兼容性无法确认。",
+      "无法验证外部 Hugging Face 权重、数据集、显存需求、运行性能及对应论文结果的可复现性。"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-02T12:08:31.143526"
+  },
+  "2611.38109": {
+    "summary": "该仓库实现了用于角膜共聚焦显微（IVCM）神经结构表征学习的 TopoDiSE 框架及多组对比/消融实验，覆盖 nnU-Net 分割基线、ResNet18 单/双流分类、SimCLR、多任务学习（MTL）、原型网络、GNN、神经指标 LR 基线以及 A01-I09 系统消融。从目录树与源码规模（165 个 Python 文件，涵盖 `topodise/`、`core/`、`unet/`、`gnn/`、`multitasklearning/`、`experiments/` 与 `ablation_experiments/`）判断，其发布形态属于完整实现（`implementation`），而非空壳占位。但仓库刻意排除了临床影像、患者清单及预训练权重，且未包含任何测试文件，部分路径假设仍残留早期 `codes/` 目录结构。",
+    "repository_kind": "implementation",
+    "architecture": "仓库由底层算法包与上层实验调度层组成：1）`unet/` 封装了基于外部命令 `nnUNetv2_plan_and_preprocess` 与 `nnUNetv2_train` 的 2D 角膜神经分割流水线，推理阶段在 TIF 与临时 2D NIfTI 之间转换并输出二值掩膜；2）`core/` 提供以 `resnet18` 为骨干的单流（`SingleTaskModel`）与双流拼接（`DualStreamSingleTaskModel`，融合 central 与 whorl 视图）分类器及对比/原型变体；3）`multitasklearning/` 与 `gnn/` 分别提供基于共享编码器的多任务分支（监督分割/MAE/Frangi 伪标签 + 疾病分类）与基于神经骨架图的 GAT 多任务模型；4）`experiments/` 与 `ablation_experiments/` 通过统一调度器组织患者级交叉验证、5-fold×3 重复的 PD 亚型（TD vs rest）层级评估及 A-I 系列干预实验；5）主方法 `topodise/` 包含数据加载、拓扑头、特征扩散与三阶段训练模块，但因本次分析摘录未展示 `topodise/` 与 `experiments/topodise_experiments/` 内部源码，其具体网络结构与阶段间张量流细节无法确认。",
+    "call_chain": "已直接审阅模块存在三条明确调用链：1）nnU-Net 分割链：`unet/train.py:main()` → `set_nnunet_env()`/`configure_runtime_env()` → `preprocess()`/`train_fold()` 调用 `nnUNetv2_*` CLI → `unet/predict.py:main()` 经 `_tif_to_nifti()` 推理与 `_nifti_to_mask()` 输出掩膜 → `unet/evaluate.py:evaluate()` 计算 Dice/IoU/PixelAcc 并写 CSV；2）基线分类链：`experiments/{unet,mtl,gnn}_experiments/main.py` 的 `__main__` 入口委托 `experiments._execution:single_main`（或经各目录 `batch_experiments.py`）→ 按 JSON 清单构建患者级 K-fold 或 `build_patient_5x3_subtype_folds()` → 加载对应模型（如 `UNetExperimentRunner` 构建 `PDClassifier`/`DualViewModel`、`MTLExperimentConfig` 配合 `UNetMultiTask`、`GNNExperimentConfig` 配合 `NerveGraphDataset` 与 `GNNMultiTaskModel`）→ 聚合患者级输出并保存 `td_rest` 指标；3）TopoDiSE 主干与消融链：经 `experiments/topodise_experiments/main.py`、分阶段 `stage0/stage1/stage2` 入口及 `ablation_experiments/run.py` 调度至 `topodise/training/stage0.py`、`stage1.py`、`stage2.py`，具体逐行内部执行流因未在源码摘录中展示而无法确认。",
+    "core_modules": [
+      {
+        "name": "core/basic_models.py",
+        "role": "提供 ResNet18 骨干加载、半冻结（conv1/bn1/layer1/layer2）以及单流/central+whorl 双流分类器定义",
+        "evidence": "core/basic_models.py:BACKBONE_CONFIG, get_backbone, SingleTaskModel, DualStreamSingleTaskModel"
+      },
+      {
+        "name": "unet/train.py",
+        "role": "配置 nnU-Net v2 环境变量与 dgx-spark/baseline 运行参数，调度数据预处理与 5 折 2D 分割训练",
+        "evidence": "unet/train.py:set_nnunet_env, configure_runtime_env, preprocess, train_fold, main"
+      },
+      {
+        "name": "unet/predict.py",
+        "role": "检查已完成 fold 的 checkpoint_final.pth，将 TIF 转为临时 2D NIfTI 执行 nnU-Net 推理并导出二值掩膜",
+        "evidence": "unet/predict.py:get_available_folds, _tif_to_nifti, _nifti_to_mask, _find_predicted_nifti, main"
+      },
+      {
+        "name": "unet/evaluate.py",
+        "role": "在预测掩膜与 CORN-1 GT 标签间计算 Dice、IoU 与像素准确率并生成汇总 CSV",
+        "evidence": "unet/evaluate.py:binary_dice, binary_iou, pixel_accuracy, compute_metrics, evaluate"
+      },
+      {
+        "name": "experiments/unet_experiments/main.py",
+        "role": "运行基于 U-Net 分割图的单流/双流患者级交叉验证及 5-fold×3 TD-rest 亚型层级评估并生成报告",
+        "evidence": "experiments/unet_experiments/main.py:UNetExperimentConfig, _only_build_basic_classifier, UNetExperimentRunner"
+      },
+      {
+        "name": "experiments/mtl_experiments/main.py",
+        "role": "配置 CORN-1 辅助任务（segmentation/mae/pseudo）与 PD 多任务联合训练，包含差异化学习率与半冻结工具",
+        "evidence": "experiments/mtl_experiments/main.py:_discover_project_root, MTLExperimentConfig, _make_optimizer, _freeze_backbone_half"
+      },
+      {
+        "name": "experiments/gnn_experiments/main.py",
+        "role": "配置基于神经图数据的 GAT 多任务实验及 5-fold×3 TD-rest 亚型公平重算",
+        "evidence": "experiments/gnn_experiments/main.py:GNNExperimentConfig, _summarize, _log_summary"
+      },
+      {
+        "name": "ablation_experiments",
+        "role": "组织 A01-I09 九组消融实验，包含靶标构造、架构干预、特征扩散、推理回放与结构探针（仅从搜索片段观察到接口）",
+        "evidence": "ablation_experiments/B01_B06_topology_targets/targets.py:target; ablation_experiments/C01_C05_encoder_architecture/architecture.py:build; ablation_experiments/D01_D18_downstream_components/replay.py"
+      },
+      {
+        "name": "topodise",
+        "role": "TopoDiSE 主方法核心包，目录显示含数据加载、拓扑目标/头、特征扩散及 stage0-stage2 训练模块（内部实现细节无法确认）",
+        "evidence": "topodise/topo_targets.py:_sobel, _frangi_vesselness, _binarize; topodise/training/stage2.py:_ce_or_focal"
+      }
+    ],
+    "dependencies": [
+      "Python 3.10+（README.md 要求）及仓库根目录 requirements.txt 中声明的依赖（具体版本与完整清单未在源码摘录中展示）",
+      "从源码直接观察到的 Python 包依赖：torch（含 torch.amp）、torchvision（ResNet18 与 ImageNet 预训练权重）、numpy、Pillow（PIL）、nibabel、scikit-learn（f1_score、roc_auc_score、accuracy_score、balanced_accuracy_score）",
+      "外部 CLI 工具：nnUNet v2（unet/train.py 通过 subprocess 调用 nnUNetv2_plan_and_preprocess 与 nnUNetv2_train）",
+      "外部数据要求：CORN-1 角膜神经分割数据集（datasets/CORN-1）以及未随仓库发布的私有临床 PD/DM 影像与 JSON 清单（如 datasets/pd_dataset_en/patients_dataset_en.json、datasets/pd_dataset_unet_en/patients_dataset_en.json）"
+    ],
+    "reproduction_readiness": "blocked",
+    "reproduction_notes": "最短复现路径依赖三部分条件：1）在 Python 3.10+ 环境安装 PyTorch 及 requirements.txt 依赖，并为 U-Net/GNN 基线准备 nnUNet v2 CLI；2）自行获取 CORN-1 数据集及临床 IVCM 影像和对应患者 JSON 清单放入 datasets/ 路径，同时如使用 ImageNet 预训练权重需能下载 ResNet18_Weights.IMAGENET1K_V1；3）按 README 指引运行 nnU-Net 训练生成分割数据集（unet.prepare_dataset → unet.train → unet.build_pd_unet_dataset）或运行 TopoDiSE 三阶段与各基线模块。主要阻碍：官方明确排除临床影像、患者清单、患者预测和预训练权重（README.md），导致任何需要私有队列的训练/推理均无法开箱复现；此外运行 mtl_experiments 时还受限于源码中的 codes/ 目录名假设。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "已确认：仓库不包含临床影像、患者数据集清单（如 patients_dataset_en.json）及预训练模型权重，目录树中无 datasets/ 目录，外部用户无法直接运行主方法与患者级基线实验。",
+        "evidence": [
+          "README.md:66",
+          "experiments/gnn_experiments/main.py:GNNExperimentConfig.dataset_json",
+          "experiments/mtl_experiments/main.py:MTLExperimentConfig.PD_DATASET_JSON",
+          "experiments/unet_experiments/main.py:UNetExperimentConfig.DATASET_JSON"
+        ],
+        "impact": "阻塞所有涉及私有临床 PD/DM 队列的训练、评估与论文结果复现。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "high",
+        "finding": "已确认：`experiments/mtl_experiments/main.py` 的 `_discover_project_root()` 仅在存在 `codes/multitasklearning` 或当前路径名等于 `codes` 时识别工程目录，否则回退到 `_THIS_FILE.parents[3]` 并构造 `CODES_ROOT = PROJECT_ROOT / 'codes'`。然而当前仓库顶层直接为 `multitasklearning/`，并不存在 `codes/` 层级；若按仓库名 `topodise` 克隆，`CODES_ROOT` 将指向仓库父目录下不存在的 `codes` 目录。`unet/train.py` 与 `unet/evaluate.py` 文档/默认值中也残留 `codes/` 路径前缀。",
+        "evidence": [
+          "experiments/mtl_experiments/main.py:_discover_project_root",
+          "experiments/mtl_experiments/main.py:CODES_ROOT",
+          "unet/train.py:docstring",
+          "unet/evaluate.py:docstring"
+        ],
+        "impact": "按默认仓库名克隆后运行 MTL 实验或沿用文档中的 `codes/` 路径会触发路径错误或加载失败。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "已确认：`ablation_experiments/C01_C05_encoder_architecture/README.md` 指示运行 `python -m unittest discover -s tests -v`，`.gitignore` 也配置了 `.pytest_cache/`，但全仓库 165 个 Python 文件中不存在任何测试目录或测试文件（`tests_present: false`）。",
+        "evidence": [
+          "ablation_experiments/C01_C05_encoder_architecture/README.md:36",
+          ".gitignore:6",
+          "coverage.tests_present"
+        ],
+        "impact": "研究者按文档执行测试命令会直接失败，且缺少自动化回归验证手段。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "low",
+        "finding": "已确认两处局部实现/文档不一致：`core/basic_models.py:get_backbone` 查表 `BACKBONE_CONFIG` 后仍硬编码实例化 `resnet18(...)`；`unet/predict.py:_nifti_to_mask` 文档声称返回 2-D `bool` 数组而实际返回 `uint8`。此外，疑似 `experiments/gnn_experiments/main.py` 与 `experiments/mtl_experiments/main.py` 在向 `sys.path` 插入仓库根目录之前就在顶层导入了 `utils.*` 或 `multitasklearning.*`，若不通过 `single_main` 或未在根目录配置 `PYTHONPATH` 直接导入可能报错（未实际执行）。",
+        "evidence": [
+          "core/basic_models.py:get_backbone",
+          "unet/predict.py:_nifti_to_mask",
+          "experiments/gnn_experiments/main.py:_CODES_DIR",
+          "experiments/mtl_experiments/main.py:PROJECT_ROOT"
+        ],
+        "impact": "后续扩展非 ResNet18 骨干需修改 `get_backbone`；直接作为模块导入实验脚本时对工作目录和 `sys.path` 有隐式依赖。",
+        "confidence": 0.85
+      }
+    ],
+    "static_limitations": [
+      "本次审阅完全基于远程静态摘录，未 clone 仓库、未安装依赖、未运行任何训练、推理或测试命令。",
+      "无法确认 `topodise/` 核心包、`experiments/topodise_experiments/`、`experiments/_execution.py`、`requirements.txt` 及 `ablation_experiments/common/` 完整源码的内部逻辑与兼容性（在分析摘录中未展示其完整正文）。",
+      "无法验证多卡/单卡显存占用、运行时长、nnU-Net 实际分割精度以及论文声称的 PD/H&Y/亚型分类指标是否可复现。"
+    ],
+    "confidence": 0.82,
+    "version": 3,
+    "generated_at": "2026-12-02T12:08:34.526160"
   }
 }

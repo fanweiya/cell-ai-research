@@ -26,7 +26,7 @@ EVIDENCE_DIR = Path(os.environ.get("CELL_AI_EVIDENCE_DIR", str(PROJECT / "eviden
 LOCK_PATH = EVIDENCE_DIR / ".daily.lock"
 sys.path.insert(0, str(PROJECT))
 from gread_remote import collect_repository  # noqa: E402
-from daily_site_update import update_site, mark_site_pending  # noqa: E402
+from daily_site_update import update_site, mark_site_pending, run_logged  # noqa: E402
 ARXIV_QUERY = (
     "(cat:cs.CV OR cat:cs.AI OR cat:q-bio.QM OR cat:eess.IV) AND "
     "(all:cell OR all:microscopy OR all:histopathology OR all:cytology OR "
@@ -86,6 +86,14 @@ NEGATIVE = (
 
 
 def run(command: list[str], timeout: int = 90) -> subprocess.CompletedProcess[str]:
+    stage_logs = {
+        "agent_explainers.py": "cron-explainers.log",
+        "generate_index.py": "cron-index-build.log",
+        "publish_cf_pages.sh": "cron-publish.log",
+    }
+    entrypoint = Path(command[1]).name if len(command) > 1 else ""
+    if entrypoint in stage_logs:
+        return run_logged(command, timeout, PROJECT / "logs" / stage_logs[entrypoint])
     return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
 
 

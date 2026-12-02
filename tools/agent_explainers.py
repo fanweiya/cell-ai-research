@@ -1,10 +1,3 @@
-"""用 claude 这类会调工具的编码代理，逐篇生成 visual-explainer 图解页。
-
-与 build_explainers.py 的分工：材料包只拼一次，剩下的读技能、clone 仓库、写页面、
-跑渲染器、按 ✗ 逐条修都交给代理自己做；页面结构与数字来源仍由 gate_page 与
-render.mjs 把关，代理交不出合格页面就记进 manifest 的 failures。
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -12,6 +5,7 @@ import itertools
 import json
 import os
 import queue
+import signal
 import shutil
 import stat
 import subprocess
@@ -37,6 +31,7 @@ CLAUDE = (
     or ("/home/fanweiya/.nvm/versions/node/v24.15.0/bin/claude" if Path("/home/fanweiya/.nvm/versions/node/v24.15.0/bin/claude").exists() else "claude")
 )
 AGENT_TIMEOUT = 3000
+AGENT_IDLE_TIMEOUT = 300
 TOOLS = "Bash,Read,Write,Edit,Glob,Grep,WebFetch"
 
 
@@ -116,39 +111,18 @@ def acquire_lock():
 
 
 def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> tuple[Path, str, str | None]:
-    """把材料摆到工作目录，代理在它自己的目录里干活。
-
-    返回 (work, prompt, cleanup_warning)：清理旧仓库失败时不静默带病跑——
-    残留仍在就改名移 aside 再 clone，移不走则抛错（由调用方记进 manifest 的
-    failures）；移 aside 成功也把经过写进 cleanup_warning，由调用方写进该篇
-    manifest 条目（见 #406）。
-    """
+    """准备论文材料；代码证据仅来自材料包中的 gread 远程结果。"""
     work = AGENT_DIR / pid
     (work / "out").mkdir(parents=True, exist_ok=True)
-    # 代理要 git clone 到 work/repo，先清掉同名残留（目录或普通文件），
-    # 否则 clone 因路径已存在且非空失败，代理会静默失去代码上下文
-    cleanup_warning = None
     repo_path = work / "repo"
     try:
         remove_path_force(repo_path)
     except Exception as error:
-        # 只打印不处理会让半删残留目录留给 clone，代理静默失去代码上下文
-        # （且成功后 write_manifest(pid, entry, None) 会清除该篇旧 failures，
-        # 清理失败在 manifest 里无任何记录）。下面按残留是否存在分流处理。
-        print(f"    清理工作目录失败 {repo_path}：{type(error).__name__}: {error}",
-              file=sys.stderr, flush=True)
-        cleanup_warning = f"清理旧仓库失败：{type(error).__name__}: {error}"
+        raise RuntimeError(
+            f"无法清理历史代码目录 {repo_path}：{type(error).__name__}: {error}"
+        ) from error
     if repo_path.exists() or repo_path.is_symlink():
-        stale = work / f"repo.stale-{time.strftime('%Y%m%d%H%M%S')}"
-        try:
-            os.rename(repo_path, stale)
-        except Exception as error:
-            raise RuntimeError(
-                f"清理工作目录失败且残留无法移走 {repo_path}：{type(error).__name__}: {error}"
-            ) from error
-        note = f"清理失败残留已移至 {stale.name}，重新 clone"
-        cleanup_warning = f"{cleanup_warning}；{note}" if cleanup_warning else note
-        print(f"    {pid} {note}", flush=True)
+        raise RuntimeError(f"历史代码目录仍存在：{repo_path}")
     pack = B.build_pack(pid, paper, trans, code_sum, index)
     repo = ((paper.get("status") or {}).get("github") or {}).get("url") or ""
     (work / "paper.md").write_text(pack, encoding="utf-8")
@@ -159,22 +133,68 @@ def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> 
         .replace("<编号>", pid)
         .replace("{{ROOT}}", str(ROOT))
     )
-    return work, prompt, cleanup_warning
+    return work, prompt, None
 
 
-def run_agent(work: Path, prompt: str, log_path: Path) -> tuple[int, str]:
-    command = [
+def _claude_command() -> list[str]:
+    return [
         CLAUDE,
         "-p",
         "--output-format",
-        "text",
+        "stream-json",
+        "--verbose",
+        "--include-partial-messages",
+        "--no-session-persistence",
         "--permission-mode",
         "bypassPermissions",
         "--dangerously-skip-permissions",
         "--allowedTools",
         TOOLS,
     ]
-    deadline = time.time() + AGENT_TIMEOUT
+
+
+def _is_progress_event(line: str) -> bool:
+    if "[claude-code:unrecognized_model]" in line:
+        return False
+    try:
+        event = json.loads(line)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return bool(line.strip())
+    if event.get("type") == "system" and event.get("subtype") == "api_retry":
+        return False
+    if event.get("type") == "stream_event":
+        return (event.get("event") or {}).get("type") != "ping"
+    return event.get("type") in {"assistant", "result"} or event.get("subtype") in {
+        "init",
+        "status",
+        "tool_progress",
+    }
+
+
+def _terminate_agent_process(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except (OSError, ProcessLookupError):
+        process.terminate()
+    try:
+        process.wait(timeout=5)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (OSError, ProcessLookupError):
+        process.kill()
+    process.wait()
+
+
+def run_agent(work: Path, prompt: str, log_path: Path) -> tuple[int, str]:
+    command = _claude_command()
+    started = time.monotonic()
+    deadline = started + AGENT_TIMEOUT
+    last_progress = started
     tail: list[str] = []
     agent_env = dict(os.environ)
     nvm_bin = "/home/fanweiya/.nvm/versions/node/v24.15.0/bin"
@@ -192,6 +212,7 @@ def run_agent(work: Path, prompt: str, log_path: Path) -> tuple[int, str]:
             errors="replace",
             bufsize=1,
             env=agent_env,
+            start_new_session=True,
         )
         assert process.stdout is not None
         assert process.stdin is not None
@@ -207,14 +228,26 @@ def run_agent(work: Path, prompt: str, log_path: Path) -> tuple[int, str]:
                 output_queue.put(line)
             output_queue.put(None)
 
-        threading.Thread(target=reader, daemon=True).start()
+        reader_thread = threading.Thread(target=reader, daemon=True)
+        reader_thread.start()
         while True:
-            if time.time() > deadline:
-                process.kill()
-                process.wait()
+            current = time.monotonic()
+            if current > deadline:
+                _terminate_agent_process(process)
+                reader_thread.join(timeout=5)
+                if process.stdout is not None:
+                    process.stdout.close()
                 log.write(f"\n超时 {AGENT_TIMEOUT}s，已终止\n")
                 log.flush()
                 return 124, "".join(tail)
+            if current - last_progress > AGENT_IDLE_TIMEOUT:
+                _terminate_agent_process(process)
+                reader_thread.join(timeout=5)
+                if process.stdout is not None:
+                    process.stdout.close()
+                log.write(f"\n连续 {AGENT_IDLE_TIMEOUT}s 无有效进度事件，已终止\n")
+                log.flush()
+                return 125, "".join(tail)
             try:
                 line = output_queue.get(timeout=0.5)
             except queue.Empty:
@@ -229,7 +262,12 @@ def run_agent(work: Path, prompt: str, log_path: Path) -> tuple[int, str]:
             del tail[:-400]
             log.write(line)
             log.flush()
+            if _is_progress_event(line):
+                last_progress = time.monotonic()
         process.wait()
+        reader_thread.join(timeout=5)
+        if process.stdout is not None:
+            process.stdout.close()
     return process.returncode or 0, "".join(tail)
 
 

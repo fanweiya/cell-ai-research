@@ -1,7 +1,111 @@
 import json
+import os
+import queue
+import signal
 import subprocess
+import threading
+import time
+from pathlib import Path
 
-EXPLAINER_TIMEOUT = 7200
+CRON_TIMEOUT = 10800
+PRE_SITE_RESERVE = 1200
+EXPLAINER_TIMEOUT = 3600
+BUILD_TIMEOUT = 3600
+PUBLISH_TIMEOUT = 600
+SHUTDOWN_GRACE = 5
+
+
+def _terminate_process_group(process):
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except (OSError, ProcessLookupError):
+        process.terminate()
+    try:
+        process.wait(timeout=SHUTDOWN_GRACE)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (OSError, ProcessLookupError):
+        process.kill()
+    process.wait()
+
+
+def run_logged(command, timeout, log_path):
+    log_path = Path(log_path)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    output_queue = queue.Queue()
+    tail = []
+    child_env = dict(os.environ)
+    child_env["PYTHONUNBUFFERED"] = "1"
+    started = time.monotonic()
+    with log_path.open("w", encoding="utf-8", errors="replace") as log:
+        log.write(json.dumps({"event": "start", "command": command, "timeout": timeout}, ensure_ascii=False) + "\n")
+        log.flush()
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            env=child_env,
+            start_new_session=True,
+        )
+
+        def reader():
+            assert process.stdout is not None
+            for line in process.stdout:
+                output_queue.put(line)
+            output_queue.put(None)
+
+        reader_thread = threading.Thread(target=reader, daemon=True)
+        reader_thread.start()
+        while True:
+            elapsed = time.monotonic() - started
+            if elapsed >= timeout:
+                _terminate_process_group(process)
+                reader_thread.join(timeout=SHUTDOWN_GRACE)
+                while True:
+                    try:
+                        line = output_queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    if line is not None:
+                        tail.append(line)
+                        del tail[:-400]
+                        log.write(line)
+                log.write(json.dumps({"event": "timeout", "elapsed_seconds": round(elapsed, 3)}, ensure_ascii=False) + "\n")
+                log.flush()
+                if process.stdout is not None:
+                    process.stdout.close()
+                raise subprocess.TimeoutExpired(command, timeout, output="".join(tail))
+            try:
+                line = output_queue.get(timeout=min(0.5, max(0.01, timeout - elapsed)))
+            except queue.Empty:
+                if process.poll() is not None:
+                    break
+                continue
+            if line is None:
+                if process.poll() is not None:
+                    break
+                continue
+            tail.append(line)
+            del tail[:-400]
+            log.write(line)
+            log.flush()
+        return_code = process.wait()
+        reader_thread.join(timeout=SHUTDOWN_GRACE)
+        if process.stdout is not None:
+            process.stdout.close()
+        elapsed = time.monotonic() - started
+        log.write(json.dumps({"event": "finish", "returncode": return_code, "elapsed_seconds": round(elapsed, 3)}, ensure_ascii=False) + "\n")
+        log.flush()
+    return subprocess.CompletedProcess(command, return_code, "".join(tail), "")
 
 
 def mark_site_pending(pending_path, needs_build=True):
@@ -11,7 +115,7 @@ def mark_site_pending(pending_path, needs_build=True):
     temporary.replace(pending_path)
 
 
-def update_site(evidence, changed, project, pending_path, run, build_command, explainer_command=None):
+def update_site(evidence, changed, project, pending_path, run_stage, build_command, explainer_command=None):
     evidence['publish_status'] = '未执行（页面无变化）'
     if changed:
         mark_site_pending(pending_path)
@@ -25,20 +129,29 @@ def update_site(evidence, changed, project, pending_path, run, build_command, ex
     if state.get('needs_build', True):
         if explainer_command is not None:
             try:
-                generated = run(explainer_command, timeout=EXPLAINER_TIMEOUT)
+                generated = run_stage(
+                    explainer_command,
+                    timeout=EXPLAINER_TIMEOUT,
+                )
                 if generated.returncode:
                     raise RuntimeError(
                         (generated.stderr or generated.stdout or '非零退出码')[-500:]
                     )
                 evidence['explainer_status'] = '已补齐'
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as exc:
                 evidence['explainer_status'] = '超时'
-                evidence['errors'].append(f'解读页生成超时（{EXPLAINER_TIMEOUT}s），本次先构建已有页面')
+                tail = (getattr(exc, 'output', '') or '')[-500:]
+                evidence['errors'].append(
+                    f'解读页生成超时（{EXPLAINER_TIMEOUT}s），本次先构建已有页面：{tail}'
+                )
             except Exception as exc:
                 evidence['explainer_status'] = '失败'
                 evidence['errors'].append(f'解读页生成失败，本次先构建已有页面：{exc}')
         try:
-            result = run(build_command, timeout=900)
+            result = run_stage(
+                build_command,
+                timeout=BUILD_TIMEOUT,
+            )
             if result.returncode:
                 raise RuntimeError((result.stderr or result.stdout or '非零退出码')[-500:])
             index_path = project / 'index.html'
@@ -53,6 +166,14 @@ def update_site(evidence, changed, project, pending_path, run, build_command, ex
                 card_count = generated_html.count('class="card"')
                 if card_count < 100:
                     raise AssertionError(f'生成产物论文卡片数量异常：{card_count}')
+        except subprocess.TimeoutExpired as exc:
+            evidence['index_status'] = '失败'
+            evidence['publish_status'] = '未执行（生成失败）'
+            tail = (getattr(exc, 'output', '') or '')[-500:]
+            evidence['errors'].append(
+                f'网页生成超时（{BUILD_TIMEOUT}s），完整日志 logs/cron-index-build.log：{tail}'
+            )
+            return
         except Exception as exc:
             evidence['index_status'] = '失败'
             evidence['publish_status'] = '未执行（生成失败）'
@@ -63,7 +184,10 @@ def update_site(evidence, changed, project, pending_path, run, build_command, ex
     else:
         evidence['index_status'] = '复用上次已生成页面'
     try:
-        result = run(['bash', str(project / 'publish_cf_pages.sh')], timeout=600)
+        result = run_stage(
+            ['bash', str(project / 'publish_cf_pages.sh')],
+            timeout=PUBLISH_TIMEOUT,
+        )
         if result.returncode:
             raise RuntimeError((result.stderr or result.stdout or '非零退出码')[-500:])
     except Exception as exc:

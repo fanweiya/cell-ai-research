@@ -1,0 +1,104 @@
+import inspect
+import json
+import subprocess
+import time
+import unittest
+from pathlib import Path
+
+import daily_site_update
+from tools import agent_explainers
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SUCCESS_LOG = ROOT / "logs" / "test-real-stage-success.log"
+TIMEOUT_LOG = ROOT / "logs" / "test-real-stage-timeout.log"
+
+
+class PipelineProgressRegressionTests(unittest.TestCase):
+    def tearDown(self):
+        SUCCESS_LOG.unlink(missing_ok=True)
+        TIMEOUT_LOG.unlink(missing_ok=True)
+
+    def test_site_stage_budget_keeps_cron_reserve(self):
+        total = (
+            daily_site_update.PRE_SITE_RESERVE
+            + daily_site_update.EXPLAINER_TIMEOUT
+            + daily_site_update.BUILD_TIMEOUT
+            + daily_site_update.PUBLISH_TIMEOUT
+        )
+        self.assertLess(total, daily_site_update.CRON_TIMEOUT)
+
+    def test_site_update_uses_one_explicit_runner_interface(self):
+        parameters = inspect.signature(daily_site_update.update_site).parameters
+        self.assertIn("run_stage", parameters)
+        source = inspect.getsource(daily_site_update.update_site)
+        self.assertNotIn("_run_stage", source)
+        self.assertNotIn("Path(project).resolve", source)
+
+    def test_claude_command_streams_progress_without_model_override(self):
+        command = agent_explainers._claude_command()
+        self.assertIn("stream-json", command)
+        self.assertIn("--verbose", command)
+        self.assertIn("--include-partial-messages", command)
+        self.assertNotIn("--model", command)
+
+    def test_warning_retry_and_ping_do_not_hide_missing_progress(self):
+        self.assertFalse(
+            agent_explainers._is_progress_event(
+                '[claude-code:unrecognized_model] {"model":"fast[1m]"}'
+            )
+        )
+        self.assertFalse(
+            agent_explainers._is_progress_event(
+                json.dumps({"type": "system", "subtype": "api_retry"})
+            )
+        )
+        self.assertFalse(
+            agent_explainers._is_progress_event(
+                json.dumps({"type": "stream_event", "event": {"type": "ping"}})
+            )
+        )
+        self.assertTrue(
+            agent_explainers._is_progress_event(
+                json.dumps({"type": "stream_event", "event": {"type": "content_block_delta"}})
+            )
+        )
+        self.assertLess(agent_explainers.AGENT_IDLE_TIMEOUT, agent_explainers.AGENT_TIMEOUT)
+
+    def test_prompt_uses_gread_evidence_without_repository_copy(self):
+        prompt = (ROOT / "tools" / "prompts" / "agent.md").read_text(encoding="utf-8")
+        self.assertIn("gread", prompt)
+        self.assertNotIn("git clone", prompt)
+
+    def test_logged_runner_captures_real_subprocess_output(self):
+        result = daily_site_update.run_logged(
+            ["/usr/bin/python3", "-c", "print('stage-ready', flush=True)"],
+            5,
+            SUCCESS_LOG,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("stage-ready", result.stdout)
+        self.assertIn('"event": "finish"', SUCCESS_LOG.read_text(encoding="utf-8"))
+
+    def test_logged_runner_stops_real_process_group_on_timeout(self):
+        command = [
+            "/usr/bin/python3",
+            "-c",
+            (
+                "import subprocess,time; "
+                "p=subprocess.Popen(['/usr/bin/python3','-c','import time; time.sleep(30)']); "
+                "print(p.pid, flush=True); time.sleep(30)"
+            ),
+        ]
+        with self.assertRaises(subprocess.TimeoutExpired):
+            daily_site_update.run_logged(command, 0.5, TIMEOUT_LOG)
+        lines = TIMEOUT_LOG.read_text(encoding="utf-8").splitlines()
+        child_pid = int(next(line for line in lines if line.isdigit()))
+        deadline = time.monotonic() + 5
+        while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(Path(f"/proc/{child_pid}").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
