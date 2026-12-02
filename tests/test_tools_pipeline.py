@@ -245,25 +245,24 @@ class PrepareTests(unittest.TestCase):
             self.assertIsNone(warning)
             self.assertFalse((work / "repo").exists())
 
-    def test_prepare_cleanup_failure_moves_residual_aside(self):
-        # 回归 #406：清理失败留下半删残留时，改名移 aside 再 clone，
-        # 并把经过返回给调用方写进 manifest，而不是只打印 stderr 就继续。
-        with tempfile.TemporaryDirectory() as tmp:
-            agent_dir = self._setup_dirs(tmp)
-            repo = agent_dir / PID / "repo"
-            repo.mkdir(parents=True)
-            (repo / "keep.txt").write_text("stale", encoding="utf-8")
-            with patch.object(
-                agent_explainers, "remove_path_force",
-                side_effect=OSError("permission denied"),
-            ):
-                work, _prompt, warning = agent_explainers.prepare(PID, {}, {}, {}, {})
-            self.assertIsNotNone(warning)
-            self.assertIn("清理", warning)
-            self.assertFalse(repo.exists())
-            stale = sorted((agent_dir / PID).glob("repo.stale-*"))
-            self.assertEqual(len(stale), 1)
-            self.assertEqual((stale[0] / "keep.txt").read_text(encoding="utf-8"), "stale")
+    def test_prepare_unavailable_work_path_fails_without_residual_rename(self):
+        import shutil
+
+        work_root = ROOT_DIR / "tmp" / "test-prepare-unavailable-path"
+        shutil.rmtree(work_root, ignore_errors=True)
+        work_root.mkdir(parents=True)
+        agent_dir = work_root / "agent"
+        agent_dir.mkdir()
+        (agent_dir / PID).write_text("目录阻挡文件", encoding="utf-8")
+        previous_agent_dir = agent_explainers.AGENT_DIR
+        try:
+            agent_explainers.AGENT_DIR = agent_dir
+            with self.assertRaises(OSError):
+                agent_explainers.prepare(PID, {}, {}, {}, {})
+            self.assertEqual(list(work_root.rglob("repo.stale-*")), [])
+        finally:
+            agent_explainers.AGENT_DIR = previous_agent_dir
+            shutil.rmtree(work_root, ignore_errors=True)
 
     def test_prepare_cleanup_and_rename_failure_raises(self):
         # 回归 #406：残留移 aside 也失败时抛错，由调用方记进 manifest 的 failures。

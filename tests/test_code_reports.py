@@ -1275,41 +1275,43 @@ class PipelineFailureTests(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
-    def test_transient_figure_fetch_failure_does_not_write_negative_cache(self):
+    def test_transient_figure_fetch_failure_raises_without_negative_cache(self):
         import shutil
-        import tempfile
 
-        d = Path(tempfile.mkdtemp(prefix="cell_figtransient_"))
+        d = PROJECT / "tmp" / "test-figure-fetch-network-failure"
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+        proxy_names = (
+            "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
+            "http_proxy", "https_proxy", "all_proxy",
+            "NO_PROXY", "no_proxy",
+        )
+        previous_environment = {name: os.environ.get(name) for name in proxy_names}
+        previous_figures_dir = generate_index.FIGURES_DIR
+        previous_originals_dir = generate_index.ORIGINAL_FIGURES_DIR
         try:
-
-            class FailedRun:
-                returncode = 6  # DNS 解析失败：瞬时问题
-                stdout = ""
-                stderr = "curl: (6) Could not resolve host"
-
-            def fake_run(args, **kwargs):
-                return FailedRun()
-
-            with patch.object(generate_index, "FIGURES_DIR", d), \
-                    patch.object(generate_index.subprocess, "run", side_effect=fake_run):
-                result = generate_index._extract_figures_for_paper("2601.93001", {})
-            self.assertEqual(result, [])
-            self.assertFalse((d / "2601.93001.json").exists())
-
-            # arXiv 确认无 HTML 时才写负缓存
-            class NoHtmlRun:
-                returncode = 22  # curl -f: HTTP 错误
-                stdout = ""
-                stderr = "curl: (22) The requested URL returned error: 404"
-
-            def fake_run_404(args, **kwargs):
-                return NoHtmlRun()
-
-            with patch.object(generate_index, "FIGURES_DIR", d), \
-                    patch.object(generate_index.subprocess, "run", side_effect=fake_run_404):
-                result = generate_index._extract_figures_for_paper("2601.93002", {})
-            self.assertEqual(result, [])
-            self.assertTrue((d / "2601.93002.json").exists())
-            self.assertEqual(json.loads((d / "2601.93002.json").read_text(encoding="utf-8")), [])
+            proxy = "http://127.0.0.1:1"
+            os.environ.update({
+                "HTTP_PROXY": proxy,
+                "HTTPS_PROXY": proxy,
+                "ALL_PROXY": proxy,
+                "http_proxy": proxy,
+                "https_proxy": proxy,
+                "all_proxy": proxy,
+                "NO_PROXY": "",
+                "no_proxy": "",
+            })
+            generate_index.FIGURES_DIR = d
+            generate_index.ORIGINAL_FIGURES_DIR = d / "originals"
+            with self.assertRaisesRegex(RuntimeError, "figure HTML request failed"):
+                generate_index._extract_figures_for_paper("2610.35016", {})
+            self.assertEqual(list(d.iterdir()), [])
         finally:
+            generate_index.FIGURES_DIR = previous_figures_dir
+            generate_index.ORIGINAL_FIGURES_DIR = previous_originals_dir
+            for name, value in previous_environment.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
             shutil.rmtree(d, ignore_errors=True)
