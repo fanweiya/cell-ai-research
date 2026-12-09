@@ -15351,5 +15351,503 @@
     "confidence": 0.82,
     "version": 3,
     "generated_at": "2026-12-02T12:08:34.526160"
+  },
+  "2612.01001v1": {
+    "summary": "UniMedMICS 是一个面向 3D 医学图像（DHW 格式 .npz 体数据）的无训练多模态上下文分割编排框架，提供同数据集与跨数据集评估主流程（src/chained_pipeline_one_dataset.py 与 src/chained_pipeline_cross_dataset.py），将图谱配准、上下文分割、文本提示、特征相似性四路初始分割融合后生成多视角空间提示，再驱动 nnInteractive 细化并结合 MedSegQC 质量回归器进行推理期选择。从文件构成看，仓库包含 14 个 Python 源码文件、configs/model_configs.yaml 与依赖清单，属于完整编排代码实现（repository_kind 为 implementation），但无自动化测试且未内置任何第三方模型代码或权重，大量路径硬编码为作者本地磁盘路径，无法开箱即跑。",
+    "repository_kind": "implementation",
+    "architecture": "系统采用多源初始分割生成 + 融合加权 + 多视角提示转换 + 交互式分割细化 + 质量评估选择的串联架构。根据可直接观察的源码：数据端由 src/dataset.py 的 IntraDatasetSupportQueryPairs / CrossDatasetSupportQueryPairs 读取 src/dataset_info.json 并组织 .npz 查询-支持对；路径管理由 src/setup_paths.py 通过 sys.path 注入外部仓库（nnInteractive、BiomedParseV2、anatomix、Weak-ICL、Neuroverse3D）；初始分割包含四条分支——图谱配准分支（src/atlas_driven_prompts.py 的 register_with_icon 与 register_with_convex_adam 及多数投票/均值概率/方差/熵融合）、3D 上下文分割分支（src/icl_driven_prompts.py 的 dense_incontextseg_prediction）、文本提示分支（导入自 src/text_driven_prompts.py 的 initialize_biomedparse_v2_model 与 predict_ROI_from_biomedparse_v2，内部实现在当前摘录中无法确认）以及特征相似性分支（导入自 src/feature_similarity_driven_prompts.py 的 load_anatomix 与 feature_similarity_prediction，内部实现无法确认）。主流程通过 compute_source_quality（Fisher 强度可分性 × 最大连通域空间一致性 × 预测锐度）与 mask_to_soft_prob 对各路掩膜/概率进行质量感知融合（完整融合循环位于主脚本未展示的中间段，具体权重公式细节无法确认），随后调用 generate_prompts_multiview_per_view 生成提示并交由 run_nninteractive_with_multiprompts 细化（内部实现无法确认），最后结合 src/quality_assessment.py 的 DiceQANet（基于 MONAI 3D ResNet-18 预测 Dice 与 12 种腹部器官分类 logits）完成 QC 打分、推理期支持集选择并输出 JSON/CSV 汇总报告。",
+    "call_chain": "入口（src/chained_pipeline_one_dataset.py 或 src/chained_pipeline_cross_dataset.py，通过 argparse 接收 --prompts_from、--fusion_mode 等参数；完整 CLI 参数表因摘录省略中间段无法完全确认） → 路径初始化（调用 setup_paths(['ICL'])，并在删除 sys.modules['utils'] 后调用 setup_paths(['BiomedParseV2'])） → 数据加载（IntraDatasetSupportQueryPairs / CrossDatasetSupportQueryPairs 读取 src/dataset_info.json 并枚举 *.npz） → 多路初始预测（register_with_icon / dense_incontextseg_prediction / predict_ROI_from_biomedparse_v2 / feature_similarity_prediction，具体调度顺序位于主脚本省略段中，部分细节无法确认） → 质量评估与融合（compute_source_quality / mask_to_soft_prob / majority_vote_fusion / mean_probability_fusion） → 多视角提示生成与细化（generate_prompts_multiview_per_view 按 per_source 或 fused 模式生成提示后调用 run_nninteractive_with_multiprompts） → QC 选择与报告输出（predict_qc_from_arrays 调用 DiceQANet 打分并筛选，导出 {eval_report_path}_qc_selected.json 与 {eval_report_path}.csv）。",
+    "core_modules": [
+      {
+        "name": "同数据集/跨数据集编排主流程",
+        "role": "解析参数、管理跨仓库导入冲突、串联四路初始分割、执行质量加权/多视角提示生成、调用 nnInteractive 与 QC 选择并输出评估表",
+        "evidence": "src/chained_pipeline_one_dataset.py:compute_source_quality,mask_to_soft_prob,predict_qc_from_arrays; src/chained_pipeline_cross_dataset.py:compute_source_quality,predict_qc_from_arrays"
+      },
+      {
+        "name": "查询-支持对数据构建器",
+        "role": "从 dataset_info.json 读取数据集路径、模态、类别与提示模板，为每个 .npz 查询体构建同数据集或跨数据集的支持集与文本提示",
+        "evidence": "src/dataset.py:IntraDatasetSupportQueryPairs,CrossDatasetSupportQueryPairs"
+      },
+      {
+        "name": "图谱配准与融合模块",
+        "role": "封装 DHW 与 ITK 空间转换、unigradICON/multigradICON 与 anatomix+ConvexAdam 配准形变场传播标签，以及多数投票/均值/方差/熵计算；unicarl 与 ANTS 仅为占位抛出 NotImplementedError",
+        "evidence": "src/atlas_driven_prompts.py:register_with_icon,register_with_convex_adam,majority_vote_fusion,mean_probability_fusion,variance_of_atlas_outputs,entropy_of_atlas_outputs,register_with_unicarl,register_with_ants"
+      },
+      {
+        "name": "3D 上下文分割模块",
+        "role": "加载 Weak-ICL 或 Neuroverse3D Lightning 检查点，将查询/支持体与二值支持标签重采样至 resize_shape 后前向推理并还原至原体尺寸，输出概率图、前景掩膜与不确定掩膜",
+        "evidence": "src/icl_driven_prompts.py:dense_incontextseg_prediction"
+      },
+      {
+        "name": "文本提示与特征相似性驱动模块",
+        "role": "在主流程中被导入用于 BiomedParseV2 文本提示 ROI 预测及 anatomix 特征相似性预测（因摘录未覆盖两文件源码，内部算法细节无法确认）",
+        "evidence": "src/chained_pipeline_one_dataset.py:initialize_biomedparse_v2_model,predict_ROI_from_biomedparse_v2,feature_similarity_prediction,load_anatomix"
+      },
+      {
+        "name": "区域到提示与 nnInteractive 推理模块",
+        "role": "在主流程中被导入以将前景/不确定掩膜按视角转换为提示并运行 nnInteractive 多提示推理（因摘录未覆盖源码，内部实现无法确认）",
+        "evidence": "src/chained_pipeline_one_dataset.py:generate_prompts_multiview_per_view,run_nninteractive_with_multiprompts"
+      },
+      {
+        "name": "分割质量评估（MedSegQC）模块",
+        "role": "以图像与掩膜两通道裁剪并重采样至 160^3 输入 3D ResNet-18（DiceQANet），输出预测 Dice 与 12 类腹部器官 logits，支持自动下载 CT 检查点",
+        "evidence": "src/quality_assessment.py:DiceQANet,preprocess,load_model,predict"
+      },
+      {
+        "name": "可逆前景裁剪预处理",
+        "role": "围绕非零体素计算带边界与最小尺寸约束的 DHW 裁剪框并支持将预测还原回原始体素空间",
+        "evidence": "src/preprocessing.py:CropMeta,compute_nonzero_bbox_dhw,crop_dhw,uncrop_dhw"
+      },
+      {
+        "name": "本地外部仓库路径注入与通用工具",
+        "role": "按优先级向 sys.path 注入外部依赖仓库路径；提供多类别 Dice 计算与 4 栏切片可视化",
+        "evidence": "src/setup_paths.py:setup_paths,get_codebase_path; src/utilities.py:compute_multiclass_dice,visualize_segmentation_slice"
+      }
+    ],
+    "dependencies": [
+      "Python 科学计算与医学影像栈（见 requirements.txt）：torch==2.7.0+cu128、torchvision==0.22.0+cu128、monai==1.4.0、nnunetv2==2.5.2、itk==5.4.6、simpleitk==2.5.2、nibabel==5.3.2、icon_registration==1.1.6、unigradicon==1.0.4、connected-components-3d==3.26.1、scipy==1.13.1、pytorch-lightning==2.2.3 等",
+      "五个未打包在仓库内的外部代码库（需本地克隆并在 src/setup_paths.py 与 configs/model_configs.yaml 配置）：nnInteractive、BiomedParseV2、anatomix、Weak-ICL、Neuroverse3D",
+      "预训练权重文件（仓库 ckpt/ 仅含 .gitkeep）：BiomedParseV2（biomedparse_v2.ckpt）、nnInteractive（nnInteractive_v1.0）、Weak-ICL（weak_ICL_bbox.ckpt）、Neuroverse3D（neuroverse3D.ckpt）、QC 回归器（ckpt/qc_regressor/qc_ct_epch33.ckpt 与 qc_mri_epch08.ckpt；其中 CT 权重可通过 src/quality_assessment.py 的 CHECKPOINT_URL 从 GitHub Release 下载）",
+      "数据格式要求：包含 imgs、gts、spacing 三个键的 3D DHW .npz 体数据文件，并在 src/dataset_info.json 中配置路径、模态与类别映射"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "当前无法直接运行。最短复现路径：1) 创建干净的 PyTorch CUDA 环境并按需精简安装核心依赖（requirements.txt 为完整环境 pip freeze 导出，不宜直接整文件安装）；2) 独立获取并安装/放置外部代码库 nnInteractive、BiomedParseV2、anatomix、Weak-ICL、Neuroverse3D 及其各自预训练权重；3) 修改 src/setup_paths.py 中的 _BASE_DIR/_CODEBASE_PATHS、configs/model_configs.yaml 中的路径与 unigradICON/multigradICON 配置、src/icl_driven_prompts.py 中写死的检查点路径，以及 src/dataset_info.json 中的 .npz 数据路径；4) 准备或下载 ckpt/qc_regressor/qc_ct_epch33.ckpt 与 qc_mri_epch08.ckpt 后运行 src/chained_pipeline_one_dataset.py 或 src/chained_pipeline_cross_dataset.py。主要阻碍在于所有外部路径和模型权重路径均硬编码为作者本地目录，且 unigradICON/multigradICON 配置项在 YAML 中为空、MRI QC 权重来源在仓库内不可见。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "confirmed：核心路径与检查点路径硬编码为作者本地磁盘绝对路径（/playpen-raid1/soumitri/...），在任何其他机器上均无法直接运行。",
+        "evidence": [
+          "src/setup_paths.py:_BASE_DIR",
+          "src/setup_paths.py:_CODEBASE_PATHS",
+          "configs/model_configs.yaml:BiomedParseV2",
+          "configs/model_configs.yaml:nnInteractive",
+          "src/icl_driven_prompts.py:dense_incontextseg_prediction",
+          "src/preprocessing.py:main"
+        ],
+        "impact": "外部代码库导入失败或直接抛出 FileNotFoundError，阻止复现脚本启动。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "high",
+        "finding": "confirmed：仓库不包含五个外部依赖代码库及本地模型权重（ckpt/ 仅含 .gitkeep），且未锁定外部仓库的 commit/版本；主脚本引用的 QC_CKPT_MRI（ckpt/qc_regressor/qc_mri_epch08.ckpt）在 quality_assessment.py 中无自动下载 URL，而 load_model 在本地文件不存在时会静默回退下载 CT 版检查点（qc_regressor_epch33.ckpt）。",
+        "evidence": [
+          "src/setup_paths.py:_CODEBASE_PATHS",
+          "src/chained_pipeline_one_dataset.py:QC_CKPT_CT,QC_CKPT_MRI",
+          "src/chained_pipeline_cross_dataset.py:QC_CKPT_CT,QC_CKPT_MRI",
+          "src/quality_assessment.py:CHECKPOINT_URL,load_model"
+        ],
+        "impact": "即使手动配置外部仓库，版本不匹配也可能导致接口报错；MRI 数据集若缺失本地 qc_mri_epch08.ckpt，疑似会误用 CT 器官 QC 模型（基于 load_model 逻辑推断，因主脚本调用处位于摘录省略段未能直接观察）。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "confirmed：src/icl_driven_prompts.py 的 __main__ 自测代码存在两处直接崩溃缺陷，且 dense_incontextseg_prediction 每次调用都会重新加载模型权重。__main__ 将返回三元组 (probabilities, fg_mask, uncertain_mask) 的 dense_incontextseg_prediction 结果赋值给单个变量 probabilities 后直接访问 .shape 与 > 0.55；其内嵌 _compute_multi_class_dice 在 union == 0 时缺少 else 分支导致 ZeroDivisionError。",
+        "evidence": [
+          "src/icl_driven_prompts.py:dense_incontextseg_prediction",
+          "src/icl_driven_prompts.py:__main__",
+          "src/icl_driven_prompts.py:_compute_multi_class_dice"
+        ],
+        "impact": "直接运行 src/icl_driven_prompts.py 必然报错崩溃；在流水线循环中反复调用 dense_incontextseg_prediction 会反复触发磁盘加载与初始化开销。",
+        "confidence": 0.96
+      },
+      {
+        "severity": "medium",
+        "finding": "confirmed：configs/model_configs.yaml 中 unigradICON 与 multigradICON 的所有配置键（src_path、ckpt_path、num_support、io_steps、fusion_method）均为空值；src/atlas_driven_prompts.py 中 register_with_unicarl 与 register_with_ants 为未实现占位函数（抛出 NotImplementedError）。",
+        "evidence": [
+          "configs/model_configs.yaml:unigradICON",
+          "configs/model_configs.yaml:multigradICON",
+          "src/atlas_driven_prompts.py:register_with_unicarl",
+          "src/atlas_driven_prompts.py:register_with_ants"
+        ],
+        "impact": "相关配置无法从 YAML 直接驱动，选择 unicarl 或 ANTS 配准方法时会抛出 NotImplementedError。",
+        "confidence": 0.93
+      },
+      {
+        "severity": "medium",
+        "finding": "confirmed：主流程依赖脆弱的模块命名空间清理（del sys.modules['utils'] 与固定顺序调用 setup_paths）以及通配符导入（from regions_to_prompts import *），且 src/icl_driven_prompts.py 全局抑制所有 warnings；仓库没有任何自动化测试（tests_present 为 false）。",
+        "evidence": [
+          "src/chained_pipeline_one_dataset.py:setup_paths",
+          "src/chained_pipeline_cross_dataset.py:setup_paths",
+          "src/icl_driven_prompts.py"
+        ],
+        "impact": "疑似在不同版本的 Weak-ICL 与 BiomedParseV2 之间因同名 utils 包产生隐蔽导入冲突或掩盖版本不兼容警告，且无回归测试保障改动正确性。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "medium",
+        "finding": "confirmed：requirements.txt 实为完整开发环境的 pip freeze 全量快照（包含 tensorflow==2.20.0、keras==3.10.0、cuda 11 与 cuda 12 混合包、jupyterlab、databricks-sdk、docker 等数百个无关包）。",
+        "evidence": [
+          "requirements.txt"
+        ],
+        "impact": "直接 pip install -r requirements.txt 极易因 CUDA/二进制包冲突或冗余依赖导致环境安装失败。",
+        "confidence": 0.92
+      },
+      {
+        "severity": "low",
+        "finding": "confirmed：数据与可视化辅助代码中存在局部逻辑瑕疵。IntraDatasetSupportQueryPairs._collect_npz_files 重复校验 self.samplings_per_query < 1 却抛出错误的提示信息 'num_support must be >= 1'；_random_prompt_dict 将随机模板选择注释掉而固定取 prompt_templates[0]；visualize_segmentation_slice 在 output_path 不含目录前缀时调用 os.makedirs('') 会报错。",
+        "evidence": [
+          "src/dataset.py:IntraDatasetSupportQueryPairs._collect_npz_files",
+          "src/dataset.py:IntraDatasetSupportQueryPairs._random_prompt_dict",
+          "src/utilities.py:visualize_segmentation_slice"
+        ],
+        "impact": "提示模板未按 docstring 描述随机化；向可视化函数传入纯文件名时可能抛出 FileNotFoundError。",
+        "confidence": 0.93
+      }
+    ],
+    "static_limitations": [
+      "所有结论仅基于远程静态代码审查，未在真实环境执行代码或运行任何数据集推理，实际运行兼容性与论文指标复现情况无法确认。",
+      "受分析摘录范围限制，src/text_driven_prompts.py、src/feature_similarity_driven_prompts.py、src/regions_to_prompts.py、src/nnInteractive_inference_multiprompts.py、src/nninteractive_inference_session.py、src/dataset_info.json、README.md 的完整源码内容，以及两个主流程脚本和 src/atlas_driven_prompts.py 的中间省略片段内部逻辑无法确认。",
+      "五个外部代码库（nnInteractive、BiomedParseV2、anatomix、Weak-ICL、Neuroverse3D）的外部仓库代码及模型权重未随本仓库提供，跨仓库接口在运行时是否完全匹配无法确认。",
+      "无法从静态分析确定 GPU 显存占用、单病例推理耗时及数据集中 3D 体积的真实轴向顺序与标签对齐是否符合预期。"
+    ],
+    "confidence": 0.85,
+    "version": 3,
+    "generated_at": "2026-12-03T09:26:27.454963"
+  },
+  "2612.01070v1": {
+    "summary": "ucsdbiag/DRONE 是一个面向皮肤镜医学图像二值分割的混合光电神经网络代码库，核心将基于角谱法（ASM）的 6 层可微衍射光学前端与轻量级（约 19K 参数级）卷积解码器结合。仓库包含完整的光学传播层、模型构建、混合损失、原生分辨率评估及训练/评估/基准/可视化脚本共 10 个 Python 文件，属于已公开的工程实现（implementation），但未附带单元测试、数据集或预训练权重。",
+    "repository_kind": "implementation",
+    "architecture": "模型继承自 src/models.py:_DiffractiveBase：先通过 1x1 卷积（self.encode）与 tanh(x)*0.5+0.5 将 3 通道 RGB 输入映射为 [0,1] 振幅并构造零初始相位的复数光场 (B, 2, H, W)；随后经过 num_layers（默认 6）层 src/optics.py:DiffractiveLayer，每层执行固定频域传递函数的角谱自由空间衍射传播（angular_spectrum_propagate）、逐像素可学习相位调制（phase），以及可选的被动透射率注意力掩模（transmittance，夹紧至 [0.1, 1.0]）。DSN 将末层输出按 phase_aware 提取强度 |U|^2（1 通道）或复数场 Re/Im（2 通道），送入 3 个 Conv3x3-GroupNorm-ReLU 解码块和 1x1 输出卷积生成单通道分割 logits；DUNet 存在定义及 _compute_skip_indices 辅助函数（L=6 时计算跳跃索引 [1, 3]），但其在 src/models.py 中的完整内部实现与 VARIANTS 定义在摘录中被省略，具体跳跃特征融合细节无法确认。",
+    "call_chain": "scripts/train.py:main → resolve_dataset_paths 与 get_splits 生成/加载划分 JSON → SkinLesionDataset（读取 RGB 图像与 *_segmentation.png 二值掩模并缩放至 size×size，训练时可选 augment_train）→ DataLoader 批量输入 DSN/DUNet（_to_complex → DiffractiveLayer 级联 → _readout → decoder）→ DiceBCEFocalTverskyLoss 或 DiceBCELoss 反向传播与 Adam/CosineAnnealingLR 更新（训练循环前段在摘录中被省略）→ 验证阶段计算 val_loss/val_dice/val_iou 并保存 best.pt → 训练结束后加载 best.pt 调用 evaluate_at_original_resolution 双线性上采样至原图尺寸输出 test_dice 与 test_iou 并写入 test_metrics.json。独立推理/分析入口包括 scripts/evaluate.py:main（支持 --tta 四向翻转增强）、scripts/benchmark.py:main 与 scripts/visualize.py:main。",
+    "core_modules": [
+      {
+        "name": "光学衍射仿真模块",
+        "role": "预计算带限角谱法（ASM）传递函数、执行基于 fft2/ifft2 的复光场自由空间传播，并定义含相位掩模与可选透射率注意力的可微衍射层。",
+        "evidence": "src/optics.py:compute_asm_transfer_function, angular_spectrum_propagate, DiffractiveLayer"
+      },
+      {
+        "name": "混合光电分割模型",
+        "role": "提供复光场编码、强度/相位感知读出、DSN 顺序解码器、DUNet 架构（部分实现摘录未展示）、8 变体工厂函数、光电参数统计与检查点加载。",
+        "evidence": "src/models.py:_DiffractiveBase, DSN, DUNet, build_model, count_parameters, load_checkpoint"
+      },
+      {
+        "name": "分割损失函数",
+        "role": "实现 Soft Dice、Focal-Tversky（alpha=0.7, beta=0.3, gamma=0.75）及默认加权组合损失（0.35*Dice + 0.35*BCE + 0.30*FocalTversky）。",
+        "evidence": "src/losses.py:_soft_dice_loss, FocalTverskyLoss, DiceBCEFocalTverskyLoss, DiceBCELoss"
+      },
+      {
+        "name": "数据集与划分管理",
+        "role": "支持 HAM10000/ISIC2018/ISIC2017 目录解析、图像-掩模配对扫描、可复现 70/10/20% 划分 JSON 生成、缩放加载与翻转/旋转/亮度对比度增强。",
+        "evidence": "src/dataset.py:DATASET_SPECS, get_splits, augment_train, SkinLesionDataset"
+      },
+      {
+        "name": "评估指标与原生分辨率评测",
+        "role": "计算批次软 Dice 与硬阈值 IoU，并在推理后将预测概率图双线性插值回原始掩模分辨率计算二值 DSC/mIoU（支持 4 向翻转 TTA）。",
+        "evidence": "src/metrics.py:dice_coef, iou_binary, _tta_predict_probs, evaluate_at_original_resolution"
+      },
+      {
+        "name": "训练与工具脚本",
+        "role": "提供端到端训练与保存、独立原生分辨率测试、参数量/GFLOPs/延迟基准测试以及逐层光强可视化。",
+        "evidence": "scripts/train.py:main, scripts/evaluate.py:main, scripts/benchmark.py:main, scripts/visualize.py:main"
+      }
+    ],
+    "dependencies": [
+      "Python 依赖（requirements.txt）：torch>=2.0.0, numpy>=1.24.0, Pillow>=9.5.0, tqdm>=4.65.0, matplotlib>=3.7.0, fvcore>=0.1.5（其中 fvcore 仅在 benchmark.py 中可选导入）",
+      "外部数据要求：需自行准备 HAM10000、ISIC2018 或 ISIC2017 数据集，并按 <data_root>/<DATASET>/images/*.jpg 与 masks/*_segmentation.png 组织目录",
+      "可选外部输入：若需使用 ISIC 官方固定测试集而非自动生成的 70/10/20% 随机划分，需手动提供符合格式的 splits_<dataset>.json 或 --split-file",
+      "可选硬件环境：训练与评测脚本默认优先使用 CUDA（torch.cuda.is_available()），无 GPU 时回退至 CPU"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：安装 requirements.txt 依赖，按 README 格式放置图像与掩模（以及可选的官方划分 JSON），运行 python scripts/train.py --variant <variant> --dataset <dataset> --data-root <dir>，随后可用 scripts/evaluate.py、scripts/benchmark.py 与 scripts/visualize.py。主要阻碍与需修正点：仓库不包含数据集、官方划分文件、预训练权重及任何单元测试；get_splits 默认直接对单目录做随机 70/10/20% 划分，不会解析官方 ISIC2017/2018 独立目录结构；验证集选优指标为连续概率的软 Dice 而非测试时的二值 DSC，且存在未执行下无法确认的 fvcore 对复数/FFT 算子 FLOPs 统计有效性问题。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "验证集模型选优指标与测试集二值指标定义不一致：scripts/train.py 使用 dice_coef 计算连续概率的软 Dice（logits.sigmoid() 未二值化）来保存 best.pt，而同脚本中的 val_iou 以及最终测试函数 evaluate_at_original_resolution（调用 dice_numpy/iou_numpy）均采用 > 0.5 硬阈值二值化计算。",
+        "evidence": [
+          "src/metrics.py:dice_coef",
+          "src/metrics.py:dice_numpy",
+          "scripts/train.py:main"
+        ],
+        "impact": "验证曲线 val_dice 与最终测试 DSC 并非同一口径；概率置信度校准变化可能使选出的 best.pt 并非硬阈值二值分割最优检查点。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "未提供 ISIC2017/ISIC2018 官方划分适配逻辑：尽管 src/dataset.py 注释提及 pre-defined split，但仓库无预置 splits_*.json，且 get_splits 仅扫描单一 images/masks 目录并按固定比例随机打乱生成 70/10/20% 划分。",
+        "evidence": [
+          "src/dataset.py:get_splits",
+          "src/dataset.py:DATASET_SPECS"
+        ],
+        "impact": "若使用者未手动整理出对应官方训练/验证/测试划分的 JSON 文件，实验将采用随机划分，难以与原论文或外部基线严格对齐。",
+        "confidence": 0.92
+      },
+      {
+        "severity": "medium",
+        "finding": "scripts/benchmark.py 中的 GFLOPs 统计疑似无法正确计入光学衍射仿真计算量：DiffractiveLayer 依赖 torch.complex、torch.fft.fft2/ifft2 与三角函数，疑似不被 fvcore.nn.FlopCountAnalysis 默认算子表完整支持，且 measure_gflops 捕获全部 Exception 后静默返回 None（输出 N/A）。",
+        "evidence": [
+          "scripts/benchmark.py:measure_gflops",
+          "src/optics.py:angular_spectrum_propagate",
+          "src/optics.py:DiffractiveLayer"
+        ],
+        "impact": "在未实际运行验证前，GFLOPs 输出可能缺失（N/A）或仅统计电子卷积部分而低估数字仿真阶段的 FFT 开销，同时代码未区分光学等效算力与电子解码器 FLOPs。",
+        "confidence": 0.65
+      },
+      {
+        "severity": "medium",
+        "finding": "缺失样本或空验证/测试集时存在静默失败与异常风险：evaluate_at_original_resolution 在图像或掩模缺失时直接跳过，全部跳过时静默返回 (0.0, 0.0)；scripts/train.py 在循环结束后无条件加载 save_dir / best.pt，若训练未触发保存条件将抛出 FileNotFoundError。",
+        "evidence": [
+          "src/metrics.py:evaluate_at_original_resolution",
+          "scripts/train.py:main"
+        ],
+        "impact": "路径或文件名后缀不匹配时评测脚本可能静默输出 0.00% 指标并写入 JSON，掩盖数据加载错误；异常训练（如 NaN 或 0 epoch）会在收尾阶段崩溃。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "low",
+        "finding": "torch.load 显式使用 weights_only=False 反序列化检查点，且 scripts/train.py 与 scripts/evaluate.py 会向同一目录下的 test_metrics.json 写入结构不完全相同的 JSON（前者不含 variant/dataset 字段）。",
+        "evidence": [
+          "src/models.py:load_checkpoint",
+          "scripts/train.py:main",
+          "scripts/evaluate.py:main"
+        ],
+        "impact": "加载来源不可信的 .pt 文件存在 pickle 安全风险；非 --tta 模式下运行 evaluate.py 会覆盖训练脚本生成的 test_metrics.json。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "low",
+        "finding": "scripts/visualize.py 的 --dataset 参数默认硬编码为 isic2018，未像 scripts/evaluate.py 那样从检查点 cfg['dataset'] 自动回退读取。",
+        "evidence": [
+          "scripts/visualize.py:visualize_optical_features",
+          "scripts/visualize.py:parse_args",
+          "scripts/evaluate.py:main"
+        ],
+        "impact": "对非 ISIC2018 检查点执行可视化时若忘记显式传入 --dataset，会错误读取 isic2018 数据路径。",
+        "confidence": 0.92
+      },
+      {
+        "severity": "low",
+        "finding": "angular_spectrum_propagate 直接在 (H, W) 网格上执行 fft2/ifft2 而未做零填充，且未启用测试套件（tests_present 为 false）。",
+        "evidence": [
+          "src/optics.py:angular_spectrum_propagate"
+        ],
+        "impact": "无零填充的角谱法假设周期性边界条件，可能引入边缘循环卷绕效应（取决于论文物理设定是否为有意设计）；缺少自动化测试导致重构或环境升级回归只能靠人工运行脚本发现。",
+        "confidence": 0.78
+      }
+    ],
+    "static_limitations": [
+      "本次仅通过远程 gread 证据进行静态审阅，未克隆仓库也未执行任何 Python 脚本或训练流程。",
+      "仓库不包含任何自动化测试文件（tests_present=false），也未提供示例数据、split 文件或预训练模型权重。",
+      "gread 提供的源码摘录省略了 src/models.py 中 DUNet 与 VARIANTS 的部分代码以及 scripts/train.py 训练循环前段代码，该部分内部实现细节与潜在问题无法通过静态证据完全确认。",
+      "无法验证在 torch>=2.0.0 与 fvcore>=0.1.5 具体环境下的实际显存占用、推理延迟、GFLOPs 数值以及论文表/图结果的复现性。"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-03T09:26:29.719652"
+  },
+  "2612.03678v1": {
+    "summary": "HealthRouter 是一个基于 Python 的医学影像模型路由研究原型，实现了 per-sample 集合路由、置信门控 harness 以及 18 个基线对比方法。代码结构完整，包含数据加载、特征提取、门控训练、集合选择、融合与评估的全流程实现，属于可运行的 implementation 级别。核心算法在 healthrouter/collection/router.py 中完整实现，包括 Gate 网络、集合效用计算、自适应 k 选择和加权融合。",
+    "repository_kind": "implementation",
+    "architecture": "系统采用模块化设计：models.py 提供基础模型构建与推理；collection/router.py 实现核心路由算法（Gate 网络训练、集合库构建、效用计算、自适应选择）；data.py 负责数据加载与划分；grid.py/grid2.py 处理多编码器特征网格；gates.py 实现多种门控策略（监督、ImageNet 探针、零样本 BiomedCLIP）；lanes.py/pools.py 管理专家模型与缓存；routing.py 等模块负责具体评估流程。数据流为：原始图像 → 共享嵌入特征 → Gate 网络 → 集合选择 → 候选模型推理 → 加权融合 → 置信门控输出。",
+    "call_chain": "run_experiment.py:main → healthrouter/routing.py:evaluate → healthrouter/data.py:router_sources → healthrouter/models.py:imagenet_features → healthrouter/collection/router.py:train_gate/select/fuse → healthrouter/metrics.py:bootstrap_accuracy → JSON 输出",
+    "core_modules": [
+      {
+        "name": "collection/router.py",
+        "role": "核心路由算法实现",
+        "evidence": "healthrouter/collection/router.py:Gate, train_gate, select, fuse, collection_library, collection_utility, train_collection_gate, select_collection"
+      },
+      {
+        "name": "models.py",
+        "role": "基础模型构建与推理",
+        "evidence": "healthrouter/models.py:convnext_model, predict, imagenet_features, device"
+      },
+      {
+        "name": "data.py",
+        "role": "数据加载与划分",
+        "evidence": "healthrouter/data.py:shenzhen, tb_folds, stratified_folds, aptos_split, cbis_split, router_sources, pcam_arrays"
+      },
+      {
+        "name": "gates.py",
+        "role": "多条件门控策略",
+        "evidence": "healthrouter/gates.py:supervised_gate, imagenet_features, probe_gate, zero_shot_gate, condition_arrays"
+      },
+      {
+        "name": "grid.py/grid2.py",
+        "role": "编码器网格评估",
+        "evidence": "healthrouter/grid.py:_domain_pools, _cross_validate, evaluate; healthrouter/grid2.py:cross_validate, features"
+      },
+      {
+        "name": "lanes.py",
+        "role": "专家模型管理",
+        "evidence": "healthrouter/lanes.py:SPECIALISTS, _classify, lane_outputs"
+      },
+      {
+        "name": "metrics.py",
+        "role": "评估指标与 bootstrap",
+        "evidence": "healthrouter/metrics.py:bootstrap_accuracy, paired_metric_difference, qwk, rounded_ci"
+      }
+    ],
+    "dependencies": [
+      "torch (PyTorch)",
+      "torchvision",
+      "numpy",
+      "scikit-learn",
+      "PIL (Pillow)",
+      "transformers (Hugging Face)",
+      "open_clip",
+      "h5py",
+      "joblib",
+      "certifi",
+      "外部数据：Shenzhen TB、APTOS、CBIS-DDSM、PatchCamelyon、Montgomery、Kvasir-SEG、CVC-ClinicDB 等医学影像数据集",
+      "外部模型：RAD-DINO、DINOv2、BiomedCLIP、Mammo-CLIP 等预训练权重"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：1) 安装 requirements.txt；2) 准备外部数据集（需自行下载，部分数据集无明确许可证）；3) 运行 python run_experiment.py --smoke 进行烟雾测试；4) 运行 python run_experiment.py --method router --data-root <数据路径>。阻碍：a) 多个数据集需自行下载且部分无明确许可证；b) 依赖外部预训练模型权重（RAD-DINO、DINOv2 等）；c) 无自动化测试；d) 部分模块（如 healthrouter/collection/methods.py）未在摘录中展示，无法确认完整实现。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "数据集依赖外部下载且部分无明确许可证，无法直接复现完整评估",
+        "evidence": [
+          "dataset/README.md:Chest (in-source) | Shenzhen tuberculosis set | 662 | **no**: rebuild (no licence stated by the host)",
+          "dataset/README.md:Fundus (in-source) | APTOS 2019 holdout | 562 | **no**: rebuild (competition terms)"
+        ],
+        "impact": "无法验证论文声称的完整结果，特别是 macro score 计算",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "无自动化测试文件，仅有烟雾测试",
+        "evidence": [
+          "coverage:tests_present: false",
+          "run_experiment.py:smoke"
+        ],
+        "impact": "无法确保代码正确性，重构风险高",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "部分核心模块未在摘录中展示，无法确认完整实现",
+        "evidence": [
+          "healthrouter/collection/methods.py",
+          "healthrouter/collection/candidates.py",
+          "healthrouter/routing.py"
+        ],
+        "impact": "无法确认 18 个基线方法和候选生成逻辑的完整实现",
+        "confidence": 0.7
+      },
+      {
+        "severity": "low",
+        "finding": "README 声称的 0.8798 macro score 无法通过静态分析验证",
+        "evidence": [
+          "README.md:HealthRouter has the highest macro score of 20 routers and ensembles (0.8798 [0.8687, 0.8907])"
+        ],
+        "impact": "无法确认性能声称的真实性",
+        "confidence": 0.8
+      }
+    ],
+    "static_limitations": [
+      "未执行代码，无法确认运行时行为、内存使用和性能",
+      "无法确认外部数据集的实际可用性和许可证合规性",
+      "无法确认预训练模型权重的下载和加载是否正常",
+      "无法确认 18 个基线方法的完整实现和正确性",
+      "无法确认论文声称的 0.8798 macro score 是否可复现",
+      "无法确认置信门控 harness 的实际停止逻辑和效率",
+      "无法确认跨数据集泛化性能（external cohorts）的评估结果"
+    ],
+    "confidence": 0.75,
+    "version": 3,
+    "generated_at": "2026-12-04T09:27:59.203738"
+  },
+  "2612.03910v1": {
+    "summary": "MicroGlue 是一个面向材料显微图像拼接的局部特征匹配与平移估计系统，基于 SuperPoint 特征提取和微调 LightGlue 匹配器，通过位移分箱（displacement binning）估计相邻图像的相对平移。仓库包含完整的 Python 实现（75 个 .py 文件），涵盖数据集生成、训练、评估和推理模块，同时捆绑了 Glue Factory 框架的核心代码。论文权重和测试集尚未公开发布，但代码架构完整，属于可复现的实现级仓库。",
+    "repository_kind": "implementation",
+    "architecture": "系统采用分层架构：底层为捆绑的 Glue Factory 框架（gluefactory/），提供 BaseModel 基类、TwoViewPipeline 双视图匹配流水线及多种特征提取器（SuperPoint/DISK/ALIKED/SIFT）；中间层为 microglue 核心包，包含数据预处理（data/）、模型封装（models.py）、训练流水线（train/）和评估器（eval/）；顶层为 Jupyter Notebook 实验入口（experiments/）。数据流为：图像对 → 特征提取（SuperPoint 等）→ LightGlue 匹配 → 匹配点坐标 → 位移分箱/一致性估计 → 平移参数 (dx, dy)。训练时通过 TrainModel 封装冻结的特征提取器与可训练的 LightGlue 匹配器，使用自定义数据集（COCO 裁剪 + 材料显微图像）进行微调。",
+    "call_chain": "入口：experiments/train/train_microglue.ipynb 或 experiments/eval/evaluate_superpoint_microglue.ipynb → 配置加载：microglue/config.py 读取 config.yaml → 模型构建：microglue/models.py:build_matcher() 实例化 PairMatcher（组合 extractor 与 LightGlue matcher）→ 数据加载：microglue/train/dataset.py 或 microglue/eval/evaluate.py:StitchEvaluator 读取图像对 → 特征提取：PairMatcher.__call__() 调用 microglue/infer/matching.py:extract_features() → 特征匹配：matching.match_pair() 调用 LightGlue → 平移估计：microglue/translation.py:estimate_translation() 或 estimate_translation_consensus() 进行位移分箱 → 输出：匹配点坐标、平移偏移量 (dx, dy)、评估指标（成功率、L2 误差等）",
+    "core_modules": [
+      {
+        "name": "特征提取与匹配封装",
+        "role": "构建并管理 SuperPoint/LightGlue 模型对，执行特征提取与匹配",
+        "evidence": "microglue/models.py:PairMatcher, build_extractor, build_lightglue"
+      },
+      {
+        "name": "训练流水线",
+        "role": "封装训练过程，冻结特征提取器，微调 LightGlue 匹配器",
+        "evidence": "microglue/train/pipeline.py:TrainModel; microglue/train/trainer.py"
+      },
+      {
+        "name": "平移估计",
+        "role": "基于匹配点进行位移分箱和一致性估计，计算相对平移",
+        "evidence": "microglue/translation.py:estimate_translation, estimate_translation_consensus"
+      },
+      {
+        "name": "评估器",
+        "role": "批量评估图像对，计算成功率、L2 误差等指标，支持多数据集",
+        "evidence": "microglue/eval/evaluate.py:StitchEvaluator, evaluate"
+      },
+      {
+        "name": "Glue Factory 基座",
+        "role": "提供模型基类、双视图流水线框架和多种特征提取器实现",
+        "evidence": "gluefactory/models/base_model.py:BaseModel; gluefactory/models/two_view_pipeline.py:TwoViewPipeline"
+      },
+      {
+        "name": "数据生成与处理",
+        "role": "生成训练数据集（COCO 裁剪 + 材料图像），支持数据增强和划分",
+        "evidence": "microglue/data/build_dataset.py; microglue/data/preprocess.py; experiments/data/generate_dataset.ipynb"
+      }
+    ],
+    "dependencies": [
+      "Python 3.10",
+      "PyTorch",
+      "Jupyter Notebook",
+      "外部 SuperPoint 实现与权重（需用户自行获取，受非商业许可限制）",
+      "LightGlue 官方仓库（commit eb42fee2d71449efb0aa5c10549752b5d75384d8）",
+      "OpenCV（用于 SIFT/ORB）",
+      "Kornia（DISK 特征，可选）",
+      "ALIKED（可选特征提取器）",
+      "OmegaConf（配置管理）",
+      "h5py（评估结果存储）",
+      "numpy, tqdm, tensorboard"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：1) 安装 Python 3.10 与 PyTorch；2) 获取 LightGlue 官方仓库并 checkout 指定 commit，或设置 MICROGLUE_LIGHTGLUE_DIR 环境变量；3) 下载 SuperPoint 权重至 microglue/wight/superpoint.pth；4) 运行 experiments/data/generate_dataset.ipynb 生成数据集（需准备 COCO 和材料显微图像）；5) 运行 experiments/train/train_microglue.ipynb 训练（需设置数据集路径，seed 必须为 0）；6) 运行 experiments/eval/evaluate_superpoint_microglue.ipynb 评估。主要阻碍：论文权重和测试集未发布（README 声明'will be released upon publication'）；SuperPoint 权重需用户自行获取且受非商业许可限制；训练笔记本声明'archived baseline log does not record epoch_size'，部分超参数基于推测。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "SuperPoint 权重和实现受非商业许可限制，用户需自行获取且无法随仓库分发",
+        "evidence": [
+          "third_party_licenses/README.md: 'Magic Leap limits use to noncommercial internal research and restricts redistribution'",
+          "README.md: 'Users must obtain the original SuperPoint implementation and weights separately'"
+        ],
+        "impact": "限制商业使用和再分发；用户需手动下载并放置权重文件",
+        "confidence": 1.0
+      },
+      {
+        "severity": "medium",
+        "finding": "论文权重和测试集尚未发布，无法直接复现论文结果",
+        "evidence": [
+          "README.md: 'The MicroGlue weights and test set will be released upon publication of the paper'"
+        ],
+        "impact": "当前只能从头训练，无法验证论文声称的 70.33%/70.50% 成功率",
+        "confidence": 1.0
+      },
+      {
+        "severity": "medium",
+        "finding": "训练笔记本的 epoch_size 参数基于推测而非确认的记录",
+        "evidence": [
+          "experiments/train/train_microglue.ipynb: 'The archived baseline log does not record epoch_size; 200 matches the related ablation logs and the observed step count, but is not independently confirmed'"
+        ],
+        "impact": "训练配置可能与原始论文实验存在偏差",
+        "confidence": 1.0
+      },
+      {
+        "severity": "low",
+        "finding": "评估输出包含大量可选字段（如 consensus_radius_px, min_inliers 等），但部分字段在特定配置下可能为 None 或未定义",
+        "evidence": [
+          "microglue/eval/evaluate.py:_CSV_COLUMNS 包含 20+ 列，但 _ModelOutput 的 offset/H 字段为 Optional"
+        ],
+        "impact": "CSV 输出可能包含空值，需后处理时注意",
+        "confidence": 0.8
+      }
+    ],
+    "static_limitations": [
+      "代码未执行，无法确认运行时行为、性能指标或硬件需求",
+      "无法验证 SuperPoint/LightGlue 外部依赖的实际兼容性",
+      "无法确认数据集生成脚本是否能正确处理真实 COCO 和材料显微图像",
+      "无法验证训练过程是否能收敛到论文声称的性能",
+      "无法确认评估指标计算的数值正确性",
+      "无法检查 CUDA 内存使用、推理速度等运行时特性"
+    ],
+    "confidence": 0.85,
+    "version": 3,
+    "generated_at": "2026-12-04T09:28:03.728282"
   }
 }

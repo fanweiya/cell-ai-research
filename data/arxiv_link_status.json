@@ -3363,5 +3363,100 @@
     "html_available": true,
     "status_code": 200,
     "checked_at": 1796184514.6237085
+  },
+  "2612.02224": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796261189.8299599
+  },
+  "2612.01070": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796261189.8299599
+  },
+  "2612.00451": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796261189.8299599
+  },
+  "2612.02317": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796261189.8299599
+  },
+  "2612.01001": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796261189.8299599
+  },
+  "2612.01018": {
+    "html_available": false,
+    "status_code": 404,
+    "checked_at": 1796261189.8299599
+  },
+  "2612.03664": {
+    "html_available": false,
+    "status_code": 404,
+    "checked_at": 1796347683.8278718
+  },
+  "2612.03678": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796347683.8278718
+  },
+  "2612.04068": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796347683.8278718
+  },
+  "2612.03910": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796347683.8278718
+  },
+  "2612.02849": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796347683.8278718
+  },
+  "2612.05295": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796434049.6983197
+  },
+  "2612.05394": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796434049.6983197
+  },
+  "2612.06273": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796434049.6983197
+  },
+  "2612.05651": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796434049.6983197
+  },
+  "2612.05599": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796434049.6983197
+  },
+  "2612.07070": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796692987.3963768
+  },
+  "2612.06695": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796692987.3963768
+  },
+  "2612.06730": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796692987.3963768
   }
 }
