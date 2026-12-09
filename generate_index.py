@@ -26,8 +26,11 @@ import base64
 import io
 import re
 import difflib
+import posixpath
+import tarfile
 from collections import Counter
 from PIL import Image
+from bs4 import BeautifulSoup
 from evidence_export import export_evidence
 from text_render import render_prose
 import translation_quality
@@ -35,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
+from urllib.parse import unquote, urljoin, urlsplit
 
 # === Config ===
 WORKSPACE = Path(__file__).parent
@@ -76,6 +80,10 @@ FIGURE_FETCH_WORKERS = max(1, int(os.environ.get("CELL_AI_FIGURE_FETCH_WORKERS",
 FIGURE_ANALYSIS_WORKERS = max(1, int(os.environ.get("CELL_AI_FIGURE_ANALYSIS_WORKERS", "4")))
 MAX_FIGURES_PER_PAPER = 3
 MAX_FIGURE_WIDTH = 600   # px, 仅用于多模态分析缩略图；网页展示原图
+MAX_FIGURE_RESPONSE_BYTES = 50 * 1024 * 1024
+MAX_SOURCE_ARCHIVE_BYTES = 100 * 1024 * 1024
+MAX_SOURCE_ARCHIVE_MEMBERS = 20_000
+MAX_SOURCE_MEMBER_BYTES = 50 * 1024 * 1024
 ARXIV_LINK_CACHE_TTL = 7 * 24 * 60 * 60
 CODE_SUMMARY_CACHE = WORKSPACE / "data" / "code_summaries.json"
 CODE_REPORT_VERSION = 3
@@ -1260,6 +1268,216 @@ def _safe_figure_extension(rel_path, image_format):
 FIGURE_NEGATIVE_CACHE_TTL = 7 * 24 * 3600
 
 
+def _decode_figure_payload(payload):
+    """完整解码图片字节并返回格式和尺寸；无效响应由 PIL 直接报错。"""
+    with Image.open(io.BytesIO(payload)) as image:
+        image_format = image.format
+        image.load()
+        width, height = image.size
+    return image_format, width, height
+
+
+def _figure_dimensions_eligible(width, height):
+    return width >= 150 and height >= 100
+
+
+def _arxiv_base_id(pid):
+    return re.sub(r"v\d+$", "", pid)
+
+
+def _archive_figure_reference(pid, rel_path):
+    """把同篇论文版本目录后的父目录引用映射到官方作者源包成员。"""
+    parsed = urlsplit(rel_path)
+    decoded_path = unquote(parsed.path)
+    parts = tuple(part for part in decoded_path.split("/") if part not in {"", "."})
+    if ".." not in parts:
+        return None
+    if parsed.scheme or parsed.netloc or decoded_path.startswith("/") or not parts:
+        raise ValueError(f"不允许的论文图片父目录引用：{rel_path}")
+    versioned_id = parts[0]
+    if not re.fullmatch(r"\d{4}\.\d{4,5}v\d+", versioned_id):
+        raise ValueError(f"论文图片父目录引用缺少明确版本：{rel_path}")
+    if _arxiv_base_id(versioned_id) != _arxiv_base_id(pid):
+        raise ValueError(f"论文图片引用跨越论文目录：{rel_path}")
+    source_member = posixpath.normpath(decoded_path)
+    member_parts = tuple(part for part in source_member.split("/") if part)
+    if (
+        source_member.startswith("/")
+        or not member_parts
+        or ".." in member_parts
+        or source_member == versioned_id
+    ):
+        raise ValueError(f"作者源包成员路径无效：{rel_path}")
+    return {
+        "source_url": f"https://arxiv.org/src/{versioned_id}",
+        "source_member": source_member,
+    }
+
+
+def _normal_figure_url(pid, html_url, rel_path):
+    parsed = urlsplit(rel_path)
+    decoded_path = unquote(parsed.path)
+    path_parts = tuple(part for part in decoded_path.split("/") if part not in {"", "."})
+    first_part = path_parts[0] if path_parts else ""
+    if _arxiv_base_id(first_part) == _arxiv_base_id(pid):
+        full_url = urljoin("https://arxiv.org/html/", rel_path)
+    else:
+        full_url = urljoin(html_url.rstrip("/") + "/", rel_path)
+    resolved = urlsplit(full_url)
+    resolved_parts = tuple(part for part in unquote(resolved.path).split("/") if part)
+    if (
+        resolved.scheme != "https"
+        or resolved.netloc != "arxiv.org"
+        or len(resolved_parts) < 3
+        or resolved_parts[0] != "html"
+        or _arxiv_base_id(resolved_parts[1]) != _arxiv_base_id(pid)
+        or ".." in resolved_parts
+    ):
+        raise ValueError(f"论文图片引用越出当前论文目录：{rel_path}")
+    return full_url
+
+
+def _figure_candidates(pid, html_url, html):
+    """用 HTML 解析器按文档顺序读取候选，并标记普通 URL 或作者源包成员。"""
+    soup = BeautifulSoup(html, "html.parser")
+    candidates = []
+    seen = set()
+    for image in soup.find_all("img"):
+        rel_path = image.get("src")
+        if not isinstance(rel_path, str) or not rel_path.strip():
+            continue
+        rel_path = rel_path.strip()
+        suffix = Path(urlsplit(rel_path).path).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
+            continue
+        if any(word in rel_path.lower() for word in ("static/", "logo", "funder", "smileybones")):
+            continue
+        if rel_path in seen:
+            continue
+        seen.add(rel_path)
+        archive_reference = _archive_figure_reference(pid, rel_path)
+        if archive_reference is None:
+            candidate = {
+                "rel_path": rel_path,
+                "source_url": _normal_figure_url(pid, html_url, rel_path),
+            }
+        else:
+            candidate = {"rel_path": rel_path, **archive_reference}
+        candidate["sequence"] = len(candidates) + 1
+        candidates.append(candidate)
+    return candidates
+
+
+def _source_archive_member(archive_payload, source_member):
+    """从官方源包中读取唯一匹配的常规文件，不向文件系统解包。"""
+    requested = posixpath.normpath(source_member)
+    requested_parts = tuple(part for part in requested.split("/") if part)
+    if (
+        not requested
+        or requested.startswith("/")
+        or ".." in requested_parts
+    ):
+        raise ValueError(f"作者源包成员路径无效：{source_member}")
+    with tarfile.open(fileobj=io.BytesIO(archive_payload), mode="r:*") as archive:
+        matches = []
+        member_count = 0
+        for member in archive:
+            member_count += 1
+            if member_count > MAX_SOURCE_ARCHIVE_MEMBERS:
+                raise RuntimeError(
+                    f"作者源包成员超过上限 {MAX_SOURCE_ARCHIVE_MEMBERS}"
+                )
+            if not member.isfile():
+                continue
+            name = posixpath.normpath(member.name)
+            name_parts = tuple(part for part in name.split("/") if part)
+            if name.startswith("/") or ".." in name_parts:
+                continue
+            if name.startswith("./"):
+                name = name[2:]
+            if name == requested or name.endswith("/" + requested):
+                if member.size > MAX_SOURCE_MEMBER_BYTES:
+                    raise RuntimeError(
+                        f"作者源包成员 {source_member} 超过上限 "
+                        f"{MAX_SOURCE_MEMBER_BYTES} 字节"
+                    )
+                matches.append(member)
+        if len(matches) != 1:
+            raise RuntimeError(
+                f"作者源包成员 {source_member} 匹配数量为 {len(matches)}，要求唯一匹配"
+            )
+        extracted = archive.extractfile(matches[0])
+        if extracted is None:
+            raise RuntimeError(f"无法读取作者源包成员：{source_member}")
+        payload = extracted.read(MAX_SOURCE_MEMBER_BYTES + 1)
+        if len(payload) > MAX_SOURCE_MEMBER_BYTES:
+            raise RuntimeError(
+                f"作者源包成员 {source_member} 解压后超过上限 "
+                f"{MAX_SOURCE_MEMBER_BYTES} 字节"
+            )
+        return payload
+
+
+def _download_figure_payload(source_url, source_member=None, archive_cache=None):
+    if source_member:
+        cache = archive_cache if archive_cache is not None else {}
+        archive_payload = cache.get(source_url)
+        if archive_payload is None:
+            result = subprocess.run(
+                [
+                    "curl", "-sSfL", "--max-filesize",
+                    str(MAX_SOURCE_ARCHIVE_BYTES), source_url,
+                ],
+                capture_output=True,
+                timeout=60,
+            )
+            if result.returncode != 0:
+                raise RuntimeError(f"作者源包 HTTP 请求失败：{source_url}")
+            archive_payload = result.stdout
+            if len(archive_payload) > MAX_SOURCE_ARCHIVE_BYTES:
+                raise RuntimeError(
+                    f"作者源包超过上限 {MAX_SOURCE_ARCHIVE_BYTES} 字节：{source_url}"
+                )
+            cache[source_url] = archive_payload
+        return _source_archive_member(archive_payload, source_member)
+    result = subprocess.run(
+        [
+            "curl", "-sSfL", "--max-filesize",
+            str(MAX_FIGURE_RESPONSE_BYTES), source_url,
+        ],
+        capture_output=True,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"论文图片 HTTP 请求失败：{source_url}")
+    if len(result.stdout) > MAX_FIGURE_RESPONSE_BYTES:
+        raise RuntimeError(
+            f"论文图片超过上限 {MAX_FIGURE_RESPONSE_BYTES} 字节：{source_url}"
+        )
+    return result.stdout
+
+
+def _figure_source_label(figure):
+    source_member = figure.get("source_member") if isinstance(figure, dict) else None
+    if source_member:
+        return f"作者源包：{source_member}"
+    return "论文原图"
+
+
+def _finish_figure_extraction(cache_file, figures, candidate_count, download_failures, pid):
+    """只在完整有效 HTML 已确认无合格图时写负缓存。"""
+    if download_failures:
+        raise RuntimeError(
+            f"figure download incomplete for {pid}; "
+            f"failed candidates: {download_failures}/{candidate_count}"
+        )
+    if figures:
+        _write_figure_json(cache_file, figures)
+        return figures
+    _write_figure_json(cache_file, [])
+    return []
+
+
 def _write_figure_json(path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
@@ -1302,13 +1520,14 @@ def _figure_cache_problem(cache_file):
 
 
 def _restore_figure_originals(cache_file):
-    """原图丢失时按缓存记录的 source_url 重新下载，避免整篇重新提取。"""
+    """原图丢失时按普通 URL 或作者源包成员恢复，避免整篇重新提取。"""
     try:
         figures = json.loads(cache_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return 0, 0
     restored = 0
     failed = 0
+    archive_cache = {}
     for fig in figures:
         src = fig.get("src") if isinstance(fig, dict) else None
         if not src or (WORKSPACE / src).is_file():
@@ -1318,24 +1537,18 @@ def _restore_figure_originals(cache_file):
             failed += 1
             continue
         try:
-            result = subprocess.run(
-                ["curl", "-sfL", source_url], capture_output=True, timeout=30
+            payload = _download_figure_payload(
+                source_url,
+                fig.get("source_member"),
+                archive_cache,
             )
-        except (OSError, subprocess.TimeoutExpired):
-            failed += 1
-            continue
-        if result.returncode != 0 or len(result.stdout or b"") < 2000:
-            failed += 1
-            continue
-        try:
-            with Image.open(io.BytesIO(result.stdout)) as img:
-                img.load()
+            _decode_figure_payload(payload)
         except Exception:
             failed += 1
             continue
         original_path = WORKSPACE / src
         original_path.parent.mkdir(parents=True, exist_ok=True)
-        original_path.write_bytes(result.stdout)
+        original_path.write_bytes(payload)
         restored += 1
     return restored, failed
 
@@ -1397,63 +1610,37 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
             return []
         raise RuntimeError(f"figure HTML request failed for {pid}; cache unchanged")
 
-    from PIL import Image
-
-    # 从 HTML 中提取论文图片
-    # arXiv HTML 页面中的图片 src 格式多样：
-    #   "2607.08297v1/x1.png"  或  "x1.png"  或  "2607.04353v1/Figures/Hier3.png"
-    # src 已经是相对路径，直接拼到 https://arxiv.org/html/{arxiv_id}/ 后面即可
-    # 图片文件名模式：x{N}.png, fig{N}.png, 或子目录中的自定义名
-    fig_urls = []
-    for match in re.finditer(r'src=[\"\']([^\"\']*?\.(?:png|jpg|jpeg|gif|svg))[^\"\']*[\"\']', html):
-        rel_path = match.group(1)
-        # 跳过静态资源/logo/资助方图标
-        if any(k in rel_path for k in ('static/', 'logo', 'funder', 'smileybones')):
-            continue
-        # 构建下载 URL
-        if rel_path.startswith('http'):
-            full_url = rel_path
-        elif rel_path.startswith('/'):
-            full_url = f"https://arxiv.org{rel_path}"
-        else:
-            # src 已经是 {arxiv_id}/path 格式，拼到 /html/ 后面
-            full_url = f"https://arxiv.org/html/{rel_path}"
-        fig_urls.append((len(fig_urls), full_url, rel_path))
-
-    # 按出现顺序（已在 HTML 中顺序），但只保留前 N 张最大的
-    if not fig_urls:
+    candidates = _figure_candidates(pid, html_url, html)
+    if not candidates:
         _write_figure_json(cache_file, [])
-        return []
-
-    fig_urls.sort(key=lambda x: x[0])
-    if not fig_urls:
         return []
 
     figures = []
     download_failures = 0
-    for idx, (seq_num, url, rel_path) in enumerate(fig_urls[:MAX_FIGURES_PER_PAPER]):
+    archive_cache = {}
+    for candidate in candidates:
+        if len(figures) >= MAX_FIGURES_PER_PAPER:
+            break
+        source_url = candidate["source_url"]
+        source_member = candidate.get("source_member")
+        rel_path = candidate["rel_path"]
+        seq_num = candidate["sequence"]
         try:
-            result = subprocess.run(
-                ["curl", "-sL", url],
-                capture_output=True, timeout=30
+            img_bytes = _download_figure_payload(
+                source_url,
+                source_member,
+                archive_cache,
             )
-            if result.returncode != 0 or len(result.stdout) < 2000:
-                download_failures += 1
+            image_format, width, height = _decode_figure_payload(img_bytes)
+            if not _figure_dimensions_eligible(width, height):
                 continue
-
-            img_bytes = result.stdout
-            img = Image.open(io.BytesIO(img_bytes))
-            image_format = img.format
-            img.load()
-            if img.mode in ("RGBA", "P"):
-                img = img.convert("RGB")
-
-            width, height = img.size
-            if width < 150 or height < 100:
-                continue
+            with Image.open(io.BytesIO(img_bytes)) as loaded:
+                loaded.load()
+                img = loaded.convert("RGB") if loaded.mode in ("RGBA", "P") else loaded.copy()
 
             extension = _safe_figure_extension(rel_path, image_format)
-            original_name = f"{clean_id}_{idx + 1}{extension}"
+            figure_number = len(figures) + 1
+            original_name = f"{clean_id}_{figure_number}{extension}"
             original_path = ORIGINAL_FIGURES_DIR / original_name
             ORIGINAL_FIGURES_DIR.mkdir(parents=True, exist_ok=True)
             original_path.write_bytes(img_bytes)
@@ -1468,37 +1655,46 @@ def _extract_figures_for_paper(pid, papers_map, force=False):
             preview.save(buf, format="JPEG", quality=75, optimize=True)
             b64 = base64.b64encode(buf.getvalue()).decode("ascii")
             # 页面展示用的小尺寸预览文件：避免 10MB 级原图直接进入列表页。
-            preview_path = FIGURES_DIR / "previews" / f"{clean_id}_{idx + 1}.jpg"
+            preview_path = FIGURES_DIR / "previews" / f"{clean_id}_{figure_number}.jpg"
             preview_path.parent.mkdir(parents=True, exist_ok=True)
             preview_path.write_bytes(buf.getvalue())
-            figures.append({
+            figure = {
                 "data": b64,
                 "src": original_path.relative_to(WORKSPACE).as_posix(),
                 "preview_src": preview_path.relative_to(WORKSPACE).as_posix(),
-                "source_url": url,
-                "page": idx + 1,
+                "source_url": source_url,
+                "page": seq_num,
                 "width": width,
                 "height": height,
-            })
+            }
+            if source_member:
+                figure["source_member"] = source_member
+            figures.append(figure)
         except Exception as exc:
-            print(f"  [WARN] figure download failed for {pid} #{idx + 1}: {type(exc).__name__}: {exc}")
+            print(
+                f"  [WARN] figure download failed for {pid} #{seq_num}: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            if source_member:
+                raise RuntimeError(
+                    f"作者源包图片读取失败 {pid} #{seq_num}: {type(exc).__name__}: {exc}"
+                ) from exc
             download_failures += 1
             continue
 
-    if not figures:
-        raise RuntimeError(
-            f"figure download produced no usable image for {pid}; "
-            f"failed candidates: {download_failures}/{min(len(fig_urls), MAX_FIGURES_PER_PAPER)}"
-        )
     if download_failures:
         print(
             f"  [WARN] {pid} kept {len(figures)} images; "
             f"{download_failures} candidate downloads failed",
             flush=True,
         )
-    _write_figure_json(cache_file, figures)
-
-    return figures
+    return _finish_figure_extraction(
+        cache_file,
+        figures,
+        len(candidates),
+        download_failures,
+        pid,
+    )
 
 
 def _figure_paths(pid):
@@ -2212,7 +2408,19 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
             imgs = ""
             for fig in figures:
                 caption = fig.get("caption", "")
-                caption_html = f'<div class="fig-cap">{_esc(caption)}</div>' if caption else ""
+                source_url = fig.get("source_url")
+                source_html = ""
+                if source_url:
+                    source_html = (
+                        f'<a class="fig-source" href="{_esc(source_url)}" target="_blank" '
+                        f'rel="noopener" onclick="event.stopPropagation()">'
+                        f'{_esc(_figure_source_label(fig))}</a>'
+                    )
+                detail_parts = [part for part in (_esc(caption) if caption else "", source_html) if part]
+                caption_html = (
+                    f'<div class="fig-cap">{" · ".join(detail_parts)}</div>'
+                    if detail_parts else ""
+                )
                 preview_src = _ensure_preview(fig)
                 full_src = fig.get("src")
                 if full_src and not (WORKSPACE / full_src).is_file():

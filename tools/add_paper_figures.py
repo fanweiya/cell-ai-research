@@ -38,7 +38,7 @@ SECTION = """<section id="figures">
 
 FIGURE = """<figure>
 <img src="../data/figures/previews/{name}" alt="{alt}" loading="lazy">
-<figcaption>{caption}</figcaption>
+<figcaption>{caption}{source}</figcaption>
 </figure>"""
 
 
@@ -58,7 +58,17 @@ def source_path(pid: str) -> Path | None:
     return None
 
 
-def pick(pid: str) -> list[tuple[str, str, str]]:
+def _figure_for_preview(figures: list[dict], preview_name: str) -> dict:
+    for figure in figures:
+        if not isinstance(figure, dict):
+            continue
+        preview_src = figure.get("preview_src")
+        if isinstance(preview_src, str) and Path(preview_src).name == preview_name:
+            return figure
+    return {}
+
+
+def pick(pid: str) -> list[tuple[str, str, str, str, str]]:
     base = pid.split("v")[0]
     analysis_path = FIGURES / f"{pid}_analysis.json"
     if not analysis_path.exists():
@@ -69,6 +79,11 @@ def pick(pid: str) -> list[tuple[str, str, str]]:
         analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return []
+    figures_path = FIGURES / f"{base}.json"
+    try:
+        figures = json.loads(figures_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        figures = []
     rows = []
     for key, info in analysis.items():
         if not isinstance(info, dict) or not info.get("relevant"):
@@ -81,12 +96,15 @@ def pick(pid: str) -> list[tuple[str, str, str]]:
             preview = FIGURES / "previews" / f"{base}_{int(key) + 1}.jpg"
         if not preview.exists():
             continue
-        rows.append((info.get("score", 0), caption, preview.name))
+        figure = _figure_for_preview(figures, preview.name)
+        source_url = figure.get("source_url", "") if isinstance(figure, dict) else ""
+        source_member = figure.get("source_member", "") if isinstance(figure, dict) else ""
+        rows.append((info.get("score", 0), caption, preview.name, source_url, source_member))
     rows.sort(key=lambda row: (-row[0], row[1]))
     return rows[:2]
 
 
-def insert_for(pid: str) -> bool:
+def insert_for(pid: str, timeout: float | None = None) -> bool:
     src = source_path(pid)
     if src is None:
         return False
@@ -95,7 +113,7 @@ def insert_for(pid: str) -> bool:
         if NAV in source or '<a href="#limits"' not in source:
             return False
         updated = source.replace('<a href="#limits"', NAV + '<a href="#limits"', 1)
-        return render(pid, src, source, updated)
+        return render(pid, src, source, updated, timeout=timeout)
     rows = pick(pid)
     if not rows:
         return False
@@ -111,29 +129,50 @@ def insert_for(pid: str) -> bool:
             caption=html.escape(clean(caption), quote=True),
             alt=html.escape(clean(caption)[:40], quote=True),
         )
-        for _, caption, name in rows
+        for _, caption, name, source_url, source_member in rows
+        for source_label in [f"作者源包：{source_member}" if source_member else "论文原图"]
+        for source in [
+            (
+                f' · <a href="{html.escape(source_url, quote=True)}" target="_blank" '
+                f'rel="noopener">{html.escape(source_label, quote=True)}</a>'
+            )
+            if source_url else ""
+        ]
     )
     updated = source[:anchor] + SECTION.format(figures=blocks) + "\n" + source[anchor:]
     if "</style>" in updated:
         updated = updated.replace("</style>", STYLE + "\n</style>", 1)
     if '<a href="#limits"' in updated:
         updated = updated.replace('<a href="#limits"', NAV + '<a href="#limits"', 1)
-    return render(pid, src, source, updated)
+    return render(pid, src, source, updated, timeout=timeout)
 
 
-def render(pid: str, src: Path, original: str, updated: str) -> bool:
+def render(
+    pid: str,
+    src: Path,
+    original: str,
+    updated: str,
+    timeout: float | None = None,
+) -> bool:
     out = EXPLAINERS / f"{pid}.html"
-    backup = out.read_bytes() if out.exists() else b""
+    temporary = out.with_name(out.stem + ".figures.tmp" + out.suffix)
+    temporary.unlink(missing_ok=True)
     src.write_text(updated, encoding="utf-8")
-    result = subprocess.run(
-        ["node", str(RENDER), str(src), "-o", str(out), "--no-check"],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-    )
+    try:
+        result = subprocess.run(
+            ["node", str(RENDER), str(src), "-o", str(temporary), "--no-check"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+            timeout=timeout,
+        )
+    except Exception:
+        src.write_text(original, encoding="utf-8")
+        temporary.unlink(missing_ok=True)
+        raise
     if result.returncode != 0:
         src.write_text(original, encoding="utf-8")
-        if backup:
-            out.write_bytes(backup)
+        temporary.unlink(missing_ok=True)
         return False
+    temporary.replace(out)
     return True
 
 

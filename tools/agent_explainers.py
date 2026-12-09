@@ -32,7 +32,7 @@ CLAUDE = (
     shutil.which("claude")
     or ("/home/fanweiya/.nvm/versions/node/v24.15.0/bin/claude" if Path("/home/fanweiya/.nvm/versions/node/v24.15.0/bin/claude").exists() else "claude")
 )
-AGENT_TIMEOUT = 3000
+AGENT_TIMEOUT = 4200
 AGENT_IDLE_TIMEOUT = 300
 TOOLS = "Bash,Read,Write,Edit,Glob,Grep,WebFetch"
 PROJECT_LLM_OPTION = "CELL_AI_EXPLAINER_USE_PROJECT_LLM"
@@ -142,7 +142,21 @@ def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> 
         .replace("<编号>", pid)
         .replace("{{ROOT}}", str(ROOT))
     )
+    if (work / "out" / f"{pid}.src.html").is_file():
+        prompt = _prompt_for_existing_draft(prompt, pid)
     return work, prompt, None
+
+
+def _prompt_for_existing_draft(prompt: str, pid: str) -> str:
+    return (
+        prompt
+        + f"\n\n## 本次任务：继续现有页面\n"
+        f"data/explainers/agent/{pid}/out/{pid}.src.html 已有真实草稿。"
+        "先读取该草稿与最新 paper.md，核对其中的数字、证据和论文结论，"
+        "只修正尚未通过的项目，不要从空白重新生成，也不要重复全文准备工作。"
+        "校验必须以项目真实 gate_page、cjk_count 与项目渲染器的结果为准，"
+        "不要另写字数算法。已经合格的内容不要继续修改；完成所有检查后立即结束。"
+    )
 
 
 def _claude_command(claude: str = CLAUDE) -> list[str]:
@@ -240,10 +254,12 @@ def run_agent(
     log_path: Path,
     claude: str,
     agent_env: dict[str, str],
+    deadline: float,
 ) -> tuple[int, str]:
     command = _claude_command(claude)
     started = time.monotonic()
-    deadline = started + AGENT_TIMEOUT
+    if started >= deadline:
+        return 124, ""
     last_progress = started
     tail: list[str] = []
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
@@ -283,7 +299,7 @@ def run_agent(
                 reader_thread.join(timeout=5)
                 if process.stdout is not None:
                     process.stdout.close()
-                log.write(f"\n超时 {AGENT_TIMEOUT}s，已终止\n")
+                log.write(f"\n单篇总期限 {AGENT_TIMEOUT}s 已到，已终止\n")
                 log.flush()
                 return 124, "".join(tail)
             if current - last_progress > AGENT_IDLE_TIMEOUT:
@@ -327,12 +343,44 @@ def find_source(work: Path, pid: str) -> Path:
     raise RuntimeError(f"{pid} 代理没有产出 .src.html")
 
 
+def _remaining_paper_time(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError(f"单篇总期限 {AGENT_TIMEOUT}s 已到")
+    return remaining
+
+
+def _validate_page(src_path: Path, pid: str, deadline: float) -> tuple[str, list[str]]:
+    _remaining_paper_time(deadline)
+    source = B.cut_to_document(src_path.read_text(encoding="utf-8"))
+    problems = B.gate_page(source, pid, None)
+    _remaining_paper_time(deadline)
+    if problems:
+        return source, problems
+    src_path.write_text(source, encoding="utf-8")
+    ok, rendered = B.render(
+        src_path,
+        B.EXPLAINERS / f"{pid}.html",
+        timeout=_remaining_paper_time(deadline),
+    )
+    _remaining_paper_time(deadline)
+    if ok:
+        return source, []
+    problems = [
+        line.strip().lstrip("✗").strip()
+        for line in rendered.splitlines()
+        if line.strip().startswith("✗")
+    ] or [rendered.strip()[-600:]]
+    return source, problems
+
+
 def repair(
     work: Path,
     pid: str,
     problems: list[str],
     claude: str,
     agent_env: dict[str, str],
+    deadline: float,
 ) -> int:
     """只改校验没过的地方，比重写整页便宜得多。"""
     prompt = (
@@ -348,6 +396,7 @@ def repair(
         LOG_DIR / f"agent-{pid}-fix.log",
         claude,
         agent_env,
+        deadline,
     )
     return code
 
@@ -431,39 +480,54 @@ def main() -> int:
         pid = paper["arxiv_id"]
         number = next(counter)
         began = time.time()
+        deadline = time.monotonic() + AGENT_TIMEOUT
         print(f"[{number}/{len(tasks)} {time.strftime('%H:%M:%S')}] {pid} {paper.get('title', '')[:40]}", flush=True)
         work = None
         try:
             work, prompt, cleanup_warning = prepare(pid, paper, translations.get(pid, {}), code_summaries.get(pid, {}), index)
-            code, output = run_agent(
-                work,
-                prompt,
-                LOG_DIR / f"agent-{pid}.log",
-                claude,
-                agent_env,
-            )
-            if code != 0:
-                raise RuntimeError(f"代理退出码 {code}，日志 logs/agent-{pid}.log")
-            src_path = find_source(work, pid)
             fixes = 0
-            while True:
-                source = B.cut_to_document(src_path.read_text(encoding="utf-8"))
-                problems = B.gate_page(source, pid, None)
-                if not problems:
-                    src_path.write_text(source, encoding="utf-8")
-                    ok, rendered = B.render(src_path, B.EXPLAINERS / f"{pid}.html")
-                    if ok:
-                        break
-                    problems = [
-                        line.strip().lstrip("✗").strip()
-                        for line in rendered.splitlines()
-                        if line.strip().startswith("✗")
-                    ] or [rendered.strip()[-600:]]
+            src_path = work / "out" / f"{pid}.src.html"
+            source = ""
+            problems = []
+            if src_path.is_file():
+                source, problems = _validate_page(src_path, pid, deadline)
+            if not src_path.is_file() or problems:
+                code, output = run_agent(
+                    work,
+                    prompt,
+                    LOG_DIR / f"agent-{pid}.log",
+                    claude,
+                    agent_env,
+                    deadline,
+                )
+                if code != 0:
+                    raise RuntimeError(f"代理退出码 {code}，日志 logs/agent-{pid}.log")
+                src_path = find_source(work, pid)
+                source, problems = _validate_page(src_path, pid, deadline)
+            while problems:
                 if fixes >= 2:
                     raise RuntimeError("页面结构问题：" + "；".join(problems[:5]))
                 fixes += 1
                 print(f"    {pid} 修补第 {fixes} 轮：{problems[0][:90]}", flush=True)
-                repair(work, pid, problems, claude, agent_env)
+                repair_code = repair(work, pid, problems, claude, agent_env, deadline)
+                if repair_code != 0:
+                    raise RuntimeError(
+                        f"代理修补退出码 {repair_code}，日志 logs/agent-{pid}-fix.log"
+                    )
+                source, problems = _validate_page(src_path, pid, deadline)
+            _remaining_paper_time(deadline)
+            figures_inserted = F.insert_for(
+                pid,
+                timeout=_remaining_paper_time(deadline),
+            )
+            _remaining_paper_time(deadline)
+            if figures_inserted:
+                final_source, final_problems = _validate_page(src_path, pid, deadline)
+                if final_problems:
+                    raise RuntimeError(
+                        "原文图插入后的页面结构问题：" + "；".join(final_problems[:5])
+                    )
+                source = final_source
             words = B.cjk_count(source)
             entry = {
                 "title_zh": translations.get(pid, {}).get("title_zh", ""),
@@ -480,10 +544,6 @@ def main() -> int:
                 entry["cleanup_warning"] = cleanup_warning
             with lock_manifest:
                 write_manifest(pid, entry, None)
-            try:
-                F.insert_for(pid)
-            except Exception as figure_error:
-                print(f"    {pid} 原文图未插入：{figure_error}", flush=True)
             print(f"    {pid} 完成 {time.time() - began:.0f}s  {words} 字", flush=True)
             return True
         except Exception as error:
