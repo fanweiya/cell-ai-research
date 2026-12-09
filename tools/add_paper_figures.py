@@ -68,6 +68,26 @@ def _figure_for_preview(figures: list[dict], preview_name: str) -> dict:
     return {}
 
 
+def _render_figure_block(
+    caption: str,
+    preview_name: str,
+    source_url: str,
+    source_member: str,
+) -> str:
+    source_label = f"作者源包：{source_member}" if source_member else "论文原图"
+    source = (
+        f' · <a href="{html.escape(source_url, quote=True)}" target="_blank" '
+        f'rel="noopener">{html.escape(source_label, quote=True)}</a>'
+        if source_url else ""
+    )
+    return FIGURE.format(
+        name=preview_name,
+        caption=html.escape(clean(caption), quote=True),
+        alt=html.escape(clean(caption)[:40], quote=True),
+        source=source,
+    )
+
+
 def pick(pid: str) -> list[tuple[str, str, str, str, str]]:
     base = pid.split("v")[0]
     analysis_path = FIGURES / f"{pid}_analysis.json"
@@ -124,20 +144,13 @@ def insert_for(pid: str, timeout: float | None = None) -> bool:
     if anchor == -1:
         return False
     blocks = "\n".join(
-        FIGURE.format(
-            name=name,
-            caption=html.escape(clean(caption), quote=True),
-            alt=html.escape(clean(caption)[:40], quote=True),
+        _render_figure_block(
+            caption,
+            name,
+            source_url,
+            source_member,
         )
         for _, caption, name, source_url, source_member in rows
-        for source_label in [f"作者源包：{source_member}" if source_member else "论文原图"]
-        for source in [
-            (
-                f' · <a href="{html.escape(source_url, quote=True)}" target="_blank" '
-                f'rel="noopener">{html.escape(source_label, quote=True)}</a>'
-            )
-            if source_url else ""
-        ]
     )
     updated = source[:anchor] + SECTION.format(figures=blocks) + "\n" + source[anchor:]
     if "</style>" in updated:
