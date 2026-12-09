@@ -123,6 +123,16 @@ class FigureRecoveryRegressionTests(unittest.TestCase):
         )
         self.assertEqual(figure["source_member"], "figures/xu2.png")
 
+    def test_archive_source_link_formats_without_missing_template_field(self):
+        block = add_paper_figures._render_figure_block(
+            caption="",
+            preview_name="2609.03689_1.jpg",
+            source_url="https://arxiv.org/src/2609.03689v1",
+            source_member="figures/xu1.png",
+        )
+        self.assertIn("https://arxiv.org/src/2609.03689v1", block)
+        self.assertIn("figures/xu1.png", block)
+
 
 if __name__ == "__main__":
     unittest.main()
