@@ -124,14 +124,14 @@ def index_build_command(python_executable: str) -> list[str]:
     ]
 
 
-EXPLAINER_BATCH_SIZE = 30
+EXPLAINER_BATCH_SIZE = 10
+EXPLAINER_CONCURRENCY = 10
 
 
 def explainer_command(python_executable: str, limit: int | None = None) -> list[str]:
     """调用 claude 编码代理补齐缺少图解页的论文，--missing 只处理尚未生成的编号。
 
-    每批最多 EXPLAINER_BATCH_SIZE 篇，避免 daily_site_update 的单次超时
-    把全部缺页工作量一次性杀掉。
+    每批最多 EXPLAINER_BATCH_SIZE 篇，并在一个批次内同时处理全部选中论文。
     """
     batch = EXPLAINER_BATCH_SIZE if limit is None else min(limit, EXPLAINER_BATCH_SIZE)
     return [
@@ -139,7 +139,7 @@ def explainer_command(python_executable: str, limit: int | None = None) -> list[
         str(PROJECT / "tools" / "agent_explainers.py"),
         "--missing",
         "--concurrency",
-        "2",
+        str(EXPLAINER_CONCURRENCY),
         "--limit",
         str(batch),
     ]

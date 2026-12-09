@@ -4,6 +4,42 @@ from collections import Counter
 import generate_index
 
 
+# 2026-12-09 从 papers.json 的 2612.11327v1 条目读取，原样保留作为真实回归样本。
+WOOD_MICROSCOPY_SOURCE = (
+    "Identifying species directly from timber helps verify species declarations in international trade and supports legitimate trade. "
+    "Yet no dedicated foundation model has been publicly available for light micrographs of wood. "
+    "Using Masked Siamese Networks (MSN) on approximately 100,000 micrographs, we pretrained a Vision Transformer (ViT-S/16) from scratch (MSN-W) and continued pretraining its ImageNet-pretrained counterpart (MSN-G) to obtain MSN-GW. "
+    "With all encoders frozen, we compared representations from both models, five general-purpose ViT-S/16 vision foundation models (MoCo v3, MAE, iBOT, MSN-G, DINOv3), and larger encoders (ViT-B/16, ViT-L/16). "
+    "On XDD_015 (Kyoto University's Xylarium Digital Database), Extreme Low-Shot linear probing used one transverse micrograph per reference tree to classify micrographs from held-out trees of the same taxa. "
+    "With one reference tree per taxon (73 species-level taxa), MSN-GW achieved 42.26% Top-1 and 84.88% Top-5 Balanced Accuracy. "
+    "Across sizes, MSN-G ViT-L/16 led general-purpose encoders on both metrics (39.92%, 77.14%). "
+    "At each shot count (1, 2, 5), MSN-GW led all 20 encoder variants in mean Top-5 Balanced Accuracy. "
+    "We designed a cross-magnification specimen retrieval task for ArchiWood's Anatomy collection (one correct match among 110 candidate specimens). "
+    "Six ordered query-gallery magnification pairs (40x, 100x, 200x) per plane (transverse, radial, tangential) yielded 18 equally weighted configurations. "
+    "MSN-W led all encoders (30.54% Top-1 Accuracy, 54.95% Top-5 Accuracy), exceeding the best general-purpose scores by 14.63 and 20.51 percentage points, respectively. "
+    "These results suggest wood-specific pretraining benefits both downstream tasks. "
+    "On Hugging Face, we release the first publicly available weights for vision backbones pretrained on light micrographs of wood via self-supervised learning. "
+    "https://huggingface.co/mantis-ryuji/woodmicrossl"
+)
+
+
+# 2026-12-09 由项目现有翻译接口返回，原样保留作为真实回归样本。
+WOOD_MICROSCOPY_TRANSLATED = (
+    "直接从木材中鉴定树种，有助于核实国际贸易中的物种申报，从而支持合规贸易。然而，目前尚无专门针对木材光学显微图像的基础模型公开发布。"
+    "本研究采用 Masked Siamese Networks（MSN），在约 100,000 张显微图像上从头预训练了一个 Vision Transformer（ViT-S/16），记为 MSN-W；同时对其 ImageNet 预训练版本进行持续预训练，得到 MSN-GW。"
+    "在所有编码器参数冻结的条件下，我们对上述两个模型、五个通用 ViT-S/16 视觉基础模型（MoCo v3、MAE、iBOT、MSN-G、DINOv3）以及更大规模的编码器（ViT-B/16、ViT-L/16）的表征性能进行了比较。"
+    "在 XDD_015 数据集（京都大学木材标本馆数字数据库）上，极少样本线性探针实验（Extreme Low-Shot linear probing）以每棵参考树一张横截面显微图像为条件，对来自相同分类单元中保留树木的显微图像进行分类。"
+    "在每个分类单元仅一棵参考树的设置下（共 73 个种级分类单元），MSN-GW 实现了 42.26% 的 Top-1 均衡准确率和 84.88% 的 Top-5 均衡准确率。"
+    "在各规模编码器中，MSN-G ViT-L/16 在两项指标上均领先于通用编码器（39.92%、77.14%）。"
+    "在每个样本数量（1、2、5）下，MSN-GW 在全部 20 种编码器变体的平均 Top-5 均衡准确率中均排名第一。"
+    "此外，我们针对 ArchiWood 解剖学图像集设计了一项跨放大倍数标本检索任务（110 个候选标本中含一个正确匹配）。"
+    "按切面（横切、径切、弦切）分类，每个切面包含六对有序的查询-图库放大倍数组合（40×、100×、200×），共产生 18 个等权重配置。"
+    "MSN-W 在所有编码器中表现最优，Top-1 准确率为 30.54%，Top-5 准确率为 54.95%，分别比最佳通用编码器高出 14.63 和 20.51 个百分点。"
+    "上述结果表明，针对木材的专项预训练对两项下游任务均有裨益。我们已在 Hugging Face 上发布了首批公开可用的权重，这些权重来自以自监督学习方式在木材光学显微图像上预训练的视觉骨干网络。"
+    "https://huggingface.co/mantis-ryuji/woodmicrossl"
+)
+
+
 REAL_SOURCE = (
     "Background. Verbalized confidence from a hosted medical vision-language model is usually treated as packaging around an unchanged prediction. "
     "Methods. We held a nine-class colorectal histopathology prompt fixed except for the requested response format and evaluated MedGemma-27b-it on 10,004 validation and 7,180 external-center PathMNIST patches, with preregistered endpoints, randomized ties, and random floors recomputed for each patch set. "
@@ -89,6 +125,54 @@ class NumericTokenRegressionTests(unittest.TestCase):
         valid, reason = generate_index._translation_quality(source, translated)
         self.assertFalse(valid)
         self.assertIn("number:2000000", reason)
+
+
+class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = WOOD_MICROSCOPY_SOURCE
+
+    def test_top_rank_identifier_is_not_shared_percentage(self):
+        source_excerpt = "42.26% Top-1 and 84.88% Top-5 Balanced Accuracy"
+        self.assertEqual(
+            generate_index._numeric_tokens(source_excerpt),
+            Counter({
+                "percent:42.26": 1,
+                "number:1": 1,
+                "percent:84.88": 1,
+                "number:5": 1,
+            }),
+        )
+
+    def test_real_interface_translation_passes(self):
+        valid, reason = generate_index._translation_quality(
+            self.source, WOOD_MICROSCOPY_TRANSLATED
+        )
+        self.assertTrue(valid, reason)
+
+    def test_real_interface_translation_missing_number_fails(self):
+        translated = WOOD_MICROSCOPY_TRANSLATED.replace(
+            "110 个候选标本", "候选标本"
+        )
+        valid, reason = generate_index._translation_quality(self.source, translated)
+        self.assertFalse(valid)
+        self.assertIn("number:110", reason)
+
+    def test_real_interface_translation_changed_number_fails(self):
+        translated = WOOD_MICROSCOPY_TRANSLATED.replace(
+            "73 个种级分类单元", "74 个种级分类单元"
+        )
+        valid, reason = generate_index._translation_quality(self.source, translated)
+        self.assertFalse(valid)
+        self.assertIn("number:73", reason)
+
+    def test_real_interface_translation_missing_percent_unit_fails(self):
+        translated = WOOD_MICROSCOPY_TRANSLATED.replace(
+            "42.26% 的 Top-1", "42.26 的 Top-1"
+        )
+        valid, reason = generate_index._translation_quality(self.source, translated)
+        self.assertFalse(valid)
+        self.assertIn("percent:42.26", reason)
 
 
 if __name__ == "__main__":

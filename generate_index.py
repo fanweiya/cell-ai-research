@@ -356,6 +356,7 @@ def _numeric_tokens(text):
     # 数字之间出现名词时不会匹配，因此独立裸数字不会被末尾单位吸收。
     shared_percent_pattern = re.compile(
         rf"(?<![A-Za-z0-9.])"
+        rf"(?<![A-Za-z0-9_./]-)"
         rf"({number_source}(?:\s*,\s*{number_source})*"
         rf"\s*(?:,\s*)?(?:and|or)\s*{number_source})"
         rf"\s*{percent_unit_source}",

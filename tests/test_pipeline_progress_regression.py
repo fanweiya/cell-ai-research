@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import daily_site_update
+import verified_daily
 from tools import agent_explainers
 
 
@@ -26,7 +27,32 @@ class PipelineProgressRegressionTests(unittest.TestCase):
             + daily_site_update.BUILD_TIMEOUT
             + daily_site_update.PUBLISH_TIMEOUT
         )
+        self.assertEqual(total, 10200)
         self.assertLess(total, daily_site_update.CRON_TIMEOUT)
+
+    def test_explainer_command_runs_one_bounded_concurrent_batch(self):
+        command = verified_daily.explainer_command("/usr/bin/python3", limit=30)
+        batch = int(command[command.index("--limit") + 1])
+        concurrency = int(command[command.index("--concurrency") + 1])
+        self.assertIn("--missing", command)
+        self.assertEqual(batch, 10)
+        self.assertEqual(concurrency, batch)
+        self.assertEqual(batch, verified_daily.EXPLAINER_BATCH_SIZE)
+        self.assertEqual(concurrency, verified_daily.EXPLAINER_CONCURRENCY)
+
+    def test_explainer_command_respects_smaller_missing_count(self):
+        command = verified_daily.explainer_command("/usr/bin/python3", limit=3)
+        batch = int(command[command.index("--limit") + 1])
+        concurrency = int(command[command.index("--concurrency") + 1])
+        self.assertEqual(batch, 3)
+        self.assertEqual(concurrency, 10)
+
+    def test_explainer_stage_outlives_each_agent(self):
+        self.assertEqual(daily_site_update.EXPLAINER_TIMEOUT, 4800)
+        self.assertGreater(
+            daily_site_update.EXPLAINER_TIMEOUT,
+            agent_explainers.AGENT_TIMEOUT,
+        )
 
     def test_site_update_uses_one_explicit_runner_interface(self):
         parameters = inspect.signature(daily_site_update.update_site).parameters

@@ -15,6 +15,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
@@ -33,6 +35,13 @@ CLAUDE = (
 AGENT_TIMEOUT = 3000
 AGENT_IDLE_TIMEOUT = 300
 TOOLS = "Bash,Read,Write,Edit,Glob,Grep,WebFetch"
+PROJECT_LLM_OPTION = "CELL_AI_EXPLAINER_USE_PROJECT_LLM"
+PROJECT_LLM_FIELDS = (
+    ("CELL_AI_LLM_BASE", "ANTHROPIC_BASE_URL"),
+    ("CELL_AI_LLM_API_KEY", "ANTHROPIC_AUTH_TOKEN"),
+    ("CELL_AI_LLM_MODEL", "ANTHROPIC_MODEL"),
+)
+NVM_BIN = "/home/fanweiya/.nvm/versions/node/v24.15.0/bin"
 
 
 def now() -> str:
@@ -136,9 +145,9 @@ def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> 
     return work, prompt, None
 
 
-def _claude_command() -> list[str]:
+def _claude_command(claude: str = CLAUDE) -> list[str]:
     return [
-        CLAUDE,
+        claude,
         "-p",
         "--output-format",
         "stream-json",
@@ -151,6 +160,41 @@ def _claude_command() -> list[str]:
         "--allowedTools",
         TOOLS,
     ]
+
+
+def _prepare_agent_runtime() -> tuple[str, dict[str, str]]:
+    agent_env = dict(os.environ)
+    if NVM_BIN not in agent_env.get("PATH", ""):
+        agent_env["PATH"] = f"{NVM_BIN}:{agent_env.get('PATH', '')}"
+
+    claude = shutil.which(CLAUDE, path=agent_env.get("PATH"))
+    if not claude:
+        raise RuntimeError("未找到 claude CLI，请先完成安装")
+
+    if agent_env.get(PROJECT_LLM_OPTION) != "1":
+        return claude, agent_env
+
+    project_config = dotenv_values(ROOT / ".env")
+    values = {}
+    missing = []
+    for source_name, _ in PROJECT_LLM_FIELDS:
+        value = project_config.get(source_name)
+        if not isinstance(value, str) or not value.strip():
+            missing.append(source_name)
+            continue
+        values[source_name] = value.strip()
+    if missing:
+        raise RuntimeError("项目图解配置缺少必需字段：" + "、".join(missing))
+
+    base_url = values["CELL_AI_LLM_BASE"].rstrip("/").removesuffix("/v1")
+    if not base_url:
+        raise RuntimeError("项目图解配置字段无效：CELL_AI_LLM_BASE")
+    agent_env.update({
+        "ANTHROPIC_BASE_URL": base_url,
+        "ANTHROPIC_AUTH_TOKEN": values["CELL_AI_LLM_API_KEY"],
+        "ANTHROPIC_MODEL": values["CELL_AI_LLM_MODEL"],
+    })
+    return claude, agent_env
 
 
 def _is_progress_event(line: str) -> bool:
@@ -190,16 +234,18 @@ def _terminate_agent_process(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def run_agent(work: Path, prompt: str, log_path: Path) -> tuple[int, str]:
-    command = _claude_command()
+def run_agent(
+    work: Path,
+    prompt: str,
+    log_path: Path,
+    claude: str,
+    agent_env: dict[str, str],
+) -> tuple[int, str]:
+    command = _claude_command(claude)
     started = time.monotonic()
     deadline = started + AGENT_TIMEOUT
     last_progress = started
     tail: list[str] = []
-    agent_env = dict(os.environ)
-    nvm_bin = "/home/fanweiya/.nvm/versions/node/v24.15.0/bin"
-    if nvm_bin not in agent_env.get("PATH", ""):
-        agent_env["PATH"] = f"{nvm_bin}:{agent_env.get('PATH', '')}"
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
         process = subprocess.Popen(
             command,
@@ -281,7 +327,13 @@ def find_source(work: Path, pid: str) -> Path:
     raise RuntimeError(f"{pid} 代理没有产出 .src.html")
 
 
-def repair(work: Path, pid: str, problems: list[str]) -> int:
+def repair(
+    work: Path,
+    pid: str,
+    problems: list[str],
+    claude: str,
+    agent_env: dict[str, str],
+) -> int:
     """只改校验没过的地方，比重写整页便宜得多。"""
     prompt = (
         f"页面 data/explainers/agent/{pid}/out/{pid}.src.html 没过校验，问题如下：\n"
@@ -290,7 +342,13 @@ def repair(work: Path, pid: str, problems: list[str]) -> int:
         "改完用 agent.md 里的渲染命令重新渲染，直到输出不再出现 ✗ 行。"
         f"如果确实改不动，把原因写进 data/explainers/agent/{pid}/notes.md。"
     )
-    code, _ = run_agent(work, prompt, LOG_DIR / f"agent-{pid}-fix.log")
+    code, _ = run_agent(
+        work,
+        prompt,
+        LOG_DIR / f"agent-{pid}-fix.log",
+        claude,
+        agent_env,
+    )
     return code
 
 
@@ -354,6 +412,11 @@ def main() -> int:
     if args.limit:
         tasks = tasks[:args.limit]
 
+    claude = CLAUDE
+    agent_env = dict(os.environ)
+    if tasks:
+        claude, agent_env = _prepare_agent_runtime()
+
     cleaned_repos = cleanup_dangling_repos()
     if cleaned_repos:
         print(f"已清理 {cleaned_repos} 个历史遗留的克隆代码仓库", flush=True)
@@ -372,7 +435,13 @@ def main() -> int:
         work = None
         try:
             work, prompt, cleanup_warning = prepare(pid, paper, translations.get(pid, {}), code_summaries.get(pid, {}), index)
-            code, output = run_agent(work, prompt, LOG_DIR / f"agent-{pid}.log")
+            code, output = run_agent(
+                work,
+                prompt,
+                LOG_DIR / f"agent-{pid}.log",
+                claude,
+                agent_env,
+            )
             if code != 0:
                 raise RuntimeError(f"代理退出码 {code}，日志 logs/agent-{pid}.log")
             src_path = find_source(work, pid)
@@ -394,7 +463,7 @@ def main() -> int:
                     raise RuntimeError("页面结构问题：" + "；".join(problems[:5]))
                 fixes += 1
                 print(f"    {pid} 修补第 {fixes} 轮：{problems[0][:90]}", flush=True)
-                repair(work, pid, problems)
+                repair(work, pid, problems, claude, agent_env)
             words = B.cjk_count(source)
             entry = {
                 "title_zh": translations.get(pid, {}).get("title_zh", ""),
