@@ -40,6 +40,49 @@ WOOD_MICROSCOPY_TRANSLATED = (
 )
 
 
+# 2026-12-09 由项目翻译接口返回，并从 cron 修复记录原样固定。
+DIMENSION_SEGMENTATION_SOURCE = (
+    "Few-shot medical image segmentation aims to reduce annotation burden by conditioning predictions on a small number of annotated support examples. "
+    "However, extending few-shot segmentation to 3D volumes remains challenging: existing 2D support-conditioned methods typically process query slices independently, limiting volumetric consistency, whereas propagation-based volumetric methods provide intra-volume propagation but often assume query-volume-specific initialization. "
+    "In this work, we consider shared-support 3D few-shot segmentation, in which a single annotated 2D support slice is reused to segment multiple unseen 3D query volumes without requiring query-specific annotated context. "
+    "Transferring target semantics from this shared external support to unseen query volumes requires robust cross-volume correspondence, while erroneous yet high-confidence query predictions may be amplified when reused as volumetric propagation anchors. "
+    "To address these challenges, we propose S2Vol, a framework that decouples cross-volume semantic conditioning from verified intra-volume propagation. "
+    "First, a lightweight in-context segmentation module built on a frozen SAM2 backbone transfers target semantics from the shared support slice to each query volume and produces candidate slice-level predictions. "
+    "Second, a two-stage verification strategy combines model confidence with cross-slice semantic consensus to identify reliable query-derived anchors before volumetric propagation. "
+    "Experiments across in-domain CT, cross-domain CT, and cross-modality evaluation on MR show that S2Vol improves mean Dice scores over the best competing methods by 5.26, 5.03, and 12.44 percentage points, respectively. "
+    "These results demonstrate the effectiveness of shared-support semantic transfer and verification-guided propagation for annotation-efficient 3D medical image segmentation. "
+    "Code will be released upon publication."
+)
+
+DIMENSION_SEGMENTATION_TRANSLATED = (
+    "少样本医学图像分割旨在通过以少量已标注的支持样例为条件来引导预测，从而减轻标注负担。"
+    "然而，将少样本分割扩展到三维体数据仍然具有挑战性：现有的二维支持条件化方法通常独立处理查询切片，限制了体数据内部的一致性；而基于传播的体数据方法虽能实现体内传播，却往往依赖针对特定查询体的初始化。"
+    "本工作中，我们研究共享支持的三维少样本分割，即复用单张已标注的二维支持切片来分割多个未见过的三维查询体，且无需查询特异的标注上下文。"
+    "将从这一共享外部支持迁移目标语义到未见查询体的过程，需要稳健的跨体对应关系；与此同时，错误但高置信度的查询预测一旦被复用为体数据传播的锚点，其误差可能被放大。"
+    "为应对这些挑战，我们提出 S2Vol，该框架将跨体语义条件化与经校验的体内传播解耦。"
+    "首先，一个构建在冻结 SAM2 主干之上的轻量级上下文内分割模块，将目标语义从共享支持切片迁移到每个查询体，并生成候选的切片级预测。"
+    "其次，一种两阶段校验策略将模型置信度与跨切片语义一致性相结合，在体数据传播之前识别出可靠的、源自查询的锚点。"
+    "在同域 CT、跨域 CT 以及 MR 上的跨模态评估中，S2Vol 的平均 Dice 分数分别比最优的对比方法提升了 5.26、5.03 和 12.44 个百分点。"
+    "这些结果表明，共享支持的语义迁移与校验引导的传播对于标注高效的三维医学图像分割是有效的。代码将在论文发表时公开。"
+)
+
+MOSAIC_SOURCE = (
+    "In medical imaging, foundation models (FMs) have emerged as powerful backbones for a wide range of downstream tasks.However, existing FMs are constrained by fixed input resolutions, fragmented task-specific knowledge, and the need for large-scale training corpora and substantial computational resources. "
+    "To address these limitations, we propose multiteacher consolidation through self-supervised agglomerative distillation for computed tomography (MOSAIC), a resolution-flexible multi-teacher self-supervised distillation framework for CT representation learning that consolidates complementary knowledge from diverse medical imaging FMs. "
+    "Specifically, MOSAIC integrates feature-level distillation from multiple expert teachers with an image-based joint-embedding predictive architecture (I-JEPA) objective, enabling the model to learn robust anatomical, semantic, and contextual representations from multi-resolution computed tomography (CT) slices by predicting masked target features. "
+    "We evaluated MOSAIC across various clinically relevant validation benchmarks spanning visual question answering (VQA), classification, segmentation, image registration, and survival prediction. "
+    "Across these tasks, MOSAIC consistently outperformed or matched its teachers, demonstrating the effectiveness of consolidating complementary FMs into a unified, resolution-flexible CT representation model utilizing ~1.5M 2D CT slices rather than massive-scale pretraining."
+)
+
+MOSAIC_TRANSLATED = (
+    "在医学影像领域，基础模型（foundation models, FMs）已成为众多下游任务的强大骨干网络。然而，现有的基础模型受限于固定的输入分辨率、碎片化的任务专用知识，以及需要对大规模训练语料和大量计算资源的依赖。"
+    "为解决这些局限，我们提出了 MOSAIC（multiteacher consolidation through self-supervised agglomerative distillation for computed tomography），一种面向 CT 表征学习的分辨率灵活多教师自监督蒸馏框架，能够从多种医学影像基础模型中整合互补知识。"
+    "具体而言，MOSAIC 将来自多个专家教师模型的特征级蒸馏与基于图像的联合嵌入预测架构（I-JEPA）目标相结合，使模型能够通过预测被掩蔽的目标特征，从多分辨率计算机断层成像（CT）切片中学习稳健的解剖学、语义和上下文表征。"
+    "我们在多个具有临床意义的验证基准上评估了 MOSAIC，涵盖视觉问答（VQA）、分类、分割、图像配准和生存预测。"
+    "在这些任务中，MOSAIC 始终优于或持平其各教师模型，表明仅利用约 150 万张 2D CT 切片、而非超大规模预训练，即可将互补的基础模型整合为一个统一的、分辨率灵活的 CT 表征模型。"
+)
+
+
 REAL_SOURCE = (
     "Background. Verbalized confidence from a hosted medical vision-language model is usually treated as packaging around an unchanged prediction. "
     "Methods. We held a nine-class colorectal histopathology prompt fixed except for the requested response format and evaluated MedGemma-27b-it on 10,004 validation and 7,180 external-center PathMNIST patches, with preregistered endpoints, randomized ties, and random floors recomputed for each patch set. "
@@ -125,6 +168,104 @@ class NumericTokenRegressionTests(unittest.TestCase):
         valid, reason = generate_index._translation_quality(source, translated)
         self.assertFalse(valid)
         self.assertIn("number:2000000", reason)
+
+
+class DimensionTranslationRegressionTests(unittest.TestCase):
+    def test_dimension_aliases_and_boundaries(self):
+        aliases = {
+            "2D": "dimension:2",
+            "2d": "dimension:2",
+            "二维": "dimension:2",
+            "two-dimensional": "dimension:2",
+            "TWO-DIMENSIONAL": "dimension:2",
+            "3D": "dimension:3",
+            "3d": "dimension:3",
+            "三维": "dimension:3",
+            "three-dimensional": "dimension:3",
+            "THREE-DIMENSIONAL": "dimension:3",
+        }
+        for text, token in aliases.items():
+            with self.subTest(text=text):
+                self.assertEqual(generate_index._numeric_tokens(text), Counter({token: 1}))
+        embedded = generate_index._numeric_tokens("S2Vol SAM2 x3D 2DModel")
+        self.assertNotIn("dimension:2", embedded)
+        self.assertNotIn("dimension:3", embedded)
+
+    def test_parenthetical_aliases_count_once_and_repetitions_remain(self):
+        self.assertEqual(
+            generate_index._numeric_tokens(
+                "3D（三维）；二维（2D）；three-dimensional (3D); "
+                "2D (two-dimensional)"
+            ),
+            Counter({"dimension:3": 2, "dimension:2": 2}),
+        )
+        self.assertEqual(
+            generate_index._numeric_tokens("3D imaging and 3D reconstruction"),
+            Counter({"dimension:3": 2}),
+        )
+
+    def test_real_dimension_translation_passes(self):
+        expected = Counter({
+            "dimension:3": 4,
+            "dimension:2": 2,
+            "number:5.26": 1,
+            "number:5.03": 1,
+            "number:12.44": 1,
+        })
+        self.assertEqual(
+            generate_index._numeric_tokens(DIMENSION_SEGMENTATION_SOURCE),
+            expected,
+        )
+        self.assertEqual(
+            generate_index._numeric_tokens(DIMENSION_SEGMENTATION_TRANSLATED),
+            expected,
+        )
+        valid, reason = generate_index._translation_quality(
+            DIMENSION_SEGMENTATION_SOURCE,
+            DIMENSION_SEGMENTATION_TRANSLATED,
+        )
+        self.assertTrue(valid, reason)
+
+    def test_real_mosaic_translation_passes(self):
+        expected = Counter({"number:1500000": 1, "dimension:2": 1})
+        self.assertEqual(generate_index._numeric_tokens(MOSAIC_SOURCE), expected)
+        self.assertEqual(generate_index._numeric_tokens(MOSAIC_TRANSLATED), expected)
+        valid, reason = generate_index._translation_quality(
+            MOSAIC_SOURCE,
+            MOSAIC_TRANSLATED,
+        )
+        self.assertTrue(valid, reason)
+
+    def test_changed_dimension_fails(self):
+        translated = DIMENSION_SEGMENTATION_TRANSLATED.replace(
+            "三维体数据", "二维体数据", 1
+        )
+        valid, reason = generate_index._translation_quality(
+            DIMENSION_SEGMENTATION_SOURCE,
+            translated,
+        )
+        self.assertFalse(valid)
+        self.assertIn("dimension:3", reason)
+
+    def test_missing_dimension_mention_fails(self):
+        translated = DIMENSION_SEGMENTATION_TRANSLATED.replace(
+            "三维医学图像分割", "医学图像分割", 1
+        )
+        valid, reason = generate_index._translation_quality(
+            DIMENSION_SEGMENTATION_SOURCE,
+            translated,
+        )
+        self.assertFalse(valid)
+        self.assertIn("dimension:3", reason)
+
+    def test_changed_experimental_value_fails(self):
+        translated = DIMENSION_SEGMENTATION_TRANSLATED.replace("5.26", "5.27", 1)
+        valid, reason = generate_index._translation_quality(
+            DIMENSION_SEGMENTATION_SOURCE,
+            translated,
+        )
+        self.assertFalse(valid)
+        self.assertIn("number:5.26", reason)
 
 
 class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
