@@ -49,10 +49,39 @@ class PipelineProgressRegressionTests(unittest.TestCase):
 
     def test_explainer_stage_outlives_each_agent(self):
         self.assertEqual(daily_site_update.EXPLAINER_TIMEOUT, 4800)
+        self.assertEqual(agent_explainers.AGENT_TIMEOUT, 4200)
         self.assertGreater(
             daily_site_update.EXPLAINER_TIMEOUT,
             agent_explainers.AGENT_TIMEOUT,
         )
+
+    def test_initial_and_repair_calls_share_one_paper_deadline(self):
+        run_parameters = inspect.signature(agent_explainers.run_agent).parameters
+        repair_parameters = inspect.signature(agent_explainers.repair).parameters
+        self.assertIn("deadline", run_parameters)
+        self.assertIn("deadline", repair_parameters)
+        self.assertNotIn(
+            "deadline = started + AGENT_TIMEOUT",
+            inspect.getsource(agent_explainers.run_agent),
+        )
+        self.assertIn(
+            "deadline",
+            inspect.getsource(agent_explainers.repair),
+        )
+        main_source = inspect.getsource(agent_explainers.main)
+        self.assertIn("F.insert_for(", main_source)
+        self.assertIn("timeout=_remaining_paper_time(deadline)", main_source)
+        self.assertIn("final_source, final_problems = _validate_page", main_source)
+        self.assertIn("timeout", inspect.signature(agent_explainers.F.render).parameters)
+
+    def test_existing_draft_prompt_continues_latest_material_and_project_gates(self):
+        prompt = agent_explainers._prompt_for_existing_draft("基础提示", "2612.05599v1")
+        self.assertIn("继续现有页面", prompt)
+        self.assertIn("最新 paper.md", prompt)
+        self.assertIn("gate_page", prompt)
+        self.assertIn("cjk_count", prompt)
+        self.assertIn("渲染器", prompt)
+        self.assertIn("已经合格", prompt)
 
     def test_site_update_uses_one_explicit_runner_interface(self):
         parameters = inspect.signature(daily_site_update.update_site).parameters

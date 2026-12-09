@@ -577,17 +577,28 @@ def gate_page(source: str, pid: str, brief: dict) -> list[str]:
     return problems
 
 
-def render(src_path: Path, out_path: Path) -> tuple[bool, str]:
-    result = subprocess.run(
-        ["node", str(RENDERER), str(src_path), "-o", str(out_path), "--no-check"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+def render(src_path: Path, out_path: Path, timeout: float | None = None) -> tuple[bool, str]:
+    temporary = out_path.with_name(out_path.stem + ".tmp" + out_path.suffix)
+    temporary.unlink(missing_ok=True)
+    try:
+        result = subprocess.run(
+            ["node", str(RENDERER), str(src_path), "-o", str(temporary), "--no-check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
     combined = (result.stdout or "") + (result.stderr or "")
-    return result.returncode == 0, combined
+    if result.returncode != 0:
+        temporary.unlink(missing_ok=True)
+        return False, combined
+    os.replace(temporary, out_path)
+    return True, combined
 
 
 def make_page(pid: str, brief: dict, meta: str, pack: str = "") -> tuple[str, int]:

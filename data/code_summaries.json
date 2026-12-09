@@ -15849,5 +15849,342 @@
     "confidence": 0.85,
     "version": 3,
     "generated_at": "2026-12-04T09:28:03.728282"
+  },
+  "2612.12808v1": {
+    "summary": "vEM-Bench 是一个面向体积电镜（vEM）细胞超微结构分析的端到端 AI agent 基准仓库，包含 235 个任务卡、私有评测器、数据下载/准备脚本和聚合器。源码显示其为真实实现：评测器按任务卡声明的 verification_method 分派到二值/实例/多类语义分割、数值容差、分布保真度等评分函数，数据流为 submission.json + Zarr 预测数组 → 私有 GT → 逐任务指标 → 十轴聚合。实现完整度较高，但评测器依赖私有 GT（evaluation/configs/tasks.json 与 ground_truth 仅部分公开），公开仓库本身无法独立完成评分。",
+    "repository_kind": "implementation",
+    "architecture": "仓库分三层：(1) 任务层 tasks/*/task.yaml + package_manifest.json + protocols/scientific_morphometry.py，声明输入白名单、轴序、物理标定与评分方法；(2) 评测层 evaluation/evaluate.py 作为私有 manifest 驱动评测器，加载 evaluation/configs/tasks.json 中的私有任务定义，通过 safe_prediction_path 限制预测路径在 submission root 内，经 zarr 惰性读取后按 verification_method 分派到 evaluation/metrics/ 下的 score_pair/score_volume 等函数；(3) 聚合层 evaluation/aggregate.py 将冻结的 result.json 按十个能力轴（segmentation、reconstruction、scalar_stats、distribution、reasoning、boundary、vetting、format、integrity、efficiency）与 Level I/II/III + Meta 汇总。数据层 scripts/download_data.py 从固定 revision 的 Hugging Face 数据集下载 zip 并校验 SHA-256，scripts/prepare_data.py 按 asset_manifest.json 校验 shape/dtype 并以符号链接或拷贝方式安装资产、生成仅含允许输入的任务工作区。scripts/run_fold.py 用 bwrap bubblewrap 在离线 Linux namespace 中运行 Waspsyn fold 任务的参与者程序。",
+    "call_chain": "入口 evaluation/evaluate.py --submission submission.json --submission-root DIR --output-dir DIR → load_private_task 从 evaluation/configs/tasks.json 按 task_id 取私有任务定义 → safe_prediction_path/open_prediction_array 校验并惰性打开 Zarr 预测 → evaluate() 按 task['evaluation']['verification_method'] 分派（binary_dice→verify_binary_segmentation.score_pair；instance_segmentation_metrics→verify_instance_segmentation.score_pair；multiclass_semantic_dice→verify_multiclass_semantic_segmentation.score_volume；numeric/distribution/scalar 方法走 evaluate.py 内部字段检查与 reported_tests.check）→ 写 result.json 与 audit.json。聚合入口 evaluation/aggregate.py 读取 campaign 目录下各任务 result，raw_axis_score 映射到十轴，gate_dependencies 可将下游轴置零，meta_label 统计完整性，输出 capability_index 汇总与 CSV。",
+    "core_modules": [
+      {
+        "name": "私有评测器",
+        "role": "manifest 驱动的提交评分主流程，含路径安全、Zarr 读取、方法分派、容差检查与审计输出",
+        "evidence": "evaluation/evaluate.py:evaluate/main/safe_prediction_path/tolerance_pass"
+      },
+      {
+        "name": "二值分割评分",
+        "role": "计算 Dice/IoU/precision/recall 与混淆矩阵，空预测返回 1.0",
+        "evidence": "evaluation/metrics/verify_binary_segmentation.py:score_pair"
+      },
+      {
+        "name": "实例分割评分",
+        "role": "逐切片计数限制内存，处理 Hemibrain uint64 哨兵标签与 validity mask，计算 PQ、instance F1、体积加权 IoU 与 VI(split/merge bits)",
+        "evidence": "evaluation/metrics/verify_instance_segmentation.py:instance_sizes/intersections/match_instances/variation_of_information_bits"
+      },
+      {
+        "name": "多类语义分割评分",
+        "role": "按 chunk 遍历体数据，校验预测类别 ID 均在私有 class mapping 内，输出 macro Dice/IoU 与逐类 tp/fp/fn",
+        "evidence": "evaluation/metrics/verify_multiclass_semantic_segmentation.py:score_volume/score_class"
+      },
+      {
+        "name": "科学形态测量协议",
+        "role": "每个任务 protocols/ 下同名 scientific_morphometry.py，定义实例计数、体积、分布等测量约定（checksums 显示多任务共享同一哈希文件）",
+        "evidence": "tasks/*/protocols/scientific_morphometry.py"
+      },
+      {
+        "name": "提交契约校验",
+        "role": "按 submission_formats_v0_2.yaml 注册表校验 submission.json 结构、dtype、取值域",
+        "evidence": "evaluation/validation/contract_lib.py:load_registry/validate_submission_contract; evaluation/validation/validate_submission.py"
+      },
+      {
+        "name": "报告统计复核",
+        "role": "从提交的列表重算 mean/median/KS/Mann-Whitney/t 检验并与声明值比对，不替代 GT 保真度",
+        "evidence": "evaluation/metrics/reported_tests.py:check"
+      },
+      {
+        "name": "能力聚合器",
+        "role": "十轴得分、Level 汇总、gate 依赖置零、meta_label 与 CSV 导出",
+        "evidence": "evaluation/aggregate.py:raw_axis_score/distribution_continuous_score/scalar_continuous_score/meta_label"
+      },
+      {
+        "name": "数据下载与准备",
+        "role": "固定 revision 下载并 SHA-256 校验 zip（含路径穿越/符号链接防护），按 manifest 校验并安装资产、生成任务工作区",
+        "evidence": "scripts/download_data.py:install_archive/main; scripts/prepare_data.py:verify/install/main"
+      },
+      {
+        "name": "隔离运行器",
+        "role": "bwrap 命名空间内离线运行 Waspsyn fold 参与者程序，校验 task.yaml 哈希并禁止标签泄漏",
+        "evidence": "scripts/run_fold.py:main"
+      }
+    ],
+    "dependencies": [
+      "Python 3（requirements.txt 未在摘录中展示，无法确认完整清单）",
+      "numpy、scipy（ndimage/stats/spatial.cKDTree）、zarr、PyYAML（evaluate.py 与 metrics 直接导入）",
+      "bubblewrap (bwrap) 与 Linux namespace，仅 scripts/run_fold.py 需要",
+      "外部数据：Hugging Face 数据集 JinyueGuo1998/vEM-Bench 固定 revision（data/hosting.json），274 个公开资产不随代码分发",
+      "私有评测依赖 evaluation/configs/tasks.json 与 evaluation/ground_truth/ 中的参考数组；公开仓库仅含 16 个 ground_truth JSON 摘录，完整 GT 不公开"
+    ],
+    "reproduction_readiness": "blocked",
+    "reproduction_notes": "公开侧可复现的最短路径：pip 安装 requirements → python scripts/download_data.py --task TASK_ID 下载并校验资产 → python scripts/prepare_data.py --task TASK_ID --workspace DIR --copy 生成仅含允许输入的工作区 → 参与者产出 submission.json + Zarr 预测。但 evaluation/evaluate.py 需要私有 tasks.json 与 GT 才能真正评分；公开仓库中 examples/run_example.py 仅演示合成二值分割的契约校验与 score_pair 调用。论文级结果复现取决于私有评测服务，静态证据无法确认。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "评测器为私有服务设计：load_private_task 读取 evaluation/configs/tasks.json 中的私有任务定义，GT reference_path 指向私有数组；公开仓库无法独立运行完整评分流程",
+        "evidence": [
+          "evaluation/evaluate.py:load_private_task",
+          "evaluation/evaluate.py docstring 'Private, manifest-driven evaluator'"
+        ],
+        "impact": "外部研究者只能做契约校验和本地指标复算，无法复现官方分数",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "verify_binary_segmentation.score_pair 在 TP+FP+FN 全为 0 时返回 dice/iou=1.0，空预测对空 GT 得满分；对含前景 GT 的空预测 dice=0 但 precision 因分母为 0 也返回 1.0，可能掩盖全漏检",
+        "evidence": [
+          "evaluation/metrics/verify_binary_segmentation.py:score_pair"
+        ],
+        "impact": "边界情形下指标语义可能误导聚合得分",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "aggregate.py 的 distribution_continuous_score 与 scalar_continuous_score 依赖 scientific_metrics.field_results 中名为 'error'/'count_relative_error' 的字段，若上游 evaluate.py 未产出这些键则返回 None；且 _is_distribution_field 仅按键名启发式匹配 '_list'，字段命名不一致会静默丢分",
+        "evidence": [
+          "evaluation/aggregate.py:distribution_continuous_score",
+          "evaluation/aggregate.py:_is_distribution_field",
+          "evaluation/aggregate.py:scalar_continuous_score"
+        ],
+        "impact": "聚合得分对上游字段命名高度敏感，可能出现 coverage 缺口被记为 missing_metric",
+        "confidence": 0.7
+      },
+      {
+        "severity": "low",
+        "finding": "scripts/run_fold.py 硬编码 TASK='waspsyn_point_density_calibration_001' 与 5 个 fold，且要求 bwrap 与预置 venv，通用性受限",
+        "evidence": [
+          "scripts/run_fold.py:TASK/--fold choices"
+        ],
+        "impact": "仅适用于单一 Waspsyn 任务的离线复现",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "未执行任何代码，无法确认 requirements.txt 完整依赖、Python 版本兼容性与 zarr/scipy API 行为",
+      "evaluation/evaluate.py、aggregate.py、contract_lib.py 等关键文件仅有部分摘录，分派分支与字段级逻辑未完整可见",
+      "私有 GT 与 tasks.json 不在公开仓库，无法验证 235 个任务卡与评分方法的一一对应",
+      "无法确认 Hugging Face 数据集当前可下载性、revision 固定性与 274 个资产的实际完整性",
+      "论文结果（arXiv 2612.12808）与代码 HEAD 的对应关系无法静态验证"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-10T00:27:56.591633"
+  },
+  "2612.12645v1": {
+    "summary": "UniEM 是一个面向电子显微镜（EM）图像的统一研究框架，包含三个组件：基于 Z-Image 的 TIDE 三分支联合生成（图像+flowmap+实例掩码）、SDXL ControlNet 条件生成流水线、以及 Cellpose-DINO 实例分割模型。仓库包含 861 个文件、788 个 Python 文件，三个组件均有训练/推理入口脚本和配置，属于完整的研究实现（implementation），但大量代码为第三方库（diffusers、peft、cellpose）内嵌副本，且 README 中的环境路径为作者内部路径。",
+    "repository_kind": "implementation",
+    "architecture": "三条独立但互补的流水线：(1) TIDE（Z-Image-tide/）：基于 Tongyi Z-Image 6B 单流 DiT，在其上叠加三分支输出头，单次前向同时生成 SEM 图像、depth/flowmap 和 int32 实例 ID 掩码（.npy），配合 LoRA-MOE（ICEdit/peft xlora）模块；(2) ControlNet（controlnet/）：SDXL ControlNet + LoRA，按 text→flowmap→instance JSON→image 四步流水线生成结构对齐的 SEM 图像，flowmap→JSON 步骤调用 cellpose-dino 做分割；(3) Cellpose-DINO（cellpose-dino/）：DINOv3 ViT 编码器（vits/vitb/vitl/vith，patch 16 或重叠 patch 8）→ 共享 1x1 投影到 3*P² 通道 → 固定 ConvTranspose 上采样 → dy/dx flow + cell probability → Cellpose dynamics 后处理为实例掩码。共享实例表示连接生成与分割，输出供定量材料表征（Uni-AIMS）使用。",
+    "call_chain": "TIDE：scripts/sample/*.sh → eval_tide.py --phase generate（加载 sampling_plan.json、LoRA/TAN 权重）→ src_tide/pipeline 三分支前向 → 输出 image/flowmap/mask/vis 目录。ControlNet：pipeline/2_generate_flowmap.sh（test_flow_map_yiming.py 加载 SDXL+VAE+flowmap LoRA）→ pipeline/3_flowmap_to_json_distributed.sh（infer_cellpose_dino.py 调 cellpose-dino 推理写 LabelMe JSON）→ test_controlnet_with_genmask_260113.py（加载 base+VAE+ControlNet+image LoRA 生成图像）。Cellpose-DINO：scripts/infer.py / eval_lmdb.py → cellpose_dino.model.CellposeDINO（DINOv3Backbone + CellposeSAMReadout）→ flow/prob 预测 → Cellpose flow-to-mask 后处理 → mask PNG / eval CSV。",
+    "core_modules": [
+      {
+        "name": "TIDE 三分支生成",
+        "role": "Z-Image 上联合生成图像/flowmap/实例掩码",
+        "evidence": "Z-Image-tide/src_tide/pipeline, Z-Image-tide/eval_tide.py:--phase generate, Z-Image-tide/src_tide/train_tide.py"
+      },
+      {
+        "name": "CellposeDINO 模型",
+        "role": "DINOv3 编码 + Cellpose-SAM flow/prob 读出 + 实例分割",
+        "evidence": "cellpose-dino/cellpose_dino/model.py:CellposeDINO, CellposeSAMReadout; cellpose-dino/scripts/smoke_model.py"
+      },
+      {
+        "name": "ControlNet 训练/推理",
+        "role": "SDXL ControlNet+LoRA 条件 SEM 生成",
+        "evidence": "controlnet/train_controlnet_sdxl_scenarios_lora_1230.py, controlnet/test_controlnet_with_genmask_260113.py"
+      },
+      {
+        "name": "LoRA-MOE (ICEdit)",
+        "role": "多 LoRA 专家混合推理",
+        "evidence": "Z-Image-tide/moe/icedit/peft/tuners/xlora/model.py:XLoraModel"
+      },
+      {
+        "name": "评估工具",
+        "role": "gFID/CLIPScore/AP/IoU/Dice/t-SNE",
+        "evidence": "Z-Image-tide/eval_common.py, Z-Image-tide/TSNE_visual.py, cellpose-dino/scripts/eval_lmdb.py"
+      },
+      {
+        "name": "流水线编排",
+        "role": "flowmap→JSON→图像三步推理",
+        "evidence": "controlnet/pipeline/2_generate_flowmap.sh, 3_flowmap_to_json_distributed.sh, 4_json_to_img_contolnet_0.sh"
+      }
+    ],
+    "dependencies": [
+      "PyTorch（TIDE: 2.5.1+cu121；ControlNet: 2.4.1+cu121；Cellpose-DINO: Docker 内 2.2.0+cu118）",
+      "diffusers（0.32.1 / 0.37.1，仓库内嵌了大量 diffusers/peft 源码副本）",
+      "transformers（4.46.3 / 5.5.0 / 4.57.1，三个组件版本互不兼容，需分环境）",
+      "peft、accelerate、xformers、bitsandbytes、compel、swanlab/wandb",
+      "cellpose-dino 依赖 transformers 4.57.1 且 DINOv3 权重在 HuggingFace 受门控（需接受 Meta 许可）",
+      "外部权重：Tongyi-MAI/Z-Image、SDXL base+VAE、作者自训 checkpoint（HF: homura12138/*）",
+      "LMDB 数据集、LabelMe JSON、jsonl prompt 文件"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径：cellpose-dino 提供了不依赖权重的离线 smoke test（PYTHONPATH=. python scripts/smoke_model.py）和 10 张示例图的推理 demo（examples/segmentation/inference.yaml）；TIDE 有 test_tide_single_step.py 单步前向冒烟。完整复现需：三个互不兼容的 conda 环境分别安装、下载多个 HF 权重（含 gated DINOv3）、按 README 的 hf download 命令获取作者 checkpoint。阻碍：README 中环境路径为作者内部路径（/instrument/...、/internfs/...）但启动脚本称已改为可移植路径；历史 scripts/ 下脚本仍含内部路径；未提供一键安装或 CI 验证。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "三个组件要求互不兼容的依赖版本（transformers 4.46.3 vs 5.5.0 vs 4.57.1，torch 2.4.1 vs 2.5.1 vs 2.2.0），必须分三个 conda 环境运行，ControlNet 流水线第 2 步需切换到 cellpose-dino 环境再切回，跨环境编排易出错",
+        "evidence": [
+          "controlnet/README.md:环境表",
+          "Z-Image-tide/README.md:环境表",
+          "cellpose-dino/README.md:transformers 4.57.1"
+        ],
+        "impact": "复现门槛高，流水线步骤间环境切换是常见失败点",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "仓库内嵌了大规模第三方源码副本（Z-Image-tide/moe/icedit/diffusers 与 peft 几乎完整 vendored），与 pip 安装版本可能存在漂移，维护与安全更新风险",
+        "evidence": [
+          "Z-Image-tide/moe/icedit/diffusers/loaders/single_file_model.py",
+          "Z-Image-tide/moe/icedit/peft/tuners/xlora/model.py"
+        ],
+        "impact": "代码体积大、与上游 diffusers/peft 行为可能不一致，审计成本高",
+        "confidence": 0.85
+      },
+      {
+        "severity": "low",
+        "finding": "Z-Image-tide/inference.py 中模型路径硬编码为作者内部路径 /instrument/micro_img/users/wanghuihan/weights/z-image，且默认 prompt 为与 EM 无关的人像描述，属演示残留",
+        "evidence": [
+          "Z-Image-tide/inference.py:ensure_model_weights(\"/instrument/...\")",
+          "Z-Image-tide/inference.py:prompt"
+        ],
+        "impact": "直接运行该 demo 需改路径；不影响主流水线脚本",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "README 声称的论文规模数据（约 1 万标注图、20 万合成对、1300 基准图）无法从静态代码验证，且论文标注为 under review（2026 年预印本）",
+        "evidence": [
+          "README.md:research-scale.svg alt",
+          "README.md:Manuscript under review"
+        ],
+        "impact": "使用者应将结果声明视为未同行评审",
+        "confidence": 0.8
+      }
+    ],
+    "static_limitations": [
+      "仅静态远程审查，未执行任何代码，训练/推理正确性、显存占用、吞吐均无法确认",
+      "source_files 为按预算截取的摘录，src_tide 核心模型、cellpose_dino 训练循环、controlnet 训练脚本主体未完整展示，关键算法细节（如 TAN 交互模块、flow-to-mask 参数）无法逐行核实",
+      "无法确认作者 HF 权重是否真实可下载、与代码版本是否匹配",
+      "无法确认测试是否通过；tests/test_demo_launchers.py 仅为启动器回归检查，不覆盖模型正确性",
+      "论文结果可复现性无法从代码静态判断"
+    ],
+    "confidence": 0.72,
+    "version": 3,
+    "generated_at": "2026-12-10T00:28:15.389094"
+  },
+  "2612.13210v1": {
+    "summary": "该仓库实现了 UnMix-SEM：从同一样本的 ETD/T1/T2 三个 SEM 探测器图像出发，用可微渲染器与 IID 分解模块学习表面法向、材质对比度和频率残差，并提供预训练、噪声隔离微调、跨折推理、客观/主观评估脚本。代码覆盖训练、推理、消融、GUI 查看器和主观试验 Web 应用，属于有实质实现的研究代码；但没有测试，且部分流程依赖仓库内 TIFF 数据、预计算 CSV 缓存和已训练 checkpoint。",
+    "repository_kind": "implementation",
+    "architecture": "核心数据流为 TIFF 三联体 -> parse_data_structure 解析 specimen/triplet/ID -> Dataset 在内存中缓存并随机裁剪 256px patch -> UnMixSemModel 前向得到重建图像 f_img、材质 c、法向 nx/ny/nz、低频残差 r_low、高频残差 r_high、噪声/增益相关量 eta/g -> 训练用重建、TV、球体法向、组成均匀性、噪声白化等损失；推理把 c/normals/r_low/r_high/gain 写入 latents.npz，并把 dr_module 参数写入 params.json。模型支持 encoder_aspp、unet、encoder_unet 三类 arch_config；DifferentiableRendererModule 用 sigmoid(alpha) 在 s_bse/s_se 间混合，再乘 gain 并加 r_low，r_high 由 eta 与 clean_est 的平方根缩放且对 clean_est  detach。",
+    "call_chain": "入口 src/run_inference.py 或 src/inference.py -> _2_data_loading_helpers.parse_data_structure -> tifffile.imread 三通道归一化 -> UnMixSemModel.forward -> _4_model_architecture.UnMixSemModel/IID/Renderer -> np.savez_compressed(latents.npz)+json.dump(params.json)。训练入口 src/pretrain.py -> ScanTripletPatchSampler -> 多阶段损失；src/finetune.py -> ScanTripletWithFinetuningDataPatchSampler 用预训练模型在 sample_group 内最高 SNR triplet 上生成目标 c/n，再对组内已配准 stack 训练。评估入口 src/objective_evaluation/_1.._6 与 subjective_trials PHP 应用。",
+    "core_modules": [
+      {
+        "name": "数据解析与加载",
+        "role": "发现 ETD/T1/T2 三联体，加载球体粒子与组内配准 CSV，构造 triplet 元数据",
+        "evidence": [
+          "src/_2_data_loading_helpers.py:parse_data_structure",
+          "src/_2_data_loading_helpers.py:load_spherical_particles_data",
+          "src/_2_data_loading_helpers.py:load_intra_sample_registration_data"
+        ]
+      },
+      {
+        "name": "Patch 采样器",
+        "role": "预加载整图到内存，reflect/constant padding 后随机裁剪 patch；微调采样器按 sample_group 生成目标 c/n",
+        "evidence": [
+          "src/_3_dataset_classes.py:ScanTripletPatchSampler",
+          "src/_3_dataset_classes.py:ScanTripletWithFinetuningDataPatchSampler",
+          "src/_3_dataset_classes.py:_precompute_normals"
+        ]
+      },
+      {
+        "name": "模型架构",
+        "role": "EncoderBlock/ASPPBlock/UNetBlock 组成 IID 分解；UnMixSemModel 组合 IID 与 DifferentiableRendererModule",
+        "evidence": [
+          "src/_4_model_architecture.py:EncoderBlock",
+          "src/_4_model_architecture.py:ASPPBlock",
+          "src/_4_model_architecture.py:UNetBlock",
+          "src/_4_model_architecture.py:UnMixSemModel"
+        ]
+      },
+      {
+        "name": "可微渲染器",
+        "role": "学习探测器方向 p、混合 alpha、SE 参数 beta/w/b，输出重建、r_high 与 gain",
+        "evidence": [
+          "src/_4_model_architecture.py:DifferentiableRendererModule",
+          "src/inference.py:detector_params_dict"
+        ]
+      },
+      {
+        "name": "损失函数",
+        "role": "实现 Dirichlet 能量、通道相关、滞后自相关、球体法向余弦、组成方差等正则/监督项",
+        "evidence": [
+          "src/_5_loss_helpers.py:dirichlet_energy",
+          "src/_5_loss_helpers.py:inter_channel_correlation",
+          "src/_5_loss_helpers.py:autocorrelation",
+          "src/_5_loss_helpers.py:sphere_normal_loss",
+          "src/_5_loss_helpers.py:uniform_composition_loss"
+        ]
+      },
+      {
+        "name": "训练脚本",
+        "role": "pretrain.py 三阶段自监督预训练；finetune.py 冻结 dr_module 并用预训练目标做噪声隔离微调",
+        "evidence": [
+          "src/pretrain.py:main loop/stage scheduling",
+          "src/finetune.py:optimizer/scheduler/loss",
+          "src/_1_constants.py:LOSS_COMPONENT_WEIGHTS_PRETRAINING",
+          "src/_1_constants.py:LOSS_COMPONENT_WEIGHTS_FINETUNING"
+        ]
+      },
+      {
+        "name": "推理与消融",
+        "role": "run_inference.py 按 7 折 CV 映射 checkpoint 并批量输出 latents；ablation_study 管理 36 配置×7 折状态与提交脚本",
+        "evidence": [
+          "src/run_inference.py:resolve_checkpoint_path",
+          "src/run_inference.py:infer_single_triplet",
+          "src/ablation_study/ablation_config.py:generate_all_configs",
+          "src/ablation_study/ablation_state.py"
+        ]
+      },
+      {
+        "name": "评估与试验",
+        "role": "objective_evaluation 合成 PGT、注入噪声、计算 PSNR；subjective_trials 为 PHP/Apache+MariaDB A/B 试验应用",
+        "evidence": [
+          "src/objective_evaluation/_2_synthesize_pseudo_ground_truth.py",
+          "src/objective_evaluation/_5_infer_and_evaluate.py",
+          "subjective_trials/subjective_trials_web_app/src/Dockerfile",
+          "subjective_trials/README.md"
+        ]
+      }
+    ],
+    "dependencies": [
+      "Python 3，PyTorch/torchvision，tifffile，numpy，scipy.ndimage，pandas，tqdm",
+      "CUDA 可选但训练脚本使用 torch.amp.autocast('cuda')/GradScaler('cuda') 与 fused AdamW，CPU 仅能推理且可能受硬编码 cuda autocast 影响",
+      "输入数据为 unmix_sem_dataset 下按 specimen 分组的 ETD/T1/T2 TIFF 三联体；训练还需 spherical_particles.csv 与 registration_shifts.csv",
+      "推理/消融需要 ablation_results/runs 下对应 arch_config 的 best_model_finetune.pth 或 best_model_stage3.pth",
+      "主观试验需 Docker Compose、PHP 8.2 Apache、MariaDB 10.11、Caddy/Adminer"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径：安装 requirements.txt，确认 unmix_sem_dataset TIFF 可读且非未拉取的 LFS 指针；先运行 src/ablation_study 的 data_prep 生成/核对 data_cache CSV，再按 README 顺序 pretrain.py -> finetune.py -> run_inference.py。阻碍在于无测试、checkpoint 与大体积 TIFF 的可用性未在静态证据中完全确认，且 pretrain/finetune 硬编码 TOTAL_EPOCHS=4000、PATCHES_PER_BATCH=128、BATCHES_PER_EPOCH=32，复现成本高。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "存在两套推理入口且默认行为不一致：src/inference.py 默认只加载 enc4L_ch96_aspp fold2 的 best_model_finetune.pth，并按 DEFAULT_EVALUATION_SPECIMEN_NAMES['fold 2'] 过滤；README 与 src/run_inference.py 才是 7 折交叉验证推理。直接运行 inference.py 可能只得到 fold2 子集或因 checkpoint 路径不匹配失败。",
+        "evidence": [
+          "src/inference.py:DEFAULT_INFERENCE_CHECKPOINT",
+          "src/inference.py:evaluation_specimen_names",
+          "src/run_inference.py:main",
+          "README.md:Inference"
+        ],
+        "impact": "用户易误用旧入口，得到不完整或非论文基线的推理结果；也增加 checkpoint 路径维护负担。",
+        "confidence": 0.82
+      }
+    ],
+    "static_limitations": [
+      "仅静态远程检查，未执行代码；CUDA autocast、fused AdamW、DataLoader num_workers=8、内存缓存整图等运行时行为未验证。",
+      "source_files 为预算内摘录，_2_data_loading_helpers.parse_data_structure、_4_model_architecture IID/Renderer 中段、pretrain 训练循环中段、run_inference 参数解析中段未完整展示，相关细节无法确认。",
+      "无法确认 unmix_sem_dataset TIFF 是否为 Git LFS 指针、ablation_results/runs 中是否包含 enc4L_ch96_aspp 全部 7 折 checkpoint、requirements.txt 具体版本约束。",
+      "无法确认论文指标、消融 CSV/JSON 结果与当前 HEAD 代码的一致性，也不能证明可复现论文数值。"
+    ],
+    "confidence": 0.74,
+    "version": 3,
+    "generated_at": "2026-12-10T00:28:19.636920"
   }
 }
