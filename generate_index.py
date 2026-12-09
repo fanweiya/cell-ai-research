@@ -341,6 +341,19 @@ def _numeric_tokens(text):
         rf"[kmbtKM](?![A-Za-z])|[万亿])",
         flags=re.IGNORECASE,
     )
+    dimension_separator = r"(?:\s*[-‐‑‒–—]\s*|\s+)"
+    dimension_forms = {
+        "2": rf"(?:2d|二维|two{dimension_separator}dimensional)",
+        "3": rf"(?:3d|三维|three{dimension_separator}dimensional)",
+    }
+    dimension_patterns = {
+        dimension: re.compile(
+            rf"(?<![A-Za-z0-9])(?:{form})(?![A-Za-z0-9])"
+            rf"(?:\s*[（(]\s*(?:{form})\s*[）)])?",
+            flags=re.IGNORECASE,
+        )
+        for dimension, form in dimension_forms.items()
+    }
     # 范围写法（60 to 80%、60–80%、60~80%、60 percent to 80 percent）
     # 的百分比单位作用于两端。
     # 范围两端使用独立的 percent_range 标签：同一文本里出现的裸数字
@@ -393,12 +406,19 @@ def _numeric_tokens(text):
             if normalized is not None:
                 shared_percent_tokens["percent:" + normalized] += 1
 
-    covered_spans = range_spans + shared_percent_spans
+    dimension_tokens = Counter()
+    dimension_spans = []
+    for dimension, pattern in dimension_patterns.items():
+        for match in pattern.finditer(text):
+            dimension_tokens["dimension:" + dimension] += 1
+            dimension_spans.append((match.start(), match.end()))
+
+    covered_spans = dimension_spans + range_spans + shared_percent_spans
 
     def _in_covered_span(position):
         return any(start <= position < end for start, end in covered_spans)
 
-    values = Counter(range_tokens + shared_percent_tokens)
+    values = Counter(dimension_tokens + range_tokens + shared_percent_tokens)
     for match in number_pattern.finditer(text):
         if _in_covered_span(match.start()):
             continue
