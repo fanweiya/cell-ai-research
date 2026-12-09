@@ -83,6 +83,60 @@ MOSAIC_TRANSLATED = (
 )
 
 
+# 2026-12-09 从维度变体复核记录读取，原样保留三组真实接口结果。
+RETINAL_OCT_SOURCE = (
+    r"There has been a tremendous amount of image processing and machine learning research to measure and classify disease progression from live optical coherence tomography (OCT) imaging of the retina. "
+    r"The images considered here are large, complex, three-dimensional (3-D) and difficult to visualize effectively. "
+    r"Many current supervised machine learning approaches, \emph{e.g.} neural networks, are non-metric meaning that any features or measurements generated can introduce systematic distortion that may be correlated with underlying non-meaningful physiological differences. "
+    r"Here we present a metric learning approach using the normalized compression distance (NCD) combined with anisotropic structure-enhancing filters to quantify and visualize the principal differences among a collection of 3-D retinal images. "
+    r"We validate the NCD-measured structural differences between pairs of images against the physician-measured change in visual field function, achieving a prediction error of $\sim$ 0.5 dB, more accurate than non-metric deep learning approaches. "
+    r"The normalized compression vectors (NCV) are proposed as a feature set measuring visual differences among a collection of 3-D microscopy images. "
+    r"The utility of the NCV for visualizing and measuring patterns of change is demonstrated for a human with moderate non-progressing glaucoma and for a non-human primate model using intraocular pressure setting manipulation. "
+    r"We conclude with a brief simulation of non-metric embedding features, \emph{e.g.} from neural networks, introducing class-correlated statistical distortion."
+)
+
+RETINAL_OCT_TRANSLATED = (
+    "已有大量图像处理与机器学习研究致力于从视网膜的活体光学相干断层扫描（OCT）成像中测量和分类疾病进展。"
+    "本文所涉及的图像规模大、结构复杂、为三维（3-D）且难以有效可视化。"
+    "当前许多监督式机器学习方法（如神经网络）是非度量的，这意味着其所生成的特征或测量可能引入系统性失真，并与不具有实际生理意义的潜在差异相关联。"
+    "本文提出一种度量学习方法，将归一化压缩距离（NCD）与各向异性结构增强滤波器相结合，用于量化和可视化一组三维视网膜图像之间的主要差异。"
+    "我们以医生测量的视野功能变化为参照，验证了图像对之间由NCD测量的结构差异，预测误差约为0.5 dB，优于非度量的深度学习方法。"
+    "本文提出归一化压缩向量（NCV）作为特征集，用于测量一组三维显微图像之间的视觉差异。"
+    "针对一名中度非进展性青光眼患者，以及一个通过眼压设定操控的非人灵长类动物模型，我们展示了NCV在可视化和测量变化模式方面的实用性。"
+    "最后，我们通过简要模拟非度量嵌入特征（例如来自神经网络的特征）引入与类别相关的统计失真。"
+)
+
+PALYNOMORPH_SOURCE = (
+    "Palynomorphs (microscopic, organic-walled fossils such as pollen, spores, and dinoflagellates) are important high-resolution records of past climates and are critical to the study of ancient ecosystems. "
+    "Existing methods rely on manual analysis of high-resolution, multifocal digital microscopy images, which is slow and time-consuming and requires researchers to compromise on the scale of their investigations. "
+    "To the best of our knowledge, our work proposes the first ever scalable end-to-end pipeline for automated palynomorph detection in whole slide images that addresses this bottleneck through: (1) efficient methods for decomposing and compressing digitized multifocal microscope slide images into tractable 2-dimensional tiles for analysis; (2) benchmarking modern object detection models, including RF-DETR, for the detection of palynomorphs, achieving an AP@50 of 0.879; (3) an efficient algorithm for the synthesis of detection outputs across large-scale, high-resolution images; and (4) an I/O optimization resulting in faster inference time. "
+    "Our methods drastically reduce the time required for palynomorph detection in a single slide from often days of manual inspection to under one hour of automated analysis, enabling palynological research at a substantially greater scale."
+)
+
+PALYNOMORPH_TRANSLATED = (
+    "孢粉体（palynomorphs，即具有有机壁的微体化石，如花粉、孢子和甲藻）是过去气候的高分辨率重要记录，对古生态系统研究至关重要。"
+    "现有方法依赖于对高分辨率多焦点数字显微图像的人工分析，这一过程缓慢且耗时，迫使研究人员在研究规模上做出妥协。"
+    "据我们所知，本研究提出了首个可扩展的端到端自动化全切片图像孢粉体检测流程，通过以下途径解决了这一瓶颈：（1）采用高效方法将数字化的多焦点显微切片图像分解并压缩为易于处理的二维图块以供分析；（2）对包括 RF-DETR 在内的现代目标检测模型进行基准测试，用于孢粉体检测，实现了 0.879 的 AP@50；（3）提出一种高效算法，用于在大尺度高分辨率图像中合成检测结果；（4）实施 I/O 优化以加快推理速度。"
+    "我们的方法将单张切片孢粉体检测所需的时间从通常数天的人工检查大幅缩短至一小时以内的自动化分析，从而支持在更大规模上开展孢粉学研究。"
+)
+
+CRYO_EM_SOURCE = (
+    "In single-particle cryo-electron microscopy (cryo-EM), high-resolution three-dimensional (3-D) refinement requires a reliable ab-initio model to converge to the correct structure. "
+    "Both refinement and existing ab-initio methods estimate the orientations of the particle images together with the 3-D structure, which can be slow for large and noisy datasets. "
+    "We present a method of moments approach that bypasses orientation estimation and recovers a 3-D ab-initio model from the first three moments of denoised images. "
+    "On experimental datasets, our method produces ab-initio models rapidly and successfully initializes high-resolution refinement. "
+    "This is the first successful application of method-of-moments-based ab-initio modeling to experimental datasets without assuming a uniform distribution of orientations."
+)
+
+CRYO_EM_TRANSLATED = (
+    "在单颗粒冷冻电子显微术（cryo-EM）中，高分辨率三维（3-D）精修需要一个可靠的从头（ab-initio）模型，才能收敛到正确的结构。"
+    "精修和现有的从头方法都会在估计 3-D 结构的同时估计颗粒图像的取向，这一过程在大规模且噪声较大的数据集上可能很慢。"
+    "我们提出了一种矩方法（method of moments），它绕过取向估计，并从去噪图像的前三阶矩中恢复出一个 3-D 从头模型。"
+    "在实验数据集上，我们的方法能够快速生成从头模型，并成功初始化高分辨率精修。"
+    "这是基于矩方法的从头建模在不假设取向服从均匀分布的情况下首次成功应用于实验数据集。"
+)
+
+
 REAL_SOURCE = (
     "Background. Verbalized confidence from a hosted medical vision-language model is usually treated as packaging around an unchanged prediction. "
     "Methods. We held a nine-class colorectal histopathology prompt fixed except for the requested response format and evaluated MedGemma-27b-it on 10,004 validation and 7,180 external-center PathMNIST patches, with preregistered endpoints, randomized ties, and random floors recomputed for each patch set. "
@@ -175,11 +229,19 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
         aliases = {
             "2D": "dimension:2",
             "2d": "dimension:2",
+            "2-D": "dimension:2",
+            "2‑D": "dimension:2",
+            "2-dimensional": "dimension:2",
+            "2–dimensional": "dimension:2",
             "二维": "dimension:2",
             "two-dimensional": "dimension:2",
             "TWO-DIMENSIONAL": "dimension:2",
             "3D": "dimension:3",
             "3d": "dimension:3",
+            "3-D": "dimension:3",
+            "3—D": "dimension:3",
+            "3-dimensional": "dimension:3",
+            "3‑dimensional": "dimension:3",
             "三维": "dimension:3",
             "three-dimensional": "dimension:3",
             "THREE-DIMENSIONAL": "dimension:3",
@@ -201,6 +263,17 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
         )
         self.assertEqual(
             generate_index._numeric_tokens("3D imaging and 3D reconstruction"),
+            Counter({"dimension:3": 2}),
+        )
+        self.assertEqual(
+            generate_index._numeric_tokens(
+                "three-dimensional (3-D); 3-D（三维）; "
+                "2-dimensional（2D）; 二维 (2-D)"
+            ),
+            Counter({"dimension:3": 2, "dimension:2": 2}),
+        )
+        self.assertEqual(
+            generate_index._numeric_tokens("3-D imaging and 3-D reconstruction"),
             Counter({"dimension:3": 2}),
         )
 
@@ -235,6 +308,57 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
             MOSAIC_TRANSLATED,
         )
         self.assertTrue(valid, reason)
+
+    def test_real_retinal_oct_translation_passes(self):
+        expected = Counter({"dimension:3": 3, "number:0.5": 1})
+        self.assertEqual(generate_index._numeric_tokens(RETINAL_OCT_SOURCE), expected)
+        self.assertEqual(
+            generate_index._numeric_tokens(RETINAL_OCT_TRANSLATED), expected
+        )
+        valid, reason = generate_index._translation_quality(
+            RETINAL_OCT_SOURCE,
+            RETINAL_OCT_TRANSLATED,
+        )
+        self.assertTrue(valid, reason)
+
+    def test_real_palynomorph_translation_passes(self):
+        expected = Counter({
+            "dimension:2": 1,
+            "number:1": 1,
+            "number:2": 1,
+            "number:50": 1,
+            "number:0.879": 1,
+            "number:3": 1,
+            "number:4": 1,
+        })
+        self.assertEqual(generate_index._numeric_tokens(PALYNOMORPH_SOURCE), expected)
+        self.assertEqual(
+            generate_index._numeric_tokens(PALYNOMORPH_TRANSLATED), expected
+        )
+        valid, reason = generate_index._translation_quality(
+            PALYNOMORPH_SOURCE,
+            PALYNOMORPH_TRANSLATED,
+        )
+        self.assertTrue(valid, reason)
+
+    def test_real_cryo_em_translation_passes(self):
+        expected = Counter({"dimension:3": 3})
+        self.assertEqual(generate_index._numeric_tokens(CRYO_EM_SOURCE), expected)
+        self.assertEqual(generate_index._numeric_tokens(CRYO_EM_TRANSLATED), expected)
+        valid, reason = generate_index._translation_quality(
+            CRYO_EM_SOURCE,
+            CRYO_EM_TRANSLATED,
+        )
+        self.assertTrue(valid, reason)
+
+    def test_palynomorph_missing_enumeration_number_fails(self):
+        translated = PALYNOMORPH_TRANSLATED.replace("（2）", "", 1)
+        valid, reason = generate_index._translation_quality(
+            PALYNOMORPH_SOURCE,
+            translated,
+        )
+        self.assertFalse(valid)
+        self.assertIn("number:2", reason)
 
     def test_changed_dimension_fails(self):
         translated = DIMENSION_SEGMENTATION_TRANSLATED.replace(

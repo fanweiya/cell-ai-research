@@ -341,10 +341,19 @@ def _numeric_tokens(text):
         rf"[kmbtKM](?![A-Za-z])|[万亿])",
         flags=re.IGNORECASE,
     )
-    dimension_separator = r"(?:\s*[-‐‑‒–—]\s*|\s+)"
+    dimension_hyphen = r"\s*[-‐‑‒–—]\s*"
+    dimension_separator = rf"(?:{dimension_hyphen}|\s+)"
     dimension_forms = {
-        "2": rf"(?:2d|二维|two{dimension_separator}dimensional)",
-        "3": rf"(?:3d|三维|three{dimension_separator}dimensional)",
+        "2": (
+            rf"(?:2d|2{dimension_hyphen}d|"
+            rf"2{dimension_separator}dimensional|二维|"
+            rf"two{dimension_separator}dimensional)"
+        ),
+        "3": (
+            rf"(?:3d|3{dimension_hyphen}d|"
+            rf"3{dimension_separator}dimensional|三维|"
+            rf"three{dimension_separator}dimensional)"
+        ),
     }
     dimension_patterns = {
         dimension: re.compile(
