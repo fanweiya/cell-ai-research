@@ -189,6 +189,27 @@ class NumericTokenRegressionTests(unittest.TestCase):
         self.assertEqual(grouped, ungrouped)
         self.assertEqual(grouped, Counter({"number:10004": 1, "number:7180": 1}))
 
+    def test_map_threshold_does_not_inherit_the_next_percentage(self):
+        source = "SpikeDet achieves 68.3% mAP@50 and 51.9% mAP@50:95."
+        translated = "在目标检测基准上，SpikeDet 的 mAP@50 为 68.3%，mAP@50:95 为 51.9%。"
+        expected = Counter({
+            "percent:68.3": 1, "percent:51.9": 1, "number:50": 2, "number:95": 1,
+        })
+        self.assertEqual(generate_index._numeric_tokens(source), expected)
+        valid, reason = generate_index._translation_quality(source, translated)
+        self.assertTrue(valid, reason)
+        valid, reason = generate_index._translation_quality(
+            source, translated.replace("51.9%", "52.0%")
+        )
+        self.assertFalse(valid)
+        self.assertIn("percent:51.9", reason)
+
+    def test_range_threshold_does_not_inherit_the_next_percentage(self):
+        self.assertEqual(
+            generate_index._numeric_tokens("68.3% mAP@50:95 and 51.9% recall"),
+            Counter({"percent:68.3": 1, "number:50": 1, "number:95": 1, "percent:51.9": 1}),
+        )
+
     def test_real_probe_translation_passes(self):
         valid, reason = generate_index._translation_quality(REAL_SOURCE, REAL_TRANSLATED)
         self.assertTrue(valid, reason)

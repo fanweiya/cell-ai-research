@@ -383,9 +383,9 @@ def _numeric_tokens(text):
         flags=re.IGNORECASE,
     )
     # 英文枚举可在末尾共享百分比单位，如 "7.6 and 7.7 percent"。
-    # 数字之间出现名词时不会匹配，因此独立裸数字不会被末尾单位吸收。
+    # 不把 mAP@50 或 mAP@50:95 中的阈值当成共享百分比列表的首项。
     shared_percent_pattern = re.compile(
-        rf"(?<![A-Za-z0-9.])"
+        rf"(?<![A-Za-z0-9.@])(?<!\d:)"
         rf"(?<![A-Za-z0-9_./]-)"
         rf"({number_source}(?:\s*,\s*{number_source})*"
         rf"\s*(?:,\s*)?(?:and|or)\s*{number_source})"
