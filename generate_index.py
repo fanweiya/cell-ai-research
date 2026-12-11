@@ -343,6 +343,13 @@ def _numeric_tokens(text):
     }
     number_source = r"\d+(?:\.\d+)?"
     percent_unit_source = r"(?:%|percent(?![A-Za-z])|per\s+cent(?![A-Za-z]))"
+    # 指标阈值周围的空白不改变含义，统一后仍按普通数字计数。
+    text = re.sub(
+        rf"\b[A-Za-z][A-Za-z0-9_-]*\s*@\s*{number_source}"
+        rf"(?:\s*:\s*{number_source})?",
+        lambda match: re.sub(r"\s+", "", match.group(0)),
+        text,
+    )
     number_pattern = re.compile(rf"(?<![A-Za-z0-9.])({number_source})")
     unit_pattern = re.compile(
         rf"\s*({percent_unit_source}|thousand|million|billion|"
@@ -499,6 +506,7 @@ def _translate_academic(text, title, task_types, text_type):
     valid, reason = _translation_quality(text, translated, text_type)
     if valid:
         return translated
+    first_reason = reason
     retry_prompt = _academic_translation_prompt(
         text,
         title,
@@ -511,8 +519,12 @@ def _translate_academic(text, title, task_types, text_type):
         temperature=0.05,
         max_tokens=512 if text_type == "标题" else 8192,
     )
-    valid, _ = _translation_quality(text, translated, text_type)
-    return translated if valid else None
+    valid, reason = _translation_quality(text, translated, text_type)
+    if not valid:
+        raise RuntimeError(
+            f"{text_type}翻译未通过检查：首次：{first_reason}；重试：{reason}"
+        )
+    return translated
 
 
 def _summarize_prompt(title, abstract):
