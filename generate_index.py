@@ -339,7 +339,14 @@ def _numeric_tokens(text):
         "b": Decimal("1000000000"),
         "t": Decimal("1000000000000"),
         "万": Decimal("10000"),
+        "十万": Decimal("100000"),
+        "百万": Decimal("1000000"),
+        "千万": Decimal("10000000"),
         "亿": Decimal("100000000"),
+        "十亿": Decimal("1000000000"),
+        "百亿": Decimal("10000000000"),
+        "千亿": Decimal("100000000000"),
+        "万亿": Decimal("1000000000000"),
     }
     number_source = r"\d+(?:\.\d+)?"
     percent_unit_source = r"(?:%|percent(?![A-Za-z])|per\s+cent(?![A-Za-z]))"
@@ -351,9 +358,15 @@ def _numeric_tokens(text):
         text,
     )
     number_pattern = re.compile(rf"(?<![A-Za-z0-9.])({number_source})")
+    # 较长单位优先，避免将“万亿”截取成“万”。
+    chinese_unit_source = "|".join(
+        re.escape(unit)
+        for unit in sorted(multipliers, key=len, reverse=True)
+        if not unit.isascii()
+    )
     unit_pattern = re.compile(
         rf"\s*({percent_unit_source}|thousand|million|billion|"
-        rf"[kmbtKM](?![A-Za-z])|[万亿])",
+        rf"[kmbtKM](?![A-Za-z])|{chinese_unit_source})",
         flags=re.IGNORECASE,
     )
     dimension_hyphen = r"\s*[-‐‑‒–—]\s*"
