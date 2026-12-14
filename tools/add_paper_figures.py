@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPLAINERS = ROOT / "explainers"
@@ -129,6 +132,8 @@ def insert_for(pid: str, timeout: float | None = None) -> bool:
     if src is None:
         return False
     source = src.read_text(encoding="utf-8")
+    if 'data-reading' in source and BeautifulSoup(source, 'html.parser').select_one('html[data-reading]'):
+        return False
     if 'id="figures"' in source:
         if NAV in source or '<a href="#limits"' not in source:
             return False
@@ -174,6 +179,7 @@ def render(
     try:
         result = subprocess.run(
             ["node", str(RENDER), str(src), "-o", str(temporary)],
+            env={**os.environ, 'CELL_AI_PYTHON': sys.executable},
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
             timeout=timeout,
         )

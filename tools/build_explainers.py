@@ -1,8 +1,8 @@
 #!/usr/bin/env python
-"""为 cell-ai-research 的每篇论文生成 visual-explainer 图解页。
+"""为 cell-ai-research 的每篇论文生成 OpenPaper 交互图解。
 
 两段式：先把材料包压成结构化底稿 JSON，再依据底稿写页面源，最后交给
-visual-explainer 的渲染器内联样式并校验。失败就地报错，不做替代方案。
+项目渲染器编排课程、生成原创图、核验原文与交互。
 
 用法：
   python tools/build_explainers.py --limit 1 --pid 2607.07651v1
@@ -28,6 +28,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 import llm_client
+import paper_evidence
 
 ROOT = Path(__file__).resolve().parent.parent
 PROMPTS = Path(__file__).resolve().parent / "prompts"
@@ -282,7 +283,7 @@ def code_excerpt(pid: str, index: dict) -> str:
     return "\n\n".join(picked)
 
 
-def build_pack(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> str:
+def build_pack(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict, *, with_evidence=False) -> str:
     algorithm = read_result(index, pid, "algorithm_analysis")
     task = read_result(index, pid, "task_analysis")
     critic = read_result(index, pid, "critic_analysis")
@@ -362,6 +363,10 @@ def build_pack(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) 
         )
         parts.append(code_text)
 
+    if with_evidence:
+        parts.append(paper_evidence.material(pid))
+        return "\n".join(parts)
+
     captions = figure_captions(pid)
     if captions:
         parts.append("\n【图表注】")
@@ -422,6 +427,17 @@ def parse_json_object(text: str) -> dict:
 
 def load_prompt(name: str) -> str:
     return (PROMPTS / name).read_text(encoding="utf-8")
+
+
+def lesson_prompt() -> str:
+    # OpenPaper 负责教学和证据要求，本站渲染器负责页面制作与交互校验。
+    references = ROOT / 'tools' / 'explain-paper-html' / 'references'
+    return '\n\n'.join([
+        '按 OpenPaper 阅读和讲解论文。你只编写课程源稿，输出格式以本文末尾的项目规范为准。',
+        (references / 'paper-analysis.md').read_text(encoding='utf-8'),
+        (references / 'explanation-contract.md').read_text(encoding='utf-8'),
+        load_prompt('hybrid.md'),
+    ])
 
 
 def validate_brief(brief: dict, pack: str) -> list[str]:
@@ -506,7 +522,7 @@ def cjk_count(source: str) -> int:
     return len(CJK.findall(text))
 
 
-def gate_page(source: str, pid: str, brief: dict | None) -> list[str]:
+def gate_page(source: str, pid: str, brief: dict | None, *, require_hybrid=False) -> list[str]:
     problems: list[str] = []
     text = source.strip()
     if not text.lower().startswith("<!doctype html"):
@@ -522,6 +538,12 @@ def gate_page(source: str, pid: str, brief: dict | None) -> list[str]:
     stages = (brief or {}).get("stages") or []
     # 源文件校验文档结构，所有图元的位置由渲染器在浏览器中测量。
     document = BeautifulSoup(source, "html.parser")
+    if require_hybrid or document.select_one('html[data-reading]'):
+        if not document.select_one(f'html[data-reading="{paper_evidence.PROFILE}"]'):
+            problems.append(f'html 必须指定 data-reading="{paper_evidence.PROFILE}"')
+        links = document.select('header a[href^="https://arxiv.org/abs/"]')
+        if len(links) != 1 or links[0]['href'] != f'https://arxiv.org/abs/{pid}':
+            problems.append(f'页头须链接当前版本 https://arxiv.org/abs/{pid}')
     for i, svg in enumerate(document.find_all("svg"), 1):
         if not svg.get("aria-label") and not svg.find("title"):
             problems.append(f"第 {i} 个 svg 缺少 aria-label")
@@ -576,6 +598,7 @@ def render(src_path: Path, out_path: Path, timeout: float | None = None) -> tupl
         result = subprocess.run(
             ["node", str(RENDERER), str(src_path), "-o", str(temporary)],
             cwd=ROOT,
+            env={**os.environ, 'CELL_AI_PYTHON': sys.executable},
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -601,13 +624,13 @@ def make_page(pid: str, brief: dict, meta: str, pack: str = "") -> tuple[str, in
     if pack:
         user += "\n\n## 材料包（正文里的数字与机制以这里为准，底稿只给骨架）\n" + pack
     messages = [
-        {"role": "system", "content": load_prompt("page.md")},
+        {"role": "system", "content": load_prompt("page.md") + "\n\n" + lesson_prompt()},
         {"role": "user", "content": user},
     ]
     source = normalize_anchor(cut_to_document(llm_client.chat(messages, temperature=0.45, max_tokens=32000)), pid)
     repairs = 0
     while True:
-        problems = gate_page(source, pid, brief)
+        problems = gate_page(source, pid, brief, require_hybrid=True)
         if problems:
             print(f"    页面结构问题 {len(problems)} 项：{problems[0]}", flush=True)
         else:
@@ -740,7 +763,7 @@ def main() -> int:
             return 0
         paper = tasks[0]
         pid = paper["arxiv_id"]
-        pack = build_pack(pid, paper, translations.get(pid, {}), code_summaries.get(pid, {}), index)
+        pack = build_pack(pid, paper, translations.get(pid, {}), code_summaries.get(pid, {}), index, with_evidence=True)
         print(f"{pid} 材料包 {len(pack)} 字")
         print(pack[:1500])
         process_lock.close()
@@ -761,7 +784,7 @@ def main() -> int:
         began = time.time()
         try:
             brief_path = BRIEF / f"{pid}.json"
-            pack = build_pack(pid, paper, trans, code_sum, index)
+            pack = build_pack(pid, paper, trans, code_sum, index, with_evidence=True)
             if brief_path.exists() and not args.force:
                 stored = load_json(brief_path)
                 brief = stored["brief"]
@@ -784,6 +807,7 @@ def main() -> int:
                     "title_zh": trans.get("title_zh", ""),
                     "one_line": brief.get("one_line", ""),
                     "structure": brief.get("structure", ""),
+                    "profile": paper_evidence.PROFILE,
                     "generated_at": now(),
                     "model": llm_client.model_name(),
                     "cjk": words,

@@ -132,7 +132,7 @@ def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> 
         ) from error
     if repo_path.exists() or repo_path.is_symlink():
         raise RuntimeError(f"历史代码目录仍存在：{repo_path}")
-    pack = B.build_pack(pid, paper, trans, code_sum, index)
+    pack = B.build_pack(pid, paper, trans, code_sum, index, with_evidence=True)
     repo = ((paper.get("status") or {}).get("github") or {}).get("url") or ""
     (work / "paper.md").write_text(pack, encoding="utf-8")
     (work / "repo.txt").write_text(repo or "（无公开仓库）", encoding="utf-8")
@@ -141,6 +141,7 @@ def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> 
         .read_text(encoding="utf-8")
         .replace("<编号>", pid)
         .replace("{{ROOT}}", str(ROOT))
+        + "\n\n" + B.lesson_prompt()
     )
     if (work / "out" / f"{pid}.src.html").is_file():
         prompt = _prompt_for_existing_draft(prompt, pid)
@@ -152,6 +153,7 @@ def _prompt_for_existing_draft(prompt: str, pid: str) -> str:
         prompt
         + f"\n\n## 本次任务：继续现有页面\n"
         f"data/explainers/agent/{pid}/out/{pid}.src.html 已有真实草稿。"
+        "按 OpenPaper 课程要求检查章节顺序、案例回放、实验、原文证据和测验。"
         "先读取该草稿与最新 paper.md，核对其中的数字、证据和论文结论，"
         "只修正尚未通过的项目，不要从空白重新生成，也不要重复全文准备工作。"
         "校验必须以项目真实 gate_page、cjk_count 与项目渲染器的结果为准，"
@@ -178,6 +180,7 @@ def _claude_command(claude: str = CLAUDE) -> list[str]:
 
 def _prepare_agent_runtime() -> tuple[str, dict[str, str]]:
     agent_env = dict(os.environ)
+    agent_env['CELL_AI_PYTHON'] = sys.executable
     if NVM_BIN not in agent_env.get("PATH", ""):
         agent_env["PATH"] = f"{NVM_BIN}:{agent_env.get('PATH', '')}"
 
@@ -353,7 +356,7 @@ def _remaining_paper_time(deadline: float) -> float:
 def _validate_page(src_path: Path, pid: str, deadline: float) -> tuple[str, list[str]]:
     _remaining_paper_time(deadline)
     source = B.cut_to_document(src_path.read_text(encoding="utf-8"))
-    problems = B.gate_page(source, pid, None)
+    problems = B.gate_page(source, pid, None, require_hybrid=True)
     _remaining_paper_time(deadline)
     if problems:
         return source, problems
@@ -389,6 +392,8 @@ def repair(
         + "\n\n请直接编辑这个文件，只改这些问题，其余内容与结构保持原样，不要重写整页。"
         "改完用 agent.md 里的渲染命令重新渲染，直到输出不再出现 ✗ 行。"
         f"如果确实改不动，把原因写进 data/explainers/agent/{pid}/notes.md。"
+        f"请按 data/explainers/agent/{pid}/paper.md 最后的论文证据核对来源。\n\n"
+        + B.lesson_prompt()
     )
     code, _ = run_agent(
         work,
@@ -536,6 +541,7 @@ def main() -> int:
                 "generated_at": now(),
                 "model": "claude-code",
                 "generator": "agent",
+                "profile": B.paper_evidence.PROFILE,
                 "cjk": words,
                 "repairs": fixes,
                 "bytes": (B.EXPLAINERS / f"{pid}.html").stat().st_size,

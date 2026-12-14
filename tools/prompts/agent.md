@@ -2,42 +2,38 @@
 
 项目根目录是 `{{ROOT}}`，你就在这个目录里干活，所有命令都在这里执行。编号是 `<编号>`，工作目录是 `data/explainers/agent/<编号>`。
 
-你要为细胞生物学与人工智能交叉方向的论文索引站，写一篇中文「图解」页：一张能让人看懂这篇论文原理与证据的单页 HTML。
+为细胞生物学与人工智能交叉方向的论文索引站，按 OpenPaper 的 explain-paper-html 设计一份中文交互研读课。读者通过具体案例理解机制，亲自比较证据，判断结论能用在哪里。
 
 ## 你拿到的东西
 
 - `data/explainers/agent/<编号>/paper.md`：题录、中文摘要、核心要点、结构化分析、全文，以及 gread 远程读取的公开代码证据（若有）。
 - `data/explainers/agent/<编号>/repo.txt`：作者仓库地址，仅作来源标识。
-- 技能目录 `tools/visual-explainer/plugins/visual-explainer`：
-  - `SKILL.md` 是总说明，`references/kit.md` 讲样式与类名，`references/diagrams.md` 讲图怎么画，`references/style-guide.md` 讲排版与语气，`examples/` 里有完整示例页。
-- 已完成的页面可以拿来对照：`explainers/<编号>.html` 是渲染结果，源文件优先查看 `data/explainers/agent/<编号>/out/<编号>.src.html`，早期稿件保存在 `data/explainers/src/`。
+- 随附的 OpenPaper 规范决定教学顺序、页面布局和互动。`tools/visual-explainer/plugins/visual-explainer/references/diagrams.md` 仅用于原创 SVG 绘制，Paper Reading 的原图和原文证据随论点提供。
 - 渲染与校验命令：
-  `node tools/render_explainer.mjs data/explainers/agent/<编号>/out/<编号>.src.html -o data/explainers/agent/<编号>/out/<编号>.html`
+  `node tools/render_explainer.mjs data/explainers/agent/<编号>/out/<编号>.src.html -o data/explainers/agent/<编号>/out/<编号>.html --standalone`
 
 ## 交付
 
-1. 源文件写到 `data/explainers/agent/<编号>/out/<编号>.src.html`：完整 HTML 文档，`<html lang="zh-CN" data-register="paper">`，`<link rel="stylesheet" href="kit.css" data-ve-kit>` 恰好一个。
+1. 按随附规范将完整 HTML 文档写入 `data/explainers/agent/<编号>/out/<编号>.src.html`。
 2. 用上面的命令渲染，直到输出里不再出现 `✗`（出现就按提示改源文件再渲染，最多改三轮，仍不过就把问题写进 `data/explainers/agent/<编号>/notes.md` 并停下）。
-3. 正文固定六个版块，缺一不可，`<section>` 的 id 必须逐字照下面写，校验器按字符串找：
-   `id="problem"` 困难、`id="mechanism"` 机制、`id="design"` 取舍、`id="results"` 结果、`id="limits"` 边界、`id="remember"` 记住。不要用 tradeoff、summary、limitations 这类别的 id。结论段写在页头的 `<p class="lead">` 里，不单独开版块。
-4. 三个 figure，每个都要有 `<figcaption>`：
+3. 标题、导读、目录写在页头。正文按任务、案例、机制、实验证据、局限、理解测验组织，依次使用 problem、design、mechanism、results、limits、remember。
+4. 原创图、实验和论文原图各有 `<figcaption>`，图区分原创示意和论文编号：
    - Fig. 1 机制全图：三到五个阶段，每个节点是一个操作，连线标签是动词（读入、拼接、编码、重建、打分）。
    - Fig. 2 新旧对比：左右两块，虚线面板，写清旧做法与本篇做法的差别。
    - 逐图核算分组内的可用空间：节点和编号与分组边界之间留出至少 16 个单位。三列放不下时改成两行。连线从节点边缘出发，终点距目标边缘不超过 10 个单位；注明循环的机制图在 SVG 上写 `data-return-to="目标阶段编号"` 并画出末节点返回该阶段的箭头。使用 `g.ve-n` 包裹节点，框使用 `rect.sh`，分组使用 `rect.ve-bnd`。
-   - Fig. 3 关键数字：用 `<ve-bars>` 画三到五根条，数值只写数字本身，单位写进 figcaption。
-5. 正文中文 1200 到 1800 字，每段一到三句。术语第一次出现时用大白话补一句解释，页面末尾放术语表。
+   - 交互实验图使用论文证据中的原表行列编号。
+5. 每段一到三句，术语首次出现就解释。全页控制在 1200 至 2800 个汉字以内，含测验及反馈。
 6. 页头 eyebrow 写 `图解 · {任务类型} · {日期}`，任务类型与日期从 `paper.md` 的题录里取；`<title>` 写 `{一句话结论} · 图解`。全页不要出现「原理解读」四个字。任务类型用中文写（分割、分类、检测、追踪、重建、组织病理、空间转录组、虚拟成像、表征学习、基础模型、基准评测、计数、诊断、多模态），不要照抄 `segmentation` 这类英文代码；两个以上用「/」连起来，最多三个。
 7. 页头 meta 里写 arXiv 链接 `https://arxiv.org/abs/<编号>`，以及返回索引的链接 `../index.html#paper-<编号>`（编号带版本后缀，原样照抄）。
-8. 数字一律来自 `paper.md`，不许估算、不许四舍五入到好看的值；写不出来就换一个材料里有的数字。
-9. 不要自己往页面里插论文原图或截图；渲染通过后流水线会自动补一段「原文关键图」，你只管画三张示意图。
+8. 使用 `paper.md` 中的原文数字，区别论文报告值与算例计算值。使用 `data-original` 指定原图及其位置。
 
 ## 工作顺序
 
-1. 先读 `SKILL.md` 与 `references/kit.md`、`references/diagrams.md`，看清类名与图的画法，再读 `examples/` 里的完整示例与一篇已完成页面，照它的骨架写。
-2. 读 `paper.md`，用三五句话在 `data/explainers/agent/<编号>/notes.md` 里写清：这篇论文解决什么问题、核心机制是什么、凭什么说自己有效、边界在哪。
+1. 阅读 `paper.md` 全文，为每项主要结论记录原文位置、证据种类、适用条件与置信度。用 `data/explainers/agent/<编号>/notes.md` 保存证据记录。
+2. 选取贯穿全页的案例，逐项记录交互中每个状态的输入、变化、可见结果及理由。用同一组事实编写案例、实验和测验。
 3. 若 `paper.md` 含 gread 代码证据，只使用其中的远程文件树、模型定义、损失或训练循环片段，把有明确证据的张量走向对应到 Fig. 1。材料中没有代码证据时，按论文正文作图并在 `notes.md` 说明。
 4. 写页面，渲染，按 `✗` 逐条改到通过。
-5. 收尾自检：六个版块是否齐、三个 figure 是否有图注、每个数字能否在 `paper.md` 找到、有没有出现下面这些词。
+5. 核对课程目录、案例回放、原创机制图、原图及图注、实验切换、消融、部署限制、原始出处与五道题的正误反馈。
 
 ## 用词禁忌
 
