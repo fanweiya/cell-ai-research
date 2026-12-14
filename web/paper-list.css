@@ -124,15 +124,15 @@
   gap: 6px;
 }
 .jev-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr) max-content;
+  gap: 8px 12px;
 }
 .jev-row {
   display: grid;
-  grid-template-columns: 140px 1fr 110px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
   font-size: 12px;
 }
 .jev-fill.null {
@@ -140,22 +140,27 @@
   background: transparent;
 }
 .jev-val.muted {
+  font-family: inherit;
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-secondary, #475569);
 }
 .conf-tip {
   font-size: 11px;
   color: var(--orange-d, #9a3412);
-  margin-left: 4px;
+  white-space: nowrap;
 }
 .jev-lbl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
   color: var(--text-secondary, #475569);
-  white-space: nowrap;
 }
 .jev-track {
   height: 8px;
-  background: #e2e8f0;
+  background: var(--border, #e2e8f0);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -164,15 +169,28 @@
   border-radius: 4px;
   transition: width 0.3s ease;
 }
-.jev-fill.nov { background: #3b82f6; }
-.jev-fill.sou { background: #10b981; }
-.jev-fill.uti { background: #8b5cf6; }
-.jev-fill.rep { background: #f59e0b; }
+.jev-fill.nov { background: #2563eb; }
+.jev-fill.sou { background: #047857; }
+.jev-fill.uti { background: #7c3aed; }
+.jev-fill.rep { background: #b45309; }
+:root[data-theme="dark"] .jev-fill.nov { background: #60a5fa; }
+:root[data-theme="dark"] .jev-fill.sou { background: #34d399; }
+:root[data-theme="dark"] .jev-fill.uti { background: #a78bfa; }
+:root[data-theme="dark"] .jev-fill.rep { background: #fbbf24; }
 .jev-val {
   font-family: var(--font-mono, monospace);
   font-weight: 700;
   text-align: right;
   color: var(--text, #1e293b);
+}
+@media (max-width: 640px) {
+  .jev-grid { row-gap: 12px; }
+  .jev-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .jev-val { grid-area: 1 / 2; }
+  .jev-track { grid-column: 1 / -1; grid-row: 2; }
 }
 .jev-foot {
   display: flex;

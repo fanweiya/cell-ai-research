@@ -2354,10 +2354,7 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         if isinstance(jev, dict) and (jev.get("composite_priority") is not None or jev.get("scores")):
             scores = jev.get("scores") or {}
             confidences = jev.get("confidences") or {}
-            nov = scores.get("methodological_novelty")
-            sou = scores.get("technical_soundness")
-            uti = scores.get("biological_utility")
-            rep = scores.get("reproducibility_readiness")
+            sufficiency = jev.get("evidence_sufficiency") or {}
 
             comp_score = jev.get("composite_priority")
             prelim_score = jev.get("abstract_preliminary_score")
@@ -2390,28 +2387,28 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
             if paradigm_zh:
                 tags += f'<span class="tag tag-paradigm">🧬 {paradigm_zh}</span>'
 
-            # Build rows with sufficiency indication
-            def render_radar_row(label, val, conf, is_suff):
-                if not is_suff or val is None:
+            def render_radar_row(dimension, label, fill_class):
+                val = scores.get(dimension)
+                if not sufficiency.get(dimension, True) or val is None:
                     return f'''<div class="jev-row unrated">
         <span class="jev-lbl">{label}</span>
         <div class="jev-track"><div class="jev-fill null"></div></div>
         <span class="jev-val muted">未评分 (证据不足)</span>
       </div>'''
-                fill_w = min(100, int(val * 10))
+                fill_w = min(100, max(0, round(val * 10, 1)))
+                conf = confidences.get(dimension)
                 conf_str = f" · 置信度: {conf}" if conf is not None else ""
                 conf_disagree = ' <span class="conf-tip" title="模型对评分等级存在分歧">⚠️ 分歧度高</span>' if (conf is not None and conf < 0.5) else ""
                 return f'''<div class="jev-row" title="得分: {val}/10{conf_str}">
         <span class="jev-lbl">{label}{conf_disagree}</span>
-        <div class="jev-track"><div class="jev-fill" style="width: {fill_w}%;"></div></div>
+        <div class="jev-track"><div class="jev-fill {fill_class}" style="width: {fill_w}%;"></div></div>
         <span class="jev-val">{val}</span>
       </div>'''
 
-            sufficiency = jev.get("evidence_sufficiency") or {}
-            row_nov = render_radar_row("💡 方法新颖性", nov, confidences.get("methodological_novelty"), sufficiency.get("methodological_novelty", True))
-            row_sou = render_radar_row("🛡️ 技术严谨性", sou, confidences.get("technical_soundness"), sufficiency.get("technical_soundness", True))
-            row_uti = render_radar_row("🔬 生物学实用价值", uti, confidences.get("biological_utility"), sufficiency.get("biological_utility", True))
-            row_rep = render_radar_row("📦 可复现性", rep, confidences.get("reproducibility_readiness"), sufficiency.get("reproducibility_readiness", True))
+            row_nov = render_radar_row("methodological_novelty", "💡 方法新颖性", "nov")
+            row_sou = render_radar_row("technical_soundness", "🛡️ 技术严谨性", "sou")
+            row_uti = render_radar_row("biological_utility", "🔬 生物学实用价值", "uti")
+            row_rep = render_radar_row("reproducibility_readiness", "📦 可复现性", "rep")
 
             # Status description
             evidence_status_desc = "全部证据充分" if comp_score is not None else "部分证据不足，综合分未生成"
