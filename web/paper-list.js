@@ -8,7 +8,7 @@ function hydratePaperDetails(details) {
     template.replaceWith(template.content.cloneNode(true));
     details.querySelector('.abs-sec')?.setAttribute('open', '');
   }
-  details.querySelectorAll('.abs-body').forEach(element => window.renderPaperMath?.(element));
+  details.querySelectorAll('.abs-body, .kp-content').forEach(element => window.renderPaperMath?.(element));
 }
 function initPaperList() {
   initFilterLayout();

@@ -42,5 +42,8 @@ function renderPaperMath(element) {
   element.dataset.mathRendered = 'true';
 }
 document.addEventListener('DOMContentLoaded', () => {
-  document.querySelectorAll('.paper-details[open] .abs-body').forEach(renderPaperMath);
+  document.querySelectorAll('.card .tzh, .card .ten, .card .paper-teaser').forEach(title => {
+    if (title.textContent.includes('$') || title.textContent.includes('\\')) renderPaperMath(title);
+  });
+  document.querySelectorAll('.paper-details[open] .abs-body, .paper-details[open] .kp-content').forEach(renderPaperMath);
 });

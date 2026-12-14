@@ -290,12 +290,15 @@ def build_pack(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) 
     parts.append(f"英文标题：{paper.get('title', '')}")
     parts.append(f"中文标题：{trans.get('title_zh', '')}")
     parts.append(
-        f"发布日期：{paper.get('published_date', '')} ｜ 任务类型：{squash(paper.get('task_type')) or '未标注'}"
+        f"首次提交：{paper.get('published_date', '')} ｜ 任务类型：{squash(paper.get('task_type')) or '未标注'}"
         f" ｜ arXiv：{pid}"
     )
     repo = squash(code_sum.get("repository_kind")) or "未知"
     parts.append(f"代码仓库：{repo}")
 
+    abstract = paper.get("abstract_summary") or paper.get("abstract")
+    if abstract:
+        parts.append("\n【英文摘要】\n" + abstract)
     if trans.get("abstract_zh"):
         parts.append("\n【中文摘要】\n" + clip(trans["abstract_zh"], 3000))
     if trans.get("key_points_zh"):

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 import sys
 from collections import Counter
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,20 +112,40 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def build() -> int:
+def with_published_date(source: str, day: str) -> str:
+    date.fromisoformat(day)
+    header = EYEBROW.search(source)
+    if not header:
+        raise ValueError("图解页缺少日期栏")
+    old = header.group(1).rsplit("·", 1)[-1].strip()
+    if old == day:
+        return source
+    datetime.fromisoformat(old.replace("Z", "+00:00"))
+    start = header.start(1) + header.group(1).rindex(old)
+    return source[:start] + day + source[start + len(old):]
+
+
+def build(papers: list[dict] | None = None) -> int:
+    if papers is None:
+        papers = json.loads((ROOT / "papers.json").read_text(encoding="utf-8"))["database"]
+    dates = {paper["arxiv_id"]: paper["published_date"] for paper in papers}
     cards = []
     topic_counts: Counter[str] = Counter()
-    for page in sorted(EXPLAINERS.glob("*.html")):
-        if page.name == "index.html":
-            continue
-        source = page.read_text(encoding="utf-8")
+    pages = [page for page in EXPLAINERS.glob("*.html") if page.name != "index.html"]
+    for page in sorted(pages, key=lambda p: (dates[p.stem], p.stem), reverse=True):
+        original = page.read_bytes().decode("utf-8")
+        day = dates[page.stem]
+        source = with_published_date(original, day)
+        if source != original:
+            temp = page.with_suffix(".html.tmp")
+            temp.write_bytes(source.encode("utf-8"))
+            temp.replace(page)
         head = H1.search(source)
         eyebrow = EYEBROW.search(source)
         lead = LEAD.search(source)
         headline = clean(head.group(1)) if head else page.stem
         parts = [clean(part) for part in eyebrow.group(1).split("·")] if eyebrow else []
         topics = [part for part in (parts[1].split("/") if len(parts) > 1 else []) if part]
-        day = parts[2] if len(parts) > 2 else ""
         for topic in topics:
             topic_counts[topic] += 1
         body = clean(lead.group(1)) if lead else ""

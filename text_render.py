@@ -1,10 +1,45 @@
 import html
 import re
 
+from pylatexenc.latex2text import LatexNodes2Text
+from pylatexenc.latexwalker import LatexGroupNode, LatexMacroNode, LatexMathNode, LatexWalker
+
+_SUPERSCRIPT = str.maketrans('0123456789+-', '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻')
+_LATEX_TEXT = LatexNodes2Text()
+_LETTER_MACROS = frozenset("'`\"^~=.uvHckrdoO") | {'AA', 'aa', 'ae', 'AE', 'ss', 'oe', 'OE'}
+
+
+def title_text(text: str) -> str:
+    """将独立符号和重音转换成可搜索的文字，组合公式交给 KaTeX。"""
+    if '$' not in text and '\\' not in text:
+        return text
+    nodes, _, _ = LatexWalker(text).get_latex_nodes()
+    result = []
+    for node in nodes:
+        raw = node.latex_verbatim()
+        if isinstance(node, LatexMathNode) and raw.endswith(node.delimiters[1]):
+            if len(node.nodelist) == 1:
+                value = _LATEX_TEXT.node_to_text(node).strip()
+                if re.fullmatch(r'\^[+-]?[0-9]+', value):
+                    raw = value[1:].translate(_SUPERSCRIPT)
+                elif len(value) == 1 and value.isalpha():
+                    raw = value
+        elif isinstance(node, LatexGroupNode) and len(node.nodelist) == 1:
+            inner = node.nodelist[0]
+            if isinstance(inner, LatexMacroNode) and inner.macroname in _LETTER_MACROS:
+                raw = _LATEX_TEXT.node_to_text(node)
+        elif isinstance(node, LatexMacroNode) and node.macroname in _LETTER_MACROS:
+            value = _LATEX_TEXT.node_to_text(node)
+            if len(value) == 1 and value.isalpha():
+                raw = value
+        result.append(raw)
+    return ''.join(result)
+
+
 _TOKEN = re.compile(r'\[([^\]\n]+)\]\((https?://(?:[^\s()<>]|\([^\s()<>]+\))+)\)|`([^`\n]+)`|https?://(?:[^\s()<>]|\([^\s()<>]+\))+')
 
 _HREF = re.compile(r'\\href\{\s*(https?://[^\s{}]+?)\s*\}(?:\{([^{}]*)\})?')
-_TEXTCMD_PREFIX = re.compile(r'\\(?:textbf|textit|emph|textsc|texttt|text|mbox|textrm|ours|footnote)\{')
+_TEXTCMD_PREFIX = re.compile(r'\\(?:textbf|textit|emph|textsc|texttt|text|mbox|textrm|ours|footnote|revision|url)\{|\{\\em\s+')
 _ESCAPED = re.compile(r'\\([%&#_])')
 
 
@@ -39,6 +74,16 @@ def _clean_latex(text):
 
     text = _HREF.sub(_href, text)
     text = _strip_nested_commands(text)
+    text = text.replace(r'{\deg}', '°').replace(r'{\AA}', 'Å')
+    if r'_\infty' in text:
+        # 只处理正文中未加数学定界符的下标，保留已有公式。
+        nodes, _, _ = LatexWalker(text).get_latex_nodes()
+        for node in reversed(nodes):
+            if isinstance(node, LatexMacroNode) and node.macroname == 'infty':
+                symbol = re.search(r'\b[A-Za-z]_$', text[:node.pos])
+                if symbol:
+                    end = node.pos + len(r'\infty')
+                    text = text[:symbol.start()] + '$' + text[symbol.start():end] + '$' + text[end:]
     text = _ESCAPED.sub(r'\1', text)
     return text
 

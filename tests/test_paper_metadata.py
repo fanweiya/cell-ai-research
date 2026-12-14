@@ -1,0 +1,109 @@
+import json
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from bs4 import BeautifulSoup
+import pytest
+
+import generate_index
+import text_render
+import verified_daily as daily
+from tools import build_explainer_index as directory
+from tools.agent_explainers import B as explainers
+
+
+FIXTURES = Path(__file__).parent / 'fixtures'
+
+
+def test_rolling_query_covers_a_full_week_and_paginates():
+    stamp = daily.parse_date('2026-12-14T09:20:19+08:00')
+    first = parse_qs(urlsplit(daily.submission_url(stamp, 0)).query)
+    assert first['search_query'] == [daily.ARXIV_QUERY + ' AND submittedDate:[202612070120 TO 202612140120]']
+    assert first['sortBy'] == ['submittedDate']
+    assert first['sortOrder'] == ['descending']
+    second = parse_qs(urlsplit(daily.submission_url(stamp, 500)).query)
+    assert second['start'] == ['500']
+    assert first['search_query'] == second['search_query']
+
+
+def test_only_missing_first_announcements_need_an_additional_lookup():
+    candidates = daily.parse_rss((FIXTURES / 'arxiv_announcements.xml').read_text(encoding='utf-8'))
+    records = daily.parse_feed((FIXTURES / 'arxiv_submissions.xml').read_text(encoding='utf-8'))
+    assert daily.missing_announcements(candidates, []) == ['2612.17503']
+    assert daily.missing_announcements(candidates, records) == []
+    assert candidates[0]['announced_date'] == '2026-12-14'
+    assert candidates[1]['announce_type'] == 'replace-cross'
+
+
+def test_card_distinguishes_submission_from_local_collection_date():
+    entries = daily.parse_feed((FIXTURES / 'arxiv_submissions.xml').read_text(encoding='utf-8'))
+    paper = daily.make_record(entries[0], {}, daily.parse_date('2026-12-14T01:20:19Z'), None, None)
+    page = BeautifulSoup(generate_index.generate_html([paper], {}, '2026-12-14 09:51'), 'html.parser')
+    assert page.select_one('.card')['data-date'] == '2026-12-10'
+    assert '首次提交 2026-12-10' in page.select_one('.cd').get_text()
+    assert '收录 2026-12-14' in page.select_one('.cd').get_text()
+    assert '2026-12-14' in page.select_one('.collection-info').text
+
+
+def test_new_paper_has_original_abstract_before_translation():
+    entry = daily.parse_feed((FIXTURES / 'arxiv_submissions.xml').read_text(encoding='utf-8'))[0]
+    paper = daily.make_record(entry, {}, daily.parse_date('2026-12-14T01:20:19Z'), None, None)
+    pack = explainers.build_pack(paper['arxiv_id'], paper, {}, {}, {})
+    assert '【英文摘要】\n' + entry['abstract'] in pack
+    assert '首次提交：2026-12-10' in pack
+
+
+def test_rss_announcements_require_atom_submission_dates():
+    candidates = daily.parse_rss((FIXTURES / 'arxiv_announcements.xml').read_text(encoding='utf-8'))
+    assert len(candidates) == 2
+    assert all('published' not in c and 'updated' not in c for c in candidates)
+    ids = [c['base_id'] for c in candidates]
+    xml = (FIXTURES / 'arxiv_submissions.xml').read_text(encoding='utf-8')
+    records = daily.verified_id_entries(ids, xml)
+    assert [r['base_id'] for r in records] == ids
+    assert records[0]['published'] == '2026-12-10T06:51:26Z'
+    assert records[1]['published'] == '2026-05-31T02:13:04Z'
+    assert records[1]['updated'] == '2026-12-11T12:01:31Z'
+    record = daily.make_record(records[1], {}, daily.parse_date(records[1]['updated']), None, None)
+    assert record['published_date'] == '2026-05-31'
+    with pytest.raises(ValueError, match='编号'):
+        daily.verified_id_entries([*ids, '2603.19802'], xml)
+    with pytest.raises(ValueError, match='编号'):
+        daily.verified_id_entries(ids[:1], xml)
+
+
+def test_muclass_titles_are_searchable_as_displayed():
+    pid = '2603.19802'
+    title = r'$\mu$Class: Object-aware Classification with Vision Foundation Models in Biomedical Imaging'
+    zh = r'$\mu$Class：基于视觉基础模型的生物医学图像目标感知分类方法'
+    paper = {'arxiv_id': pid, 'title': title, 'published_date': '2026-03-20'}
+    page = generate_index.generate_html([paper], {pid: {'title_zh': zh}}, '2026-12-14 09:51')
+    doc = BeautifulSoup(page, 'html.parser')
+    card = doc.select_one('.card[data-paper-id="2603.19802"]')
+    assert card.select_one('.tzh').text == zh.replace(r'$\mu$', 'μ')
+    assert card.select_one('.ten').text == title.replace(r'$\mu$', 'μ')
+    assert card['data-date'] == card.select_one('.date').text == '2026-03-20'
+    assert 'μClass' in card.select_one('.ai-read-btn')['aria-label']
+    data = next(s.string for s in doc.select('script') if 'const PAPERS_DB = ' in (s.string or ''))
+    rows, _ = json.JSONDecoder().raw_decode(data.partition('const PAPERS_DB = ')[2])
+    assert rows[0]['title_en'] == card.select_one('.ten').text
+    assert rows[0]['title_zh'] == card.select_one('.tzh').text
+
+
+@pytest.mark.parametrize(('original', 'expected'), [
+    (r'CT-$\Delta$Bench', 'CT-ΔBench'), (r'$\varepsilon$-SegFormer', 'ε-SegFormer'),
+    ('M$^3$-Gen', 'M³-Gen'), ('I$^2$-Med', 'I²-Med'), ('$ε$-Seg++', 'ε-Seg++'),
+    (r'Schr\"odinger', 'Schrödinger'), (r"Cram\'er-Rao", 'Cramér-Rao'), ('H&E', 'H&E'),
+    (r"C{\'e}dric", 'Cédric'), (r'Bj{\o}rn', 'Bjørn'), (r'{\AA}se', 'Åse'),
+])
+def test_title_text(original, expected):
+    assert text_render.title_text(original) == expected
+
+
+def test_explainer_date_changes_only_in_the_header():
+    original = '<p class="eyebrow">图解 · 分类/组织病理 · 2026-12-09</p>'
+    corrected = directory.with_published_date(original, '2026-03-20')
+    assert corrected == '<p class="eyebrow">图解 · 分类/组织病理 · 2026-03-20</p>'
+    assert directory.with_published_date(corrected, '2026-03-20') == corrected
+    multi = '<p class="eyebrow">图解 · 检测与分类 · 组织病理 · 2026-08-11</p>'
+    assert directory.with_published_date(multi, '2026-08-11') == multi

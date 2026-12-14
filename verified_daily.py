@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -32,11 +33,9 @@ ARXIV_QUERY = (
     "(all:cell OR all:microscopy OR all:histopathology OR all:cytology OR "
     "all:spatial transcriptomics)"
 )
-ARXIV_API = (
-    "https://export.arxiv.org/api/query?search_query="
-    + quote(ARXIV_QUERY, safe=":()")
-    + "&start=0&max_results=100&sortBy=submittedDate&sortOrder=descending"
-)
+ARXIV_API = "https://export.arxiv.org/api/query"
+WINDOW_DAYS = 7
+PAGE_SIZE = 500
 ARXIV_RSS = "https://rss.arxiv.org/rss/cs.CV+cs.AI+q-bio.QM+eess.IV"
 ID_RE = re.compile(r"^(\d{4}\.\d{4,5})(v\d+)?$")
 GITHUB_RE = re.compile(
@@ -292,12 +291,18 @@ def official_github_candidates(body: str, paper_title: str = "") -> list[dict]:
 
 
 def parse_date(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("arXiv 提交时间缺少时区")
+    return stamp.astimezone(timezone.utc)
 
 
 def parse_feed(xml_text: str) -> list[dict]:
+    return atom_entries(ET.fromstring(xml_text))
+
+
+def atom_entries(root: ET.Element) -> list[dict]:
     ns = {"a": "http://www.w3.org/2005/Atom"}
-    root = ET.fromstring(xml_text)
     entries: list[dict] = []
     for node in root.findall("a:entry", ns):
         raw_id = clean_text(node.findtext("a:id", default="", namespaces=ns)).rstrip("/").split("/")[-1]
@@ -319,9 +324,10 @@ def parse_feed(xml_text: str) -> list[dict]:
 
 
 def parse_rss(xml_text: str) -> list[dict]:
-    """Parse the official arXiv RSS feed into the Atom-compatible entry shape."""
+    """RSS 只提供候选论文。公告可能来自修订或跨分类收录。"""
     root = ET.fromstring(xml_text)
-    dc = {"dc": "http://purl.org/dc/elements/1.1/"}
+    if root.find('channel') is None:
+        raise ValueError('arXiv RSS 缺少频道')
     entries: list[dict] = []
     for node in root.findall("./channel/item"):
         link = clean_text(node.findtext("link", default="")).rstrip("/")
@@ -332,36 +338,92 @@ def parse_rss(xml_text: str) -> list[dict]:
         raw_description = html_mod.unescape(node.findtext("description", default=""))
         description = clean_text(re.sub(r"<[^>]+>", " ", raw_description))
         description = re.sub(r"^arXiv:\S+\s+(?:Announce Type:\s*\S+\s+)?Abstract:\s*", "", description, flags=re.I)
-        raw_date = clean_text(node.findtext("pubDate", default=""))
-        try:
-            published = parsedate_to_datetime(raw_date).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-        except (TypeError, ValueError):
-            continue
-        creator = clean_text(node.findtext("dc:creator", default="", namespaces=dc))
         entries.append({
-            "arxiv_id": raw_id,
             "base_id": match.group(1),
+            "announce_type": clean_text(node.findtext("{http://arxiv.org/schemas/atom}announce_type")),
+            "announced_date": parsedate_to_datetime(node.findtext("pubDate", default="")).date().isoformat(),
             "title": clean_text(node.findtext("title", default="")),
             "abstract": description,
-            "published": published,
-            "updated": published,
-            "authors": [name.strip() for name in creator.split(",") if name.strip()],
-            "categories": [clean_text(item.text) for item in node.findall("category") if clean_text(item.text)],
-            "source_url": link,
         })
     return entries
 
 
+def verified_id_entries(ids: list[str], xml_text: str) -> list[dict]:
+    entries = parse_feed(xml_text)
+    by_id = {entry["base_id"]: entry for entry in entries}
+    if len(by_id) != len(entries) or len(ids) != len(by_id) or set(ids) != by_id.keys():
+        raise ValueError(f"arXiv 返回的论文编号不匹配或重复：{sorted(set(ids) ^ by_id.keys())}")
+    for entry in entries:
+        if parse_date(entry["published"]) > parse_date(entry["updated"]):
+            raise ValueError(f"arXiv 提交时间无效：{entry['arxiv_id']}")
+    return [by_id[pid] for pid in ids]
+
+
+def submission_url(now: datetime, start: int) -> str:
+    end = now.astimezone(timezone.utc)
+    begin = end - timedelta(days=WINDOW_DAYS)
+    query = f"{ARXIV_QUERY} AND submittedDate:[{begin:%Y%m%d%H%M} TO {end:%Y%m%d%H%M}]"
+    return (f"{ARXIV_API}?search_query={quote(query, safe=':()')}&start={start}"
+            f"&max_results={PAGE_SIZE}&sortBy=submittedDate&sortOrder=descending")
+
+
+def missing_announcements(candidates: list[dict], entries: list[dict]) -> list[str]:
+    seen = {entry['base_id'] for entry in entries}
+    return list(dict.fromkeys(
+        c['base_id'] for c in candidates if c['announce_type'] in {'new', 'cross'}
+        and c['base_id'] not in seen and relevant(c)[0]
+    ))
+
+
+def query_page(xml_text: str, start: int) -> tuple[list[dict], int]:
+    root = ET.fromstring(xml_text)
+    total = int(root.findtext('{*}totalResults', default='-1'))
+    entries = atom_entries(root)
+    if (int(root.findtext('{*}startIndex', default='-1')) != start or total < start
+            or len(entries) != min(PAGE_SIZE, total - start)):
+        raise ValueError(f'arXiv 查询结果不完整：起点 {start}，返回 {len(entries)} 条，总计 {total} 条')
+    return entries, total
+
+
 def fetch_recent_entries(evidence: dict) -> list[dict]:
-    """Prefer the query API, falling back to the official daily RSS channel."""
-    try:
-        entries = parse_feed(fetch(ARXIV_API, timeout=60))
-        evidence["source_mode"] = "atom_api"
-        return entries
-    except Exception as exc:
-        evidence["source_warnings"].append(f"Atom API unavailable: {type(exc).__name__}: {str(exc)[:300]}")
-    entries = parse_rss(fetch(ARXIV_RSS, timeout=45))
-    evidence["source_mode"] = "official_rss_fallback"
+    """按首次提交时间完整查询七天，逐批核实当日公告中尚未出现的编号。"""
+    now = parse_date(evidence['started_at']) if 'started_at' in evidence else datetime.now(timezone.utc)
+    evidence['source_mode'] = 'atom_window_and_rss'
+    evidence['api_url'] = submission_url(now, 0)
+    entries, total = query_page(fetch(evidence['api_url'], timeout=60), 0)
+    evidence['atom_count'] = total
+    while len(entries) < total:
+        time.sleep(3.2)
+        start = len(entries)
+        page, count = query_page(fetch(submission_url(now, start), timeout=60), start)
+        if count != total:
+            raise ValueError('arXiv 分页查询期间结果总数变化')
+        entries.extend(page)
+    if len({row['base_id'] for row in entries}) != total:
+        raise ValueError('arXiv 分页结果出现重复论文')
+
+    candidates = parse_rss(fetch(ARXIV_RSS, timeout=45))
+    evidence["rss_count"] = len(candidates)
+    ids = missing_announcements(candidates, entries)
+    evidence['rss_checked_ids'] = ids
+    evidence['rss_added_ids'] = []
+    for start in range(0, len(ids), 80):
+        time.sleep(3.2)
+        batch = ids[start:start + 80]
+        # 交集查询保留原有分类与关键词条件，未命中的公告不进入候选。
+        url = f"{ARXIV_API}?search_query={quote(ARXIV_QUERY, safe=':()')}&id_list={','.join(batch)}&max_results={len(batch)}"
+        extra, _ = query_page(fetch(url, timeout=60), 0)
+        found = [row['base_id'] for row in extra]
+        if len(set(found)) != len(found) or not set(found).issubset(batch):
+            raise ValueError('arXiv 公告查询返回了重复或未请求的编号')
+        evidence['rss_added_ids'].extend(found)
+        entries.extend(extra)
+    announced = {c['base_id']: c['announced_date'] for c in candidates if c['announce_type'] in {'new', 'cross'}}
+    for entry in entries:
+        if parse_date(entry['published']) > parse_date(entry['updated']):
+            raise ValueError(f"arXiv 提交时间无效：{entry['arxiv_id']}")
+        if entry['base_id'] in announced:
+            entry['announced_date'] = announced[entry['base_id']]
     return entries
 
 
@@ -683,6 +745,7 @@ def make_record(entry: dict, github: dict, now: datetime, code_analysis: dict | 
         "arxiv_id": entry["arxiv_id"],
         "title": entry["title"],
         "published_date": parse_date(entry["published"]).date().isoformat(),
+        **({'announced_date': entry['announced_date']} if 'announced_date' in entry else {}),
         "authors": entry["authors"],
         "categories": entry["categories"],
         "task_type": task_types(entry),
@@ -734,12 +797,7 @@ def atomic_json(path: Path, data: object) -> None:
 
 def render_report(evidence: dict, added: list[dict]) -> str:
     repaired = evidence.get("sanitized_github_links", 0)
-    degraded_empty_source = bool(
-        evidence.get("source_mode") == "official_rss_fallback"
-        and evidence.get("fetched", 0) == 0
-        and evidence.get("source_warnings")
-    )
-    if not added and not repaired and not evidence["errors"] and not degraded_empty_source and not evidence.get("site_updated"):
+    if not added and not repaired and not evidence["errors"] and not evidence.get("site_updated"):
         return "[SILENT]"
     date = evidence["run_date"]
     if not added:
@@ -751,11 +809,7 @@ def render_report(evidence: dict, added: list[dict]) -> str:
             f"- Cloudflare 发布：{evidence.get('publish_status', '未执行')}",
             f"- 证据文件：{evidence['evidence_path']}",
         ]
-        if degraded_empty_source:
-            lines.extend([
-                "- 数据源降级：Atom API 不可用，官方 RSS 回退返回 0 条",
-                "- 待处理：本轮无法确认确实没有新论文，未修改 papers.json 或网页索引",
-            ])
+
         if evidence["errors"]:
             lines.append("- 错误：" + "; ".join(evidence["errors"][:3]))
         return "\n".join(lines)
@@ -816,11 +870,11 @@ def main() -> int:
             "run_date": now.astimezone().date().isoformat(),
             "started_at": now.isoformat(),
             "query": ARXIV_QUERY,
-            "api_url": ARXIV_API,
+            "api_url": submission_url(now, 0),
             "rss_url": ARXIV_RSS,
             "source_mode": "pending",
             "source_warnings": [],
-            "window_days": 7,
+            "window_days": WINDOW_DAYS,
             "fetched": 0,
             "eligible": [],
             "rejected": [],
@@ -837,7 +891,7 @@ def main() -> int:
         try:
             entries = fetch_recent_entries(evidence)
             evidence["fetched"] = len(entries)
-            cutoff = now - timedelta(days=7)
+            cutoff = now - timedelta(days=WINDOW_DAYS)
             eligible: list[dict] = []
             for entry in entries:
                 try:

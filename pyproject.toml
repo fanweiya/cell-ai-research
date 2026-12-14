@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cell-ai-research"
-version = "2.0.4"
+version = "2.0.5"
 description = "Evidence-backed tracking, discovery, and reproducible benchmarking of Cell AI literature and implementations."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -30,6 +30,7 @@ dependencies = [
     "requests>=2.31.0",
     "beautifulsoup4>=4.12.0",
     "python-dotenv>=1.0.0",
+    "pylatexenc>=2.10,<3",
 ]
 
 [project.optional-dependencies]

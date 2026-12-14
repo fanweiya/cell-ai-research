@@ -3,6 +3,18 @@ from text_render import render_prose
 
 
 class TextRenderTests(unittest.TestCase):
+    def test_arxiv_prose_symbols_and_inline_math(self):
+        self.assertEqual(render_prose(r'5.0{\deg} and 0.16 {\AA}'), '5.0° and 0.16 Å')
+        self.assertEqual(render_prose(r'{\em absolute performance-estimation error}'), 'absolute performance-estimation error')
+        self.assertEqual(render_prose(r'H_\infty robust mechanical control'), r'$H_\infty$ robust mechanical control')
+        self.assertEqual(render_prose(r'$H_\infty$ 鲁棒机械控制'), r'$H_\infty$ 鲁棒机械控制')
+
+    def test_arxiv_url_and_revision(self):
+        rendered = render_prose(r'\revision{源代码已公开，地址为 \url{https://github.com/mtanveer1/l2-med}。}')
+        self.assertIn('href="https://github.com/mtanveer1/l2-med"', rendered)
+        self.assertTrue(rendered.endswith('</a>。'))
+        self.assertNotIn('\\', rendered)
+
     def test_trailing_punctuation_and_markdown(self):
         for source in ['https://github.com/NEXGEM/STP-Bench。', '[https://github.com/NEXGEM/STP-Bench。](https://github.com/NEXGEM/STP-Bench。)']:
             rendered = render_prose(source)

@@ -17,7 +17,6 @@ generate_index.py — Cell AI Research 论文索引生成器 v2
 
 import json
 import os
-import sys
 import time
 import subprocess
 import argparse
@@ -32,10 +31,11 @@ from collections import Counter
 from PIL import Image
 from bs4 import BeautifulSoup
 from evidence_export import export_evidence
-from text_render import render_prose
+from text_render import render_prose, title_text
+from tools import build_explainer_index
 import translation_quality
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from dotenv import load_dotenv
 from urllib.parse import unquote, urljoin, urlsplit
@@ -2201,6 +2201,16 @@ def _status_icons(status, has_code=False, summary_ready=False):
     return " ".join(icons)
 
 
+def collection_day(paper: dict) -> str:
+    stamp = paper.get('discovered_at')
+    if not stamp:
+        return ''
+    value = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone(timedelta(hours=8)))
+    return value.date().isoformat()
+
+
 def generate_html(papers, translations, generated_at, arxiv_html_status=None, code_summaries=None, evidence_manifest=None):
     evidence_manifest = evidence_manifest or {}
     assets = WORKSPACE / "web"
@@ -2219,6 +2229,9 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         explainer_entries = json.loads(explainer_manifest_path.read_text(encoding="utf-8")).get("entries", {})
     explainer_pages_dir = WORKSPACE / "explainers"
     papers_sorted = sorted(papers, key=lambda p: p.get("published_date", ""), reverse=True)
+    collected = Counter(day for p in papers if (day := collection_day(p)))
+    latest_day = max(collected, default='')
+    latest_note = f'最近收录：{latest_day}，共 {collected[latest_day]} 篇 · ' if latest_day else ''
 
     total = len(papers)
     has_code = 0
@@ -2256,10 +2269,9 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
     for p in papers_sorted:
         pid = p.get("arxiv_id", "unknown")
 
-        title = _esc(p.get("title", "Untitled"))
         trans = translations.get(pid, {})
-        # 翻译失败会写入空串，此时必须回退英文原文，不得发布空标题/空摘要。
-        title_zh = _esc(trans.get("title_zh") or p.get("title", "Untitled"))
+        title_en = title_text(p.get("title") or "Untitled")
+        title_zh = title_text(trans.get("title_zh") or title_en)
         abstract = p.get("abstract") or p.get("abstract_summary") or ""
         abstract_zh = render_prose(trans.get("abstract_zh") or abstract)
         abstract_en = render_prose(abstract)
@@ -2267,10 +2279,12 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         key_points_html = _esc(key_points).replace("\n", "<br>") if key_points else ""
 
         date = p.get("published_date", "")
+        received = collection_day(p)
+        collection_html = f'<span>收录 {received}</span>' if received else ''
         authors = p.get("authors", "")
         if isinstance(authors, list):
             authors = ", ".join(authors[:5]) + ("..." if len(authors) > 5 else "")
-        authors = _esc(authors[:200]) if authors else ""
+        authors = _esc(title_text(authors)[:200]) if authors else ""
 
         r_score = p.get("research_score")
         e_score = p.get("engineering_score")
@@ -2556,12 +2570,13 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
 <div class="card" tabindex="-1" id="paper-{_esc(pid)}" data-paper-id="{_esc(pid)}" data-code="{'1' if has_code_flag else '0'}" data-jev="{card_jev_attr}" data-date="{_esc(date)}" data-explainer="{explainer_attr}">
   <div class="ch">
     <div class="ct">
-      <h2 class="tzh">{title_zh}</h2>
-      <div class="ten">{title}</div>
+      <h2 class="tzh">{_esc(title_zh)}</h2>
+      <div class="ten">{_esc(title_en)}</div>
 
     </div>
     <div class="cd">
-      <span class="date">{date}</span>
+      <span>首次提交 <span class="date">{_esc(date)}</span></span>
+      {collection_html}
       {jev_badge_html}
     </div>
   </div>
@@ -2570,9 +2585,9 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
     {tags}
   </div>
       <div class="paper-ai-actions">
-        <button class="ai-read-btn" type="button" onclick="readPaper(this)" aria-label="AI 解读：{_esc(p.get('title', pid))}">✦ AI 解读</button>
+        <button class="ai-read-btn" type="button" onclick="readPaper(this)" aria-label="AI 解读：{_esc(title_en)}">✦ AI 解读</button>
         {explainer_link}
-        <label class="paper-select"><input type="checkbox" onchange="togglePaperSelection(this)" aria-label="选择论文：{_esc(p.get('title', pid))}">加入对比</label>
+        <label class="paper-select"><input type="checkbox" onchange="togglePaperSelection(this)" aria-label="选择论文：{_esc(title_en)}">加入对比</label>
         {code_html}
         <a href="{link}" target="_blank" class="al" title="打开论文原文（{link_kind}）">📎 {_esc(pid)}</a>
       </div>
@@ -2596,13 +2611,14 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
             "id": pid,
             "evidence_url": evidence_manifest.get(pid),
             "authors": authors,
-            "title_en": p.get("title", ""),
-            "title_zh": trans.get("title_zh", p.get("title", "")),
+            "title_en": title_en,
+            "title_zh": title_zh,
             "key_points": key_points.strip() if key_points else "",
             "abstract": abstract,
             "abstract_zh": trans.get("abstract_zh", ""),
             "task_types": task_types if isinstance(task_types, list) else [task_types],
             "published_date": date,
+            "collection_date": received,
             "research_score": r_score,
             "engineering_score": e_score,
             "priority": priority,
@@ -3045,14 +3061,24 @@ body {{
 }}
 
 .cd {{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   text-align: right;
   flex-shrink: 0;
 }}
 
-.date {{
+.cd > span, .collection-info {{
   font-size: 12px;
   color: var(--text3);
   font-weight: 500;
+}}
+
+.collection-info {{
+  max-width: 900px;
+  margin: 0 auto 12px;
+  line-height: 1.6;
 }}
 
 .pri {{
@@ -3902,7 +3928,7 @@ body {{
         <a class="fbtn" href="explainers/index.html" style="text-decoration:none;display:inline-flex;align-items:center">📚 图解目录</a>
       </div>
       <div class="month-filter">
-        <select class="month-select" id="monthSelect" onchange="doMonthFilter(this.value)">
+        <select class="month-select" id="monthSelect" aria-label="按首次提交月份筛选" onchange="doMonthFilter(this.value)">
           {month_options}
         </select>
       </div>
@@ -3937,6 +3963,7 @@ body {{
 
   <main class="main-content">
     <div class="list-toolbar"><span id="resultCount" role="status" aria-live="polite"></span><div class="list-actions"><button id="expandBtn" type="button" onclick="toggleAll()">展开已显示论文</button><button type="button" onclick="resetPaperFilters()">重置筛选</button><button id="themeToggle" type="button" aria-label="切换到暗色模式">🌙 暗色</button></div></div>
+    <p class="collection-info">{latest_note}按 arXiv 首次提交日期排序（UTC）</p>
     <div id="emptyResults" hidden>没有找到匹配的论文。试试其他关键词，或重置筛选。</div>
     <div id="list" class="cards-flow">
       {cards_html}
@@ -4847,15 +4874,7 @@ def main():
     print(f"✅ Output: {OUTPUT_FILE} ({size_kb:.0f} KB)")
 
     # 图解目录与页面同源，放在同一构建步骤里，避免新增论文有页无目录。
-    tools_dir = str(WORKSPACE / "tools")
-    if tools_dir not in sys.path:
-        sys.path.insert(0, tools_dir)
-    try:
-        import build_explainer_index
-
-        build_explainer_index.build()
-    except Exception as error:  # 目录失败不该拦住整站构建
-        print(f"⚠️ 图解目录未生成：{type(error).__name__}: {error}")
+    build_explainer_index.build(papers)
 
     if pipeline_failures:
         _record_pipeline_stage(

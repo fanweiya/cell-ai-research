@@ -1,0 +1,29 @@
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:ns0="http://arxiv.org/schemas/atom" version="2.0">
+  <channel>
+    <item>
+      <title>Detecting Lymph Node Metastasis in Micro-CT: Radiomic vs. Foundation-model Representations</title>
+      <link>https://arxiv.org/abs/2612.17503</link>
+      <description>arXiv:2612.17503v1 Announce Type: new
+Abstract: Nodal metastases are central to cancer staging and guide treatment decisions. Histopathology examines a few sections of a formalin-fixed paraffin-embedded (FFPE) block, so metastases lying between or beyond the sampled levels may go undetected. Micro-computed tomography (micro-CT) images the whole block in 3D, capturing the entire node, and, acquired before the first histology cut, can direct sectioning towards the most informative planes. However, X-ray contrast lacks the specificity of H&amp;E staining and which representation of a patch carries a metastasis signal is unknown. We assembled 441 phase-contrast micro-CT patches of 1200 $\mu$m from 43 lymph nodes in 13 colorectal cancer blocks, one per patient, each paired with an H&amp;E section. Labels were transferred by automatic registration from metastasis masks produced on the H&amp;E by a segmentation model. We compared radiomic descriptors against frozen features of 22 encoders pretrained on pathology, natural, biomedical and radiology images. Learned representations distinguished metastases and consistently outperformed radiomics: natural-image encoders exceeded it by a median 0.11 AUC and the best of the 22 (DINOv3 ViT-S/16) reached 0.84 (95% CI 0.74-0.89) against 0.67 (0.51-0.74). Natural-image pretraining outperformed pathology-, biomedical- and radiology-specific corpora. Calcifications, present in 28% of metastatic patches and 2% of tumor-free ones, predicted the label on their own (AUC 0.63), so part of the discrimination reflects mineralization rather than tissue structure, though most survived their exclusion (0.73 and 0.58).</description>
+      <guid isPermaLink="false">oai:arXiv.org:2612.17503v1</guid>
+      <category>eess.IV</category>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 -0500</pubDate>
+      <ns0:announce_type>new</ns0:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+      <dc:creator>Garance Haefliger, Javier Garcia Baroja, Gil Coelho Tavares, Nina Baumgartner, Ekaterina Sedykh, Robert Zboray, Inti Zlobec, Henning M\"uller</dc:creator>
+    </item>
+    <item>
+      <title>CryoProt: A Protein Pretraining Framework with Cross-Box Interactions on Cryo-EM Density Maps</title>
+      <link>https://arxiv.org/abs/2606.00955</link>
+      <description>arXiv:2606.00955v3 Announce Type: replace-cross
+Abstract: Despite the growing availability of cryo-electron microscopy (cryo-EM) density maps, effectively leveraging them for protein representation remains challenging. First, current methods lack a general-purpose protein pretraining framework tailored for cryo-EM density maps, designed for protein-related property prediction. Second, existing approaches typically partition density maps into local box regions and model them independently, overlooking interactions across boxes which are essential for capturing global structural context in cryo-EM density map. To address these challenges, we propose CryoProt, a protein pretraining framework designed for cryo-EM density maps. CryoProt introduces a Map Encoder based on multi-head latent attention (MLA), where box-level representations interact through a shared latent space, enabling explicit modeling of cross-box dependencies within the density map. Furthermore, we adopt a multi-task pretraining strategy to learn generalizable representations that can be effectively transferred to diverse downstream tasks, such as protein flexibility prediction, where cryo-EM density maps are not required and can be inferred implicitly by the pretrained model. Experimental results demonstrate that CryoProt consistently outperforms existing state-of-the-art methods across multiple benchmarks, achieving up to 12% improvement over the best-performing baselines, highlighting the importance of modeling cross-box interactions in cryo-EM data. The source code is publicly available at https://anonymous.4open.science/r/CryoProt.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2606.00955v3</guid>
+      <category>cs.LG</category>
+      <category>q-bio.QM</category>
+      <pubDate>Mon, 14 Dec 2026 00:00:00 -0500</pubDate>
+      <ns0:announce_type>replace-cross</ns0:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <dc:creator>Dan Luo, Xuan Lin, Peng Zhou, Junwen Zhu, Tengfei Ma, Xiangxiang Zeng, Yiping Liu</dc:creator>
+    </item>
+    </channel>
+</rss>
