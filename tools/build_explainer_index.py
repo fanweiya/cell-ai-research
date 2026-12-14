@@ -28,6 +28,7 @@ PAGE = """<!doctype html>
 <style>
 :root{{--ink:#1b1d22;--muted:#5d6470;--line:#e3e6ec;--paper:#fbfbf9;--accent:#2c4cd0;--chip:#eef2ff}}
 *{{box-sizing:border-box}}
+[hidden]{{display:none !important}}
 body{{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 "Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif}}
 header{{padding:40px 24px 12px;max-width:1080px;margin:0 auto}}
 .crumb{{font-size:13px;color:var(--muted);letter-spacing:.04em}}
@@ -145,7 +146,8 @@ def build(papers: list[dict] | None = None) -> int:
         lead = LEAD.search(source)
         headline = clean(head.group(1)) if head else page.stem
         parts = [clean(part) for part in eyebrow.group(1).split("·")] if eyebrow else []
-        topics = [part for part in (parts[1].split("/") if len(parts) > 1 else []) if part]
+        labels = parts[1].split("/") if len(parts) > 1 else []
+        topics = list(dict.fromkeys(label.strip() for label in labels if label.strip()))
         for topic in topics:
             topic_counts[topic] += 1
         body = clean(lead.group(1)) if lead else ""
