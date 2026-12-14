@@ -42,12 +42,12 @@ def main() -> int:
             continue
         src.write_text(updated, encoding="utf-8")
         result = subprocess.run(
-            ["node", str(RENDER), str(src), "-o", str(page), "--no-check"],
+            ["node", str(RENDER), str(src), "-o", str(page)],
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         if result.returncode != 0:
             src.write_text(source, encoding="utf-8")
-            continue
+            raise RuntimeError(f"{page}: {result.stdout}{result.stderr}")
         changed += 1
     print(f"清洗 {changed} 篇")
     return 0

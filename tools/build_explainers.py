@@ -25,11 +25,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+from bs4 import BeautifulSoup
+
 import llm_client
 
 ROOT = Path(__file__).resolve().parent.parent
 PROMPTS = Path(__file__).resolve().parent / "prompts"
-RENDERER = ROOT / "tools" / "visual-explainer" / "plugins" / "visual-explainer" / "kit" / "render.mjs"
+RENDERER = ROOT / "tools" / "render_explainer.mjs"
 PAPERS = ROOT / "papers.json"
 # 翻译缓存的实际路径以 generate_index.TRANSLATIONS_CACHE 为唯一入口（#634），
 # 此处不再另设常量，避免声明入口与实际入口分叉。
@@ -504,7 +506,7 @@ def cjk_count(source: str) -> int:
     return len(CJK.findall(text))
 
 
-def gate_page(source: str, pid: str, brief: dict) -> list[str]:
+def gate_page(source: str, pid: str, brief: dict | None) -> list[str]:
     problems: list[str] = []
     text = source.strip()
     if not text.lower().startswith("<!doctype html"):
@@ -518,40 +520,27 @@ def gate_page(source: str, pid: str, brief: dict) -> list[str]:
     if "<script" in source.lower():
         problems.append("页面源不能包含 <script>")
     stages = (brief or {}).get("stages") or []
-    svgs = re.findall(r"<svg\b.*?</svg>", source, re.S)
-    for i, svg in enumerate(svgs):
-        head = svg[:500]
-        if "aria-label" not in head and "<title" not in svg:
-            problems.append(f"第 {i + 1} 个 svg 缺少 aria-label")
-        if "viewBox" not in head and "viewbox" not in head:
-            problems.append(f"第 {i + 1} 个 svg 缺少 viewBox")
-    if svgs:
-        box = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svgs[0])
-        if box:
-            vb_w, vb_h = float(box.group(1)), float(box.group(2))
-            nodes = re.findall(
-                r'<g class="ve-n[^"]*" transform="translate\(([-\d.]+) ([\d.]+)\)">(.*?)</g>',
-                svgs[0],
-                re.S,
-            )
-            if stages and len(nodes) != len(stages):
-                problems.append(f"Fig. 1 的节点组 {len(nodes)} 个，阶段有 {len(stages)} 个，数量必须相等")
-            for i, (nx, ny, inner) in enumerate(nodes, 1):
-                rect = re.search(r'<rect[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"', inner)
-                w = float(rect.group(1)) if rect else 180.0
-                h = float(rect.group(2)) if rect else 96.0
-                x0, y0 = float(nx), float(ny)
-                if x0 < 0 or y0 < 0 or x0 + w > vb_w - 8 or y0 + h > vb_h - 8:
-                    need = y0 + h + 24 if y0 + h > vb_h - 8 else vb_h
-                    problems.append(
-                        f"Fig. 1 第 {i} 个节点超出画布：左上 ({x0:.0f},{y0:.0f})，尺寸 {w:.0f}x{h:.0f}，画布 {vb_w:.0f}x{vb_h:.0f}；"
-                        f"把 viewBox 高度改成 {need:.0f}，或把这一行节点整体上移"
-                    )
-    figures = re.findall(r"<figure\b.*?</figure>", source, re.S)
+    # 源文件校验文档结构，所有图元的位置由渲染器在浏览器中测量。
+    document = BeautifulSoup(source, "html.parser")
+    for i, svg in enumerate(document.find_all("svg"), 1):
+        if not svg.get("aria-label") and not svg.find("title"):
+            problems.append(f"第 {i} 个 svg 缺少 aria-label")
+        if not svg.get("viewbox"):
+            problems.append(f"第 {i} 个 svg 缺少 viewBox")
+    first_diagram = document.select_one("figure svg")
+    if (brief or {}).get("structure") == "iterative" and not (
+        first_diagram and first_diagram.get("data-return-to")
+    ):
+        problems.append("Fig. 1 迭代流程缺少 data-return-to，请注明末节点返回的阶段编号并画出回路")
+    if stages:
+        nodes = first_diagram.select("g.ve-n") if first_diagram else []
+        if len(nodes) != len(stages):
+            problems.append(f"Fig. 1 的节点组 {len(nodes)} 个，阶段有 {len(stages)} 个，数量必须相等")
+    figures = document.find_all("figure")
     if len(figures) < 3:
         problems.append(f"至少三张图，现在 {len(figures)} 张")
     for i, figure in enumerate(figures):
-        if "<figcaption" not in figure:
+        if not figure.find("figcaption"):
             problems.append(f"第 {i + 1} 张图缺少 figcaption")
     if stages and source.count('class="stage-badge"') != len(stages):
         badge_count = source.count('class="stage-badge"')
@@ -585,7 +574,7 @@ def render(src_path: Path, out_path: Path, timeout: float | None = None) -> tupl
     temporary.unlink(missing_ok=True)
     try:
         result = subprocess.run(
-            ["node", str(RENDERER), str(src_path), "-o", str(temporary), "--no-check"],
+            ["node", str(RENDERER), str(src_path), "-o", str(temporary)],
             cwd=ROOT,
             capture_output=True,
             text=True,

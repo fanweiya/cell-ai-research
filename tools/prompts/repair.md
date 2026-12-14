@@ -6,6 +6,9 @@
 
 常见问题的改法：
 
+- 节点穿过分组边界：把所属组的全部节点与编号放进分组内，四边留出 16 个单位，必要时增加行数与画布高度。相邻组之间保留空隙。
+- 节点重叠或尺寸无效：分别设置各节点的平移坐标、宽度和高度，核对每个编号与对应节点的位置。
+- 连线悬空：按移动后的节点边缘重算起点、折点、终点及标签。循环图在 SVG 标明 data-return-to，画出末节点到指定阶段的回路。
 - 缺少 figcaption：给该 figure 补一句陈述句结论，用 <figcaption><span class="fig-n">Fig. N</span>…</figcaption>
 - svg 缺少 aria-label：在 <svg …> 上加 aria-label="一句话说明这张图画了什么"
 - kit 链接重复或缺失：head 里只保留一个 <link rel="stylesheet" href="kit.css" data-ve-kit>

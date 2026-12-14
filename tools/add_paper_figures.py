@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXPLAINERS = ROOT / "explainers"
 FIGURES = ROOT / "data" / "figures"
-RENDER = ROOT / "tools" / "visual-explainer" / "plugins" / "visual-explainer" / "kit" / "render.mjs"
+RENDER = ROOT / "tools" / "render_explainer.mjs"
 
 STYLE = (
     ".fig-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--s-4);margin-top:var(--s-3)}"
@@ -173,7 +173,7 @@ def render(
     src.write_text(updated, encoding="utf-8")
     try:
         result = subprocess.run(
-            ["node", str(RENDER), str(src), "-o", str(temporary), "--no-check"],
+            ["node", str(RENDER), str(src), "-o", str(temporary)],
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
             timeout=timeout,
         )

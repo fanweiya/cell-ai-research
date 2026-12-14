@@ -39,6 +39,9 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Install Chromium for SVG measurements
+        run: npx playwright-core install --with-deps --only-shell chromium
+
       - name: Run browser & DOM tests
         run: npm test
 

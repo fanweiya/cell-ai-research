@@ -78,13 +78,13 @@ def main() -> int:
         backup = out.read_bytes()
         src.write_text(updated, encoding="utf-8")
         result = subprocess.run(
-            ["node", str(RENDER), str(src), "-o", str(out), "--no-check"],
+            ["node", str(RENDER), str(src), "-o", str(out)],
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         if result.returncode != 0:
             src.write_text(source, encoding="utf-8")
             out.write_bytes(backup)
-            continue
+            raise RuntimeError(f"{pid}: {result.stdout}{result.stderr}")
         changed += 1
     print(f"加翻页 {changed} 篇")
     return 0

@@ -69,6 +69,9 @@ if [[ -d "$HOME/.nvm/versions/node" ]]; then
     export PATH="$NODE_BIN_DIR:$PATH"
   fi
 fi
+if [[ -d "$SITE_DIR/explainers" ]]; then
+  node "$ROOT_DIR/tools/explainer_geometry.mjs" "$SITE_DIR/explainers"
+fi
 if [[ ! -x "$WRANGLER_BIN" ]]; then
   echo "WSL Wrangler not found at $WRANGLER_BIN." >&2
   exit 3

@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPLAINERS = ROOT / "explainers"
-RENDER = ROOT / "tools" / "visual-explainer" / "plugins" / "visual-explainer" / "kit" / "render.mjs"
+RENDER = ROOT / "tools" / "render_explainer.mjs"
 
 LABELS = {
     "segmentation": "分割",
@@ -114,14 +114,13 @@ def main() -> int:
         backup = out.read_bytes()
         source_path.write_text(updated, encoding="utf-8")
         result = subprocess.run(
-            ["node", str(RENDER), str(source_path), "-o", str(out), "--no-check"],
+            ["node", str(RENDER), str(source_path), "-o", str(out)],
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         if result.returncode != 0:
             source_path.write_text(source, encoding="utf-8")
             out.write_bytes(backup)
-            skipped.append(pid)
-            continue
+            raise RuntimeError(f"{pid}: {result.stdout}{result.stderr}")
         changed += 1
     print(f"改写 {changed} 篇，跳过 {len(skipped)} 篇")
     if unknown:

@@ -10,9 +10,9 @@
 - `data/explainers/agent/<编号>/repo.txt`：作者仓库地址，仅作来源标识。
 - 技能目录 `tools/visual-explainer/plugins/visual-explainer`：
   - `SKILL.md` 是总说明，`references/kit.md` 讲样式与类名，`references/diagrams.md` 讲图怎么画，`references/style-guide.md` 讲排版与语气，`examples/` 里有完整示例页。
-- 已完成的页面可以拿来对照：`explainers/` 里任意一个 `.html` 是渲染结果，`data/explainers/src/` 里有对应的源文件。
+- 已完成的页面可以拿来对照：`explainers/<编号>.html` 是渲染结果，源文件优先查看 `data/explainers/agent/<编号>/out/<编号>.src.html`，早期稿件保存在 `data/explainers/src/`。
 - 渲染与校验命令：
-  `node tools/visual-explainer/plugins/visual-explainer/kit/render.mjs data/explainers/agent/<编号>/out/<编号>.src.html -o data/explainers/agent/<编号>/out/<编号>.html --no-check`
+  `node tools/render_explainer.mjs data/explainers/agent/<编号>/out/<编号>.src.html -o data/explainers/agent/<编号>/out/<编号>.html`
 
 ## 交付
 
@@ -23,6 +23,7 @@
 4. 三个 figure，每个都要有 `<figcaption>`：
    - Fig. 1 机制全图：三到五个阶段，每个节点是一个操作，连线标签是动词（读入、拼接、编码、重建、打分）。
    - Fig. 2 新旧对比：左右两块，虚线面板，写清旧做法与本篇做法的差别。
+   - 逐图核算分组内的可用空间：节点和编号与分组边界之间留出至少 16 个单位。三列放不下时改成两行。连线从节点边缘出发，终点距目标边缘不超过 10 个单位；注明循环的机制图在 SVG 上写 `data-return-to="目标阶段编号"` 并画出末节点返回该阶段的箭头。使用 `g.ve-n` 包裹节点，框使用 `rect.sh`，分组使用 `rect.ve-bnd`。
    - Fig. 3 关键数字：用 `<ve-bars>` 画三到五根条，数值只写数字本身，单位写进 figcaption。
 5. 正文中文 1200 到 1800 字，每段一到三句。术语第一次出现时用大白话补一句解释，页面末尾放术语表。
 6. 页头 eyebrow 写 `图解 · {任务类型} · {日期}`，任务类型与日期从 `paper.md` 的题录里取；`<title>` 写 `{一句话结论} · 图解`。全页不要出现「原理解读」四个字。任务类型用中文写（分割、分类、检测、追踪、重建、组织病理、空间转录组、虚拟成像、表征学习、基础模型、基准评测、计数、诊断、多模态），不要照抄 `segmentation` 这类英文代码；两个以上用「/」连起来，最多三个。
