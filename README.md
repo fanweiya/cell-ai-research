@@ -1,184 +1,110 @@
-# Cell AI Research (细胞计算与生物医学 AI 学术前沿智能追踪平台)
+<h1 align="center">Cell AI Research</h1>
 
-<div align="center">
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
+</p>
 
-**前沿学术文献智能追踪 · 免克隆代码审计 · 证据切片凭据 · 学术 Copilot 交互门户**
+<p align="center">
+  Search cell biology and AI papers, compare published results, and follow claims back to the source.
+</p>
 
-[![Demo](https://img.shields.io/badge/Demo-cell--ai--research.pages.dev-6366F1?style=flat&logo=cloudflare)](https://cell-ai-research.pages.dev/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/Deployment-Cloudflare%20Pages-F38020?style=flat&logo=cloudflarepages)](https://cell-ai-research.pages.dev/)
+<p align="center">
+  <a href="https://github.com/fanweiya/cell-ai-research/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/fanweiya/cell-ai-research?logo=github&amp;label=release&amp;color=087E83"></a>
+  <a href="https://github.com/fanweiya/cell-ai-research/actions/workflows/ci.yml"><img alt="CI on main" src="https://github.com/fanweiya/cell-ai-research/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/fanweiya/cell-ai-research/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/fanweiya/cell-ai-research?style=flat&amp;logo=github&amp;color=A86910"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/fanweiya/cell-ai-research?color=5863AF"></a>
+  <br>
+  <a href="pyproject.toml"><img alt="Python 3.10 or later" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&amp;logoColor=white"></a>
+  <a href=".github/workflows/ci.yml"><img alt="Node.js 20 and 22 in CI" src="https://img.shields.io/badge/Node.js-20%20%7C%2022-397947?logo=nodedotjs&amp;logoColor=white"></a>
+  <a href="tests/"><img alt="pytest" src="https://img.shields.io/badge/pytest-076985?logo=pytest&amp;logoColor=white"></a>
+  <a href="CLOUDFLARE_DEPLOY.md"><img alt="Cloudflare Pages" src="https://img.shields.io/badge/Cloudflare_Pages-BF5100?logo=cloudflarepages&amp;logoColor=white"></a>
+</p>
 
-[在线演示平台 (Demo)](https://cell-ai-research.pages.dev/) · [功能特性](#-功能特性) · [系统架构](#-系统架构) · [本地运行与测试](#-本地运行与测试) · [开源协议](#-开源协议)
+<p align="center">
+  <strong><a href="https://cell-ai-research.pages.dev/">Browse papers</a></strong> ·
+  <strong><a href="https://cell-ai-research.pages.dev/explainers/">Visual explainers</a></strong> ·
+  <a href="#compare-two-papers">Compare papers</a> ·
+  <a href="#build-the-index-locally">Local setup</a>
+</p>
 
-</div>
+## Compare two papers
 
----
+Two segmentation papers report the same score. Did they measure the same thing? The index brings together abstracts, figures, code links and source passages so you can check before comparing the numbers.
 
-## 📖 项目简介
+The live interface is in Simplified Chinese. You can search English titles and abstracts, browse the index and export records without entering a model key.
 
-生物医学与单细胞计算科学领域（如单细胞转录组学 scRNA-seq、空间转录组学 Spatial Transcriptomics、显微细胞影像分割、细胞图谱与基础大模型等）的前沿论文呈爆发式增长。研究人员往往需要频繁检索预印本、验证论文提出的算法机制、核查开源代码实现完整度以及追溯核心实验证据。
+1. **Find papers.** Search for `segmentation`, an arXiv ID or a title. Filter by submission month or show only papers with code or visual explainers.
+2. **Choose a scope.** Check the boxes on two paper cards and open the comparison from the selection bar. To discuss all filtered results, open Copilot and import the current selection of search results. The whole-library option searches the entire index, even when page filters are active.
+3. **Ask a specific question.** With a model connected, try the prompt below. Follow the citations to check the supporting text.
+4. **Save your reading list.** Use the export button at the top of Copilot to download a CSV of the papers in your discussion. It includes arXiv IDs, titles, dates, tasks, paper URLs and repository links.
 
-**Cell AI Research** 是一个自动化、证据化驱动的学术前沿追踪与智能研读平台。系统具备定时持续监控、免克隆远程代码审计、多阶段深度推断评估、原文切片证据指纹生成与现代化单页静态交互门户能力。
+> Compare the two papers’ evaluation datasets, metrics and averaging methods in a table. Cite the passage behind each entry. Mark anything missing from the supplied excerpts as unknown. Which scores can I compare directly?
 
-- **在线交互演示体验**：[https://cell-ai-research.pages.dev/](https://cell-ai-research.pages.dev/)
+## Explore the evidence
 
----
+| Resource | What to look for |
+| --- | --- |
+| [Visual explainers](https://cell-ai-research.pages.dev/explainers/) | Search by title, topic or date. Switch between list and grid views. Open the original arXiv HTML or PDF to verify the figures and results. |
+| [Source passages](evidence_export.py) | When cached paper text is available, the exporter numbers passages and names each evidence file with a prefix of its SHA-256 digest. A paper can appear in the index without full-text evidence. |
+| [Research Copilot](web/copilot.js) | Ask about one paper, a selection or the whole library. The assistant retrieves a subset of passages for each question and flags citations it cannot match. |
+| [Code reports](reports/) | The [gread client](gread_remote.py) inspects linked repositories remotely. These reports describe the files reviewed. Reproducing a reported result still requires running and evaluating the code. |
 
-## ✨ 功能特性
+Extracted text can omit sections or distort tables and equations. Check the original paper before quoting a result. The site bundles [KaTeX](vendor/katex/) for local math rendering.
 
-### 1. 自动化前沿追踪流水线
-- **多源数据持续监测**：自动监测 arXiv、bioRxiv 等前沿预印本平台，通过关键词匹配与领域分类模型筛选高价值论文。
-- **全文与图示解析**：自动解析 arXiv 论文源码与 HTML 结构，提取关键章节、数学公式以及高清实验插图，通过视觉分析定位与核心结论紧密关联的关键图示。
+## Build the index locally
 
-### 2. 四阶段深度学术推断与评估
-针对每一篇入库文献，系统流水线自动执行四个维度的结构化评测：
-1. **任务定义与研究贡献**：提炼论文面对的生物学挑战、解决的核心科学问题与理论贡献。
-2. **核心算法推断与数学推导**：解析方法网络结构、损失函数设计、注意力机制与理论合理性。
-3. **免克隆代码实现评估**：基于 `gread` 远程接口直接对 GitHub 代码仓库进行树形遍历与关键模块解析，免除下载大体积仓库开销，客观评测代码可复现性、核心模块完整度与环境依赖。
-4. **批判性分析与潜在局限性**：推断基线实验充分度、算力消耗瓶颈与数据分布偏差。
-
-### 3. 原文切片与数字凭据体系
-- 生成切片式证据分块（存放于 `data/evidence/`），包含段落原文内容、元数据及 SHA-256 唯一指纹。
-- 为后续的 AI 问答提供可追溯的锚点，确保学术推断每一条关键结论均对应原文出处。
-
-### 4. 现代化学术交互门户与内置 Copilot
-- **高性能前端交互**：单页架构，集成深浅主题切换、多维度标签分类、月份翻阅与关键词毫秒级实时检索。
-- **离线数学公式渲染**：集成 KaTeX 离线渲染方案，保障复杂矩阵与生信公式极速清晰呈现。
-- **学术交互助手 (Copilot)**：
-  - 支持单篇论文或自由勾选多篇论文创建对比研究会话。
-  - 自动注入论文精准切片证据，支持多篇文献对比分析、技术细节横向评测与表格生成。
-  - 支持快捷跳转与证据定位锚点联动。
-
-### 5. 持续集成与边缘发布
-- 支持基于 Cloudflare Pages 进行边缘分发加速，支持定时任务增量构建与发布更新。
-
----
-
-## 🗂 目录结构
-
-```text
-.
-├── papers.json               # 核心文献元数据库（结构化元数据与阶段评测状态）
-├── generate_index.py         # 门户构建核心程序（生成单页 index.html）
-├── daily_site_update.py      # 自动化增量构建与发布状态管控调度
-├── evidence_export.py        # 论文原文切片与 SHA-256 证据凭据导出
-├── gread_remote.py           # 远程 GitHub 开源代码仓库静态审计客户端
-├── subagent.py               # 多阶段学术深度分析调度器
-├── backfill_analysis.py      # 缺失分析阶段增量补偿工具
-├── text_render.py            # LaTeX 宏清理与安全文本渲染
-├── publish_cf_pages.sh       # Cloudflare Pages 边缘自动化发布脚本
-├── CLOUDFLARE_DEPLOY.md      # Cloudflare 凭据配置与部署详细指南
-├── web/                      # 前端组件资源（样式表、交互脚本与 Copilot 逻辑）
-│   ├── copilot.js            # 学术 Copilot 会话、证据检索与流式交互
-│   ├── copilot.css           # Copilot 侧边抽屉与消息流样式
-│   ├── paper-list.js         # 论文卡片列表渲染、过滤与筛选交互
-│   └── theme.js              # 深色/浅色主题切换管控
-├── vendor/                   # 离线第三方静态资源（KaTeX 字体与样式）
-├── data/                     # 文献分析缓存、翻译映射与原文凭据库
-├── knowledge/                # 细胞计算与 AI 领域知识图谱与分类总结
-├── reports/                  # 重点文献的独立分析报告
-├── results/                  # 结构化阶段分析输出 JSON
-└── tests/                    # 完整自动化测试套件（Python 单元测试与 Node.js 行为测试）
-```
-
----
-
-## 🔑 环境变量与密钥配置 (.env)
-
-为了保障数据安全与密钥隔离，项目所有 API 密钥与服务凭据均通过项目根目录下的 `.env` 文件或系统环境变量进行加载，代码中不包含任何明文硬编码密钥。
-
-### 1. 快速初始化配置文件
-
-克隆项目后，从模版文件复制生成本地 `.env` 文件：
+Use **Python 3.10+**, Git and a virtual environment. Keep the full Git history so the initializer can read the [November 19, 2026 snapshot](https://github.com/fanweiya/cell-ai-research/commit/df5c5e186ef60e677b265d64006bb3430a5b507f).
 
 ```bash
-cp .env.example .env
-```
-
-### 2. 支持与需要配置的密钥清单
-
-| 环境变量名称 | 用途说明 | 推荐模型 | 官方密钥申请入口 |
-| :--- | :--- | :--- | :--- |
-| `TYPESAFE_API_KEY` / `JEV_API_KEY` | TypeSafe Jev (System One 官方高精度评测通道) | `jev-preview` / `jev-1.14.0` | [TypeSafe Console](https://console.typesafe.ai/) |
-| `CODIV_API_KEY` | Codiv OpenJev (开源模型权重评测通道) | `openjev-latest` | [Codiv Console](https://console.codiv.ai/) |
-| `SUBQ_API_KEY` | SubQ (System One Snap 快速通道) | `subq-snap-1.2` | [SubQ API](https://api.subq.ai/) |
-| `CF_API_TOKEN` | Cloudflare Workers AI Clef 边缘模型凭据 | `clef-flash` | [Cloudflare Dashboard](https://dash.cloudflare.com/) |
-| `CF_ACCOUNT_ID` | Cloudflare 账号编号 (用于 Workers AI 调用) | - | [Cloudflare Dashboard](https://dash.cloudflare.com/) |
-| `CELL_AI_LLM_BASE` | 本地或局域网 OpenAI-compatible 基础模型网关（后端任务） | `stable` | 自建本地服务 / vLLM / SGLang |
-| `CELL_AI_LLM_API_KEY` | 本地或局域网基础模型网关鉴权密钥（后端任务） | - | 自建本地服务 |
-| `CELL_AI_BROWSER_LLM_BASE` | 站点 Copilot 的默认模型接口地址，会写入静态页面 | `fast` | 任意 OpenAI-compatible 服务 |
-| `CELL_AI_BROWSER_LLM_MODEL` | 站点 Copilot 的默认模型名称，会写入静态页面 | - | 任意 OpenAI-compatible 服务 |
-| `CLOUDFLARE_API_TOKEN` | 用于执行自动化边缘部署至 Cloudflare Pages | - | [Cloudflare API Tokens](https://dash.cloudflare.com/profile/api-tokens) |
-
-### 3. 访客自定义 Copilot 模型接口
-
-公开站点不会在页面里嵌入任何密钥。站点只预置 `CELL_AI_BROWSER_LLM_BASE` 与 `CELL_AI_BROWSER_LLM_MODEL` 两个默认值（来自构建时的 `.env`）。任何访客都可以点击 Copilot 面板顶部的「接口设置」，填写自己的接口地址、模型名称和 API Key：
-
-- 配置保存在当前浏览器的 `localStorage`（键名 `cell-ai-copilot-llm`），只对该访客生效。
-- 请求头按需附带 `Authorization: Bearer <API Key>`，密钥从浏览器直连所填接口，不经过本站服务器。
-- 「恢复默认」会删除本机配置，回到站点预置的接口。
-- 留空任一字段即回退到站点默认；构建静态页面时不要把密钥写进 `.env` 或代码。
-
-后端流水线（索引翻译、摘要、subagent、Jev 评测）只使用 `CELL_AI_LLM_*` 与各评测通道密钥，与访客的 Copilot 配置完全隔离。
-
----
-
-## 🚀 本地运行与测试
-
-### 环境依赖
-- **Python**: 3.10 或更高版本
-- **Node.js**: 18.0 或更高版本（用于前端行为测试与本地部署验证）
-
-安装 Python 运行依赖：
-```bash
-pip install -r requirements.txt
-```
-
-### 1. 运行自动化测试套件
-
-执行 Python 单元测试：
-```bash
-python -m unittest discover -s tests
-```
-
-执行 Node.js 前端交互行为测试：
-```bash
-node --test tests/*.test.cjs
-```
-
-### 2. 本地构建生成门户页面
-
-首次构建时，在包含完整 Git 历史的检出目录执行以下命令。初始化脚本从仓库历史读取 2026 年 11 月 19 日的论文数据库快照。已有 `papers.json` 时，可直接执行第二条命令。
-
-```bash
+git clone https://github.com/fanweiya/cell-ai-research.git
+cd cell-ai-research
+python -m pip install -r requirements.txt
 python tools/init_papers.py
+python -c "from pathlib import Path; Path('explainers').mkdir(exist_ok=True)"
 python generate_index.py --offline
+python -m http.server 8000 --bind 127.0.0.1
 ```
 
-浅克隆可以用 `git fetch --unshallow` 补齐 Git 历史。离线构建使用本地论文数据库和已保存的翻译等资料。
-命令完成后会在项目根目录生成单页文件 `index.html`，可直接通过浏览器打开查看，或使用轻量 HTTP 服务预览：
+Open [the local index](http://127.0.0.1:8000/). Stop the server with Ctrl+C. If you have a shallow clone, run `git fetch --unshallow` before initialization. Skip [the initializer](tools/init_papers.py) when `papers.json` already exists.
+
+**What to expect on a fresh checkout** — The offline build uses the snapshot and committed caches. It skips model calls, image downloads and link checks. The [explainer catalog](tools/build_explainer_index.py) lists existing pages in `explainers/`, so it starts empty. Visit the live site for the current collection, figures and prebuilt explainers.
+
+## Configure optional services
+
+The offline build needs no credentials. For online tasks, copy [`.env.example`](.env.example) to `.env` if you do not have one. Set only the variables you use.
+
+| Purpose | Configuration |
+| --- | --- |
+| Browser Copilot | Open the connection settings at the top of Copilot. Enter an OpenAI-compatible base URL, a model name and an optional key. The client appends `/chat/completions` to the base URL. Restore the defaults to clear your local settings. |
+| Public site defaults | `CELL_AI_BROWSER_LLM_BASE` and `CELL_AI_BROWSER_LLM_MODEL` appear in the generated page. Keep credentials out of both values. |
+| Backend summaries and translations | `CELL_AI_LLM_BASE`, `CELL_AI_LLM_MODEL` and `CELL_AI_LLM_API_KEY`. |
+| [Paper scoring](jev_evaluator.py) | TypeSafe uses `TYPESAFE_API_KEY` or `JEV_API_KEY`. Codiv and SubQ use `CODIV_API_KEY` and `SUBQ_API_KEY`. Cloudflare Workers AI uses `CF_ACCOUNT_ID` and `CF_API_TOKEN`. |
+
+The browser stores Copilot overrides in `localStorage` under `cell-ai-copilot-llm`. It sends questions, selected context and any supplied key directly to the configured endpoint. Check the address before sending private material.
+
+## Test and publish
+
+[CI](.github/workflows/ci.yml) runs Python tests on 3.10–3.12, Node.js tests on 20 and 22, and Ruff checks. To run the checks locally, install the Python requirements above, then use the following commands.
+
 ```bash
-npx serve .
+python -m pip install pytest pytest-cov ruff
+python -m pytest tests/
+ruff check .
+npm ci
+npx playwright-core install --only-shell chromium
+npm test
 ```
 
-### 3. 发布至 Cloudflare Pages
+For Cloudflare Pages, review the [deployment guide](CLOUDFLARE_DEPLOY.md) and [publishing script](publish_cf_pages.sh). The script expects Bash, Node.js, Chromium and Wrangler at `~/.cf-pages-publisher/node_modules/.bin/wrangler`. Set `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and your own `CF_PAGES_PROJECT` in the shell before running `bash publish_cf_pages.sh`. Review the generated pages, figures and evidence files before making them public.
 
-配置好 Cloudflare 账号凭据与项目名称后，执行一键发布脚本：
-```bash
-bash publish_cf_pages.sh
-```
-部署配置说明参见 [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md)。
+## Project guide
 
----
+| Area | Entry points |
+| --- | --- |
+| Updates and analysis | [Daily updates](daily_site_update.py) · [Paper selection](verified_daily.py) · [Analysis stages](subagent.py) · [Backfill](backfill_analysis.py) |
+| Site generation | [Page builder](generate_index.py) · [Text rendering](text_render.py) · [Paper list](web/paper-list.js) · [Explainer builder](tools/build_explainers.py) |
+| Community | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/fanweiya/cell-ai-research/issues) |
 
-## 🌐 在线体验
+## License
 
-欢迎访问已部署在 Cloudflare Pages 上的实时演示站点：  
-👉 [https://cell-ai-research.pages.dev/](https://cell-ai-research.pages.dev/)
-
----
-
-## 📜 开源协议
-
-本项目基于 [MIT License](LICENSE) 开源发布。
+Project code is available under the [MIT License](LICENSE) © 2026 fanweiya. See the notices for [KaTeX](vendor/katex/LICENSE) and [explain-paper-html](tools/explain-paper-html/LICENSE). Papers and figures retain their respective licenses.
