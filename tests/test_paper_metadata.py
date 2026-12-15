@@ -53,6 +53,22 @@ def test_new_paper_has_original_abstract_before_translation():
     assert '首次提交：2026-12-10' in pack
 
 
+def test_excluded_paper_absent_from_cards_counts_and_copilot():
+    records = [
+        {'arxiv_id': '2607.07240v1', 'published_date': '2026-07-08', 'relevance': 'failed',
+         'title': 'An Edge-aware Prompt-enhanced SAM for Ultrasound Image Segmentation'},
+        {'arxiv_id': '2612.14557v1', 'published_date': '2026-12-09', 'relevance': 'passed',
+         'title': 'PathClick: Segmenting Every Instance in Pathology Images by Learning Where to Click'},
+    ]
+    html = generate_index.generate_html(records, {}, '2026-12-15 09:21')
+    doc = BeautifulSoup(html, 'html.parser')
+    assert [card['data-paper-id'] for card in doc.select('.card[data-paper-id]')] == ['2612.14557v1']
+    assert doc.select_one('.fbtn.active').text == '全部 (1)'
+    assert '2607.07240v1' not in html
+    assert '2026年07月' not in html
+    assert len(records) == 2
+
+
 def test_rss_announcements_require_atom_submission_dates():
     candidates = daily.parse_rss((FIXTURES / 'arxiv_announcements.xml').read_text(encoding='utf-8'))
     assert len(candidates) == 2

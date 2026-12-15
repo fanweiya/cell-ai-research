@@ -26,29 +26,49 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>图解目录 · 细胞与 AI 论文索引</title>
 <style>
-:root{{--ink:#1b1d22;--muted:#5d6470;--line:#e3e6ec;--paper:#fbfbf9;--accent:#2c4cd0;--chip:#eef2ff}}
+:root{{--ink:#1b1d22;--muted:#5d6470;--line:#e3e6ec;--paper:#fbfbf9;--surface:#fff;--accent:#2c4cd0;--chip:#eef2ff}}
 *{{box-sizing:border-box}}
 [hidden]{{display:none !important}}
 body{{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 "Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif}}
 header{{padding:40px 24px 12px;max-width:1080px;margin:0 auto}}
-.crumb{{font-size:13px;color:var(--muted);letter-spacing:.04em}}
+.crumb{{font-size:13px;letter-spacing:.04em}}
+.crumb a{{color:var(--accent)}}
+:focus-visible{{outline:2px solid var(--accent);outline-offset:3px}}
 h1{{font:600 34px/1.3 "Noto Serif SC","Songti SC",serif;margin:10px 0 6px}}
 .count{{color:var(--muted);font-size:14px}}
 .tools{{max-width:1080px;margin:18px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}}
-input[type=search]{{flex:1 1 260px;min-width:200px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:15px}}
+input[type=search]{{flex:1 1 260px;min-width:0;width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:16px}}
+.views{{display:flex;gap:3px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:3px}}
+.views button{{display:flex;flex:1;align-items:center;justify-content:center;gap:6px;border:0;border-radius:7px;padding:0 14px;min-height:36px;background:transparent;color:var(--muted);font-size:14px;cursor:pointer}}
+.views button[aria-pressed=true]{{background:var(--chip);color:var(--accent);font-weight:600}}
+.views svg{{width:16px;height:16px;fill:currentColor}}
 .chips{{max-width:1080px;margin:12px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:8px}}
-.chip{{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}}
+.chip{{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}}
 .chip.active{{background:var(--chip);border-color:#c7d2fe;color:var(--accent);font-weight:600}}
-main{{max-width:1080px;margin:0 auto;padding:22px 24px 64px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}}
-a.card{{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:#fff;text-decoration:none;color:inherit}}
-a.card:hover{{border-color:#c7d2fe;box-shadow:0 6px 18px rgba(44,76,208,.08)}}
-a.card h2{{font:600 17px/1.5 "Noto Serif SC","Songti SC",serif;margin:0 0 6px}}
-a.card p{{margin:0;font-size:13px;color:var(--muted)}}
-a.card .meta{{margin-top:10px;font-size:12px;color:#8a90a0}}
-.empty{{grid-column:1/-1;color:var(--muted);padding:28px 0}}
+main{{max-width:1080px;margin:20px auto 64px;padding:0 24px}}
+a.card{{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:13px 12px;text-decoration:none;color:inherit;overflow-wrap:anywhere}}
+a.card h2,a.card p{{grid-column:1/-1;margin:0}}
+a.card h2{{font:600 17px/1.5 "Noto Serif SC","Songti SC",serif}}
+a.card p{{font-size:14px;color:var(--muted)}}
+.meta,time{{font-size:13px;color:var(--muted)}}
+time{{font-variant-numeric:tabular-nums;white-space:nowrap}}
+[data-view=list] .card{{border-bottom:1px solid var(--line)}}
+[data-view=list] .card:first-child{{border-top:1px solid var(--line)}}
+[data-view=list] .card:hover{{background:var(--chip)}}
+[data-view=grid]{{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}}
+[data-view=grid] .card{{grid-template-rows:auto 1fr auto;padding:16px 18px;gap:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}}
+[data-view=grid] .card:hover{{border-color:var(--accent)}}
+a.card:hover h2{{color:var(--accent)}}
+.empty{{grid-column:1/-1;color:var(--muted);text-align:center;margin:24px auto}}
+@media (max-width:540px){{
+ header,.tools,.chips,main{{padding-inline:16px}}
+ header{{padding-top:22px}}
+ .views{{width:100%}}
+ .views button{{min-height:40px}}
+ [data-view=list] .card{{padding:12px 0;column-gap:8px}}
+}}
 @media (prefers-color-scheme: dark){{
- :root{{--ink:#e8e9ee;--muted:#a4a9b6;--line:#2c3038;--paper:#15171b;--chip:#1e2540}}
- input[type=search],.chip,a.card{{background:#1b1e24;color:var(--ink)}}
+ :root{{--ink:#e8e9ee;--muted:#b5bbca;--line:#343944;--paper:#15171b;--surface:#1b1e24;--chip:#222f52;--accent:#afc4ff;color-scheme:dark}}
 }}
 </style>
 </head>
@@ -56,23 +76,37 @@ a.card .meta{{margin-top:10px;font-size:12px;color:#8a90a0}}
 <header>
   <div class="crumb"><a href="../index.html">← 返回论文索引</a></div>
   <h1>图解目录</h1>
-  <p class="count">每篇论文一张单页图解：机制全图、新旧做法对比、关键数字与边界。<span id="shown">{count}</span> / {count} 篇</p>
+  <p class="count" role="status">显示 <span id="shown">{count}</span> / {count} 篇 · 按论文首次提交日期排序</p>
 </header>
-<div class="tools"><input id="q" type="search" placeholder="搜索标题、主题或日期" aria-label="搜索图解"></div>
+<div class="tools">
+  <input id="q" type="search" placeholder="搜索标题、主题或日期" aria-label="搜索图解">
+  <div class="views" role="group" aria-label="目录视图">
+    <button type="button" data-mode="list" aria-controls="list" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M0 2h2v2H0zM4 2h12v2H4zM0 7h2v2H0zM4 7h12v2H4zM0 12h2v2H0zM4 12h12v2H4z"/></svg>列表</button>
+    <button type="button" data-mode="grid" aria-controls="list" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg>网格</button>
+  </div>
+</div>
 <div class="chips" id="chips">
   <button class="chip active" data-topic="">全部</button>
 {chips}
 </div>
-<main id="list">
+<main id="list" data-view="list">
 {cards}
+  <p class="empty" id="empty" hidden>没有匹配的图解，换个词试试。</p>
 </main>
-<p class="empty" id="empty" hidden>没有匹配的图解，换个词试试。</p>
 <script>
 const q = document.getElementById('q');
 const chips = document.getElementById('chips');
 const cards = Array.from(document.querySelectorAll('a.card'));
 const shown = document.getElementById('shown');
 const empty = document.getElementById('empty');
+const list = document.getElementById('list');
+const views = document.querySelectorAll('.views button');
+const viewKey = 'cell-ai-explainer-view';
+const canRemember = location.origin !== 'null';
+function setView(mode) {{
+  list.dataset.view = mode;
+  views.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode)));
+}}
 let topic = '';
 let keyword = '';
 function apply() {{
@@ -95,6 +129,11 @@ chips.addEventListener('click', (event) => {{
   chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
   apply();
 }});
+views.forEach(btn => btn.addEventListener('click', () => {{
+  setView(btn.dataset.mode);
+  if (canRemember) localStorage.setItem(viewKey, btn.dataset.mode);
+}}));
+if (canRemember && localStorage.getItem(viewKey) === 'grid') setView('grid');
 </script>
 </body>
 </html>
@@ -103,7 +142,8 @@ chips.addEventListener('click', (event) => {{
 CARD = """<a class="card" href="{pid}.html" data-topic="{topics}" data-text="{text}">
 <h2>{headline}</h2>
 <p>{lead}</p>
-<div class="meta">{topic_label} · {day} · {chars} 字</div>
+<div class="meta">{topic_label} · {chars} 字</div>
+<time datetime="{day}">{day}</time>
 </a>"""
 
 
@@ -126,13 +166,18 @@ def with_published_date(source: str, day: str) -> str:
     return source[:start] + day + source[start + len(old):]
 
 
+def public_papers(papers: list[dict]) -> list[dict]:
+    # 保留筛选记录供日报去重，公开索引与目录使用同一范围。
+    return [paper for paper in papers if paper.get("relevance") != "failed"]
+
+
 def build(papers: list[dict] | None = None) -> int:
     if papers is None:
         papers = json.loads((ROOT / "papers.json").read_text(encoding="utf-8"))["database"]
-    dates = {paper["arxiv_id"]: paper["published_date"] for paper in papers}
+    dates = {paper["arxiv_id"]: paper["published_date"] for paper in public_papers(papers)}
     cards = []
     topic_counts: Counter[str] = Counter()
-    pages = [page for page in EXPLAINERS.glob("*.html") if page.name != "index.html"]
+    pages = [page for page in EXPLAINERS.glob("*.html") if page.stem in dates]
     for page in sorted(pages, key=lambda p: (dates[p.stem], p.stem), reverse=True):
         original = page.read_bytes().decode("utf-8")
         day = dates[page.stem]

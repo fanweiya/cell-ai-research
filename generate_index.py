@@ -2212,6 +2212,7 @@ def collection_day(paper: dict) -> str:
 
 
 def generate_html(papers, translations, generated_at, arxiv_html_status=None, code_summaries=None, evidence_manifest=None):
+    papers = build_explainer_index.public_papers(papers)
     evidence_manifest = evidence_manifest or {}
     assets = WORKSPACE / "web"
     copilot_css = (assets / "copilot.css").read_text(encoding="utf-8")
@@ -4789,7 +4790,7 @@ def main():
     print("📚 Loading papers.json...")
     with open(PAPERS_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
-    papers = data["database"]
+    papers = build_explainer_index.public_papers(data["database"])
     print(f"   Found {len(papers)} papers")
 
     print("🌐 Code repositories are analyzed remotely through gread; local cloning is disabled.")
