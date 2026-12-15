@@ -59,7 +59,9 @@ export const artwork = { routes, inputs, outputs, targets, captions, positions, 
 
 // 在禁用页面脚本的 Chromium 中排版，输出静态 SVG。页面加载时无需重新计算。
 export function fitDiagrams(spec) {
-  const pid = document.querySelector('a[href^="https://arxiv.org/abs/"]')?.pathname.split('/').at(-1);
+  const paper = [...document.querySelectorAll('a[href^="https://arxiv.org/"]')]
+    .find(a => !a.hash && /^\/(abs|html|pdf)\/\d{4}\.\d{4,5}(v\d+)?$/.test(a.pathname));
+  const pid = paper?.pathname.split('/').at(-1);
   const figures = [...document.querySelectorAll('figure')];
   const drawings = [...document.querySelectorAll('svg')].filter(s => s.querySelector('text'));
   const set = (el, attrs) => {

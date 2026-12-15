@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -28,7 +29,12 @@ if (result.errors.length) {
   const draft = resolve(dir, `explainer-${randomUUID()}.html`);
   try {
     const html = prepareRenderedHtml(result.html);
-    await writeFile(draft, reading.hybrid ? finishReading(html) : html, { flag: 'wx' });
+    const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+    delete env.PYTHONPATH;
+    const page = execFileSync(env.CELL_AI_PYTHON || 'python3', ['-m', 'tools.build_explainer_index', '--fulltext'], {
+      cwd: root, env, input: reading.hybrid ? finishReading(html) : html, maxBuffer: 64 * 1024 * 1024,
+    });
+    await writeFile(draft, page, { flag: 'wx' });
     const [report] = await auditPages([draft], { checkLinks: true, prepare: fitPage });
     if (reading.hybrid) await verifyReading(draft, root, mode === '--standalone');
     for (const issue of report.problems) console.error(`✗ ${issue}`);

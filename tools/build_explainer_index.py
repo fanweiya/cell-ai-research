@@ -10,6 +10,8 @@ from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
+from bs4 import BeautifulSoup, SoupStrainer
+
 ROOT = Path(__file__).resolve().parent.parent
 EXPLAINERS = ROOT / "explainers"
 OUT = EXPLAINERS / "index.html"
@@ -18,6 +20,7 @@ H1 = re.compile(r"<h1>(.*?)</h1>", re.S)
 EYEBROW = re.compile(r'class="(?:ve-)?eyebrow">(.*?)</(?:p|div)>', re.S)
 LEAD = re.compile(r'<p class="lead">(.*?)</p>', re.S)
 TAGS = re.compile(r"<[^>]+>")
+ARXIV_PAPER = re.compile(r"^https://arxiv\.org/(?:abs|html|pdf)/(\d{4}\.\d{4,5}(?:v\d+)?)$")
 
 PAGE = """<!doctype html>
 <html lang="zh-CN">
@@ -166,14 +169,46 @@ def with_published_date(source: str, day: str) -> str:
     return source[:start] + day + source[start + len(old):]
 
 
+def html_availability(cache: dict) -> dict[str, bool]:
+    return {pid: item["html_available"] for pid, item in cache.items()}
+
+
+def cached_availability() -> dict[str, bool]:
+    path = ROOT / "data" / "arxiv_link_status.json"
+    return html_availability(json.loads(path.read_text(encoding="utf-8")))
+
+
+def with_fulltext_link(source: str, status: dict[str, bool], pid: str | None = None) -> str:
+    header = BeautifulSoup(source, "html.parser", parse_only=SoupStrainer("header"))
+    link = header.find("a", href=ARXIV_PAPER)
+    if link is None:
+        return source
+    href = str(link["href"])
+    paper_id = href.rsplit("/", 1)[1]
+    if pid is not None and paper_id != pid:
+        raise ValueError(f"图解 {pid} 的原文链接指向 {paper_id}")
+    kind = "html" if status.get(paper_id.partition("v")[0]) else "pdf"
+    target = f"https://arxiv.org/{kind}/{paper_id}"
+    if target == href:
+        return source
+    # 只更新标题区的原文链接，保留 SVG、正文引用和页脚的原始字节。
+    line, col = link.sourceline, link.sourcepos
+    assert line is not None and col is not None
+    start = len(source) - len(source.split("\n", line - 1)[-1]) + col
+    count = 2 if link.get_text(strip=True) == href else 1
+    return source[:start] + source[start:].replace(href, target, count)
+
+
 def public_papers(papers: list[dict]) -> list[dict]:
     # 保留筛选记录供日报去重，公开索引与目录使用同一范围。
     return [paper for paper in papers if paper.get("relevance") != "failed"]
 
 
-def build(papers: list[dict] | None = None) -> int:
+def build(papers: list[dict] | None = None, arxiv_html_status: dict[str, bool] | None = None) -> int:
     if papers is None:
         papers = json.loads((ROOT / "papers.json").read_text(encoding="utf-8"))["database"]
+    if arxiv_html_status is None:
+        arxiv_html_status = cached_availability()
     dates = {paper["arxiv_id"]: paper["published_date"] for paper in public_papers(papers)}
     cards = []
     topic_counts: Counter[str] = Counter()
@@ -181,7 +216,7 @@ def build(papers: list[dict] | None = None) -> int:
     for page in sorted(pages, key=lambda p: (dates[p.stem], p.stem), reverse=True):
         original = page.read_bytes().decode("utf-8")
         day = dates[page.stem]
-        source = with_published_date(original, day)
+        source = with_fulltext_link(with_published_date(original, day), arxiv_html_status, page.stem)
         if source != original:
             temp = page.with_suffix(".html.tmp")
             temp.write_bytes(source.encode("utf-8"))
@@ -217,4 +252,7 @@ def build(papers: list[dict] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(build())
+    if sys.argv[1:] == ["--fulltext"]:
+        sys.stdout.write(with_fulltext_link(sys.stdin.read(), cached_availability()))
+    else:
+        sys.exit(build())

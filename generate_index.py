@@ -1215,7 +1215,7 @@ def refresh_arxiv_link_status(papers, offline=False):
             cache = {}
 
     if offline:
-        return cache
+        return build_explainer_index.html_availability(cache)
 
     import requests
 
@@ -1267,10 +1267,7 @@ def refresh_arxiv_link_status(papers, offline=False):
             encoding="utf-8",
         )
 
-    return {
-        clean_id: item.get("html_available")
-        for clean_id, item in cache.items()
-    }
+    return build_explainer_index.html_availability(cache)
 
 
 # ============================================================
@@ -4872,7 +4869,7 @@ def main():
     print(f"✅ Output: {OUTPUT_FILE} ({size_kb:.0f} KB)")
 
     # 图解目录与页面同源，放在同一构建步骤里，避免新增论文有页无目录。
-    build_explainer_index.build(papers)
+    build_explainer_index.build(papers, arxiv_html_status)
 
     if pipeline_failures:
         _record_pipeline_stage(

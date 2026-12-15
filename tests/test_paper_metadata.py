@@ -15,6 +15,26 @@ from tools.agent_explainers import B as explainers
 FIXTURES = Path(__file__).parent / 'fixtures'
 
 
+def test_offline_arxiv_availability():
+    status = generate_index.refresh_arxiv_link_status([], offline=True)
+    assert status['2607.07651'] is False
+    assert status['2607.04740'] is True
+
+
+@pytest.mark.parametrize('pid, kind', [('2607.07651v1', 'pdf'), ('2607.04740v1', 'html')])
+def test_explainer_fulltext_keeps_version_and_other_links(pid, kind):
+    status = generate_index.refresh_arxiv_link_status([], offline=True)
+    original = f'https://arxiv.org/abs/{pid}'
+    source = (
+        f'<header>\n<p class="meta">arXiv {pid} · <a href="{original}">原文</a> · '
+        f'<a href="../index.html#paper-{pid}">返回论文索引</a></p></header>'
+        f'<footer><a href="{original}">arXiv</a></footer>'
+    )
+    updated = directory.with_fulltext_link(source, status, pid)
+    assert updated == source.replace(original, f'https://arxiv.org/{kind}/{pid}', 1)
+    assert directory.with_fulltext_link(updated, status, pid) == updated
+
+
 def test_rolling_query_covers_a_full_week_and_paginates():
     stamp = daily.parse_date('2026-12-14T09:20:19+08:00')
     first = parse_qs(urlsplit(daily.submission_url(stamp, 0)).query)
