@@ -9,8 +9,19 @@ export function prepareDiagrams(source) {
     if (!hasClass(svg, 've-svg') && find(svg, n => hasClass(n, 've-n')).length) addClass(svg, 've-svg');
   }
   head.children.push({ html: `<style data-explainer-layout>
-figure:has(> svg.ve-svg) { max-width: 100%; overflow-x: auto; }
+body, main, article, section, figure, .wrap, .frame { min-width: 0; overflow-wrap: anywhere; }
+nav.ve-toc, .frame, div.ve-svg, :is(figure,div):has(> svg[viewBox]:not([aria-hidden])) {
+  min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto;
+}
+@media (max-width: 560px) {
+  .fig-pair { grid-template-columns: minmax(0, 1fr) !important; }
+  pre, table { max-width: 100%; overflow-x: auto; }
+  table { display: block; }
+}
 svg.ve-svg text.ve-label { fill: var(--text-dim); font-size: 14px; }
+div.ve-svg, div.ve-svg > svg { background: var(--bg); }
+svg.ve-svg .ve-n circle.stage-badge { fill: var(--text); }
+svg.ve-svg .ve-n text.stage-n { fill: var(--bg); }
 svg.ve-svg .ve-n text[text-anchor="start"] { text-anchor: start; }
 svg.ve-svg .ve-n text[text-anchor="end"] { text-anchor: end; }
 </style>\n` });

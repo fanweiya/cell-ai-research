@@ -62,7 +62,15 @@ export function inspectDiagrams({ checkLinks = false } = {}) {
       checkBox(box, name);
       checkPanels(box, name);
     });
-    const nodes = groups.map(g => bounds(g.querySelector('.sh') ?? g.querySelector('rect') ?? g));
+    const nodes = groups.map(g => {
+      const box = bounds(g.querySelector('.sh') ?? g.querySelector('rect') ?? g);
+      // 数据库图标的顶盖与柱身属于同一节点。
+      const lid = g.querySelector('ellipse.sh.lid');
+      if (!lid) return box;
+      const cap = bounds(lid);
+      return { l: Math.min(box.l, cap.l), r: Math.max(box.r, cap.r),
+        t: Math.min(box.t, cap.t), b: Math.max(box.b, cap.b) };
+    });
     const comparison = svg.closest('#design, #tradeoff') && panels.length === 2;
     nodes.forEach((box, i) => {
       const name = `节点 ${i + 1}`;
@@ -106,7 +114,34 @@ export function inspectDiagrams({ checkLinks = false } = {}) {
   return report;
 }
 
-export async function auditPages(files, { checkLinks = false } = {}) {
+// 用最终页面的屏幕坐标检查字号，允许宽图在自己的容器内滚动。
+export function inspectDisplay() {
+  const problems = [];
+  if (document.documentElement.scrollWidth > innerWidth) problems.push('页面横向溢出');
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  for (const svg of document.querySelectorAll('svg[viewBox]')) {
+    const labels = svg.querySelectorAll('text');
+    if (!labels.length) continue;
+    const rect = svg.getBoundingClientRect();
+    if (rect.right > innerWidth + 1 || rect.left < -1) {
+      let parent = svg.parentElement;
+      while (parent && !(['auto', 'scroll'].includes(getComputedStyle(parent).overflowX) &&
+        parent.scrollWidth >= rect.width - 1)) parent = parent.parentElement;
+      if (!parent) problems.push('图形超宽且无法在图内滚动');
+    }
+    for (const label of labels) {
+      const name = label.textContent.trim();
+      if (!name) continue;
+      const style = getComputedStyle(label), m = label.getScreenCTM();
+      const size = parseFloat(style.fontSize) * Math.hypot(m.c, m.d);
+      if (!(size >= 12)) problems.push(`图中文字「${name}」字号 ${size.toFixed(2)}px`);
+      if (dark && ['rgb(0, 0, 0)', 'none'].includes(style.fill)) problems.push(`深色模式文字「${name}」缺少可读颜色`);
+    }
+  }
+  return problems;
+}
+
+export async function auditPages(files, { checkLinks = false, prepare } = {}) {
   if (!files.length) throw new Error('没有可检查的图解页面');
   const browser = await chromium.launch();
   const queue = files.slice();
@@ -118,8 +153,22 @@ export async function auditPages(files, { checkLinks = false } = {}) {
       while (queue.length) {
         const file = queue.shift();
         await page.goto(pathToFileURL(resolve(file)).href);
-        const result = await page.evaluate(inspectDiagrams, { checkLinks });
-        results.push({ file, ...result });
+        if (prepare) {
+          await prepare(page, file);
+          await page.reload();
+        }
+        const problems = [];
+        let result;
+        for (const width of [320, 375, 390, 1280]) {
+          await page.setViewportSize({ width, height: 820 });
+          for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme });
+            result = await page.evaluate(inspectDiagrams, { checkLinks });
+            const display = await page.evaluate(inspectDisplay);
+            for (const issue of [...result.problems, ...display]) problems.push(`${width}px ${colorScheme} ${issue}`);
+          }
+        }
+        results.push({ file, ...result, problems });
       }
     }));
   } finally {
@@ -131,7 +180,7 @@ export async function auditPages(files, { checkLinks = false } = {}) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const dir = process.argv[2];
   const files = (await readdir(dir)).filter(f => /^\d.*\.html$/.test(f)).map(f => resolve(dir, f));
-  const results = await auditPages(files);
+  const results = await auditPages(files, { checkLinks: true });
   const count = field => results.reduce((n, r) => n + r[field], 0);
   const failures = results.filter(r => r.problems.length);
   for (const { file, problems } of failures) for (const issue of problems) console.error(`✗ ${basename(file)} ${issue}`);

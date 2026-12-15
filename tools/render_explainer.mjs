@@ -6,6 +6,7 @@ import { renderPage, prepareRenderedHtml } from './visual-explainer/plugins/visu
 import { lookAt, lookLines } from './visual-explainer/plugins/visual-explainer/kit/look.mjs';
 import { auditPages } from './explainer_geometry.mjs';
 import { prepareDiagrams } from './explainer_layout.mjs';
+import { fitPage } from './explainer_fit.mjs';
 import { finishReading, prepareReading, verifyReading } from './hybrid_reading.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -28,8 +29,8 @@ if (result.errors.length) {
   try {
     const html = prepareRenderedHtml(result.html);
     await writeFile(draft, reading.hybrid ? finishReading(html) : html, { flag: 'wx' });
+    const [report] = await auditPages([draft], { checkLinks: true, prepare: fitPage });
     if (reading.hybrid) await verifyReading(draft, root, mode === '--standalone');
-    const [report] = await auditPages([draft], { checkLinks: true });
     for (const issue of report.problems) console.error(`✗ ${issue}`);
     const layout = await lookAt(draft, { sheet: false });
     if (layout.skipped) throw new Error(`✗ 浏览器校验未完成：${layout.skipped}`);

@@ -28,6 +28,7 @@ LOCK_PATH = EVIDENCE_DIR / ".daily.lock"
 sys.path.insert(0, str(PROJECT))
 from gread_remote import collect_repository  # noqa: E402
 from daily_site_update import update_site, mark_site_pending, run_logged  # noqa: E402
+from tools.add_paper_figures import needs_figure_repair  # noqa: E402
 ARXIV_QUERY = (
     "(cat:cs.CV OR cat:cs.AI OR cat:q-bio.QM OR cat:eess.IV) AND "
     "(all:cell OR all:microscopy OR all:histopathology OR all:cytology OR "
@@ -128,7 +129,7 @@ EXPLAINER_CONCURRENCY = 10
 
 
 def explainer_command(python_executable: str, limit: int | None = None) -> list[str]:
-    """调用 claude 编码代理补齐缺少图解页的论文，--missing 只处理尚未生成的编号。
+    """补齐图解页面或页面缺少的原图。
 
     每批最多 EXPLAINER_BATCH_SIZE 篇，并在一个批次内同时处理全部选中论文。
     """
@@ -145,22 +146,25 @@ def explainer_command(python_executable: str, limit: int | None = None) -> list[
 
 
 def missing_explainer_ids(project: Path) -> list[str]:
-    """返回数据库中已通过相关性过滤但尚未生成图解页的论文编号。
+    """返回尚无图解或待补原图的相关论文编号。
 
-    判缺口径与 tools/agent_explainers.py --missing 一致：
-    只看 explainers/<arxiv_id>.html 是否存在，不依赖
-    data/explainers/manifest.json（该文件不入库，丢失时按全部缺页处理）。
+    与 tools/agent_explainers.py --missing 共用原图检查，允许没有可用原图的论文。
+    以本地页面为准，无需依赖 manifest。
     papers.json 缺失或损坏时抛出异常，由调用方处理。
     """
     db_path = project / "papers.json"
     explainers_dir = project / "explainers"
+    figures_dir = project / "data" / "figures"
     papers = json.loads(db_path.read_text(encoding="utf-8")).get("database", [])
     return [
         paper["arxiv_id"]
         for paper in papers
         if paper.get("relevance") == "passed"
         and paper.get("arxiv_id")
-        and not (explainers_dir / f"{paper['arxiv_id']}.html").is_file()
+        and (
+            not (page := explainers_dir / f"{paper['arxiv_id']}.html").is_file()
+            or needs_figure_repair(paper["arxiv_id"], page, figures_dir)
+        )
     ]
 
 

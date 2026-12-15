@@ -458,20 +458,25 @@ def main() -> int:
         print(f"旧版页面 {len(chosen)} 篇待重做", flush=True)
 
     tasks = []
+    figure_only = set()
     for paper in chosen:
         pid = paper["arxiv_id"]
-        if args.missing and (B.EXPLAINERS / f"{pid}.html").is_file() and not args.force:
-            continue
+        page = B.EXPLAINERS / f"{pid}.html"
+        if args.missing and page.is_file() and not args.force:
+            if not F.needs_figure_repair(pid, page):
+                continue
+            figure_only.add(pid)
         tasks.append(paper)
     if args.limit:
         tasks = tasks[:args.limit]
 
     claude = CLAUDE
     agent_env = dict(os.environ)
-    if tasks:
+    requires_model = any(paper["arxiv_id"] not in figure_only for paper in tasks)
+    if requires_model:
         claude, agent_env = _prepare_agent_runtime()
 
-    cleaned_repos = cleanup_dangling_repos()
+    cleaned_repos = cleanup_dangling_repos() if requires_model else 0
     if cleaned_repos:
         print(f"已清理 {cleaned_repos} 个历史遗留的克隆代码仓库", flush=True)
 
@@ -489,6 +494,17 @@ def main() -> int:
         print(f"[{number}/{len(tasks)} {time.strftime('%H:%M:%S')}] {pid} {paper.get('title', '')[:40]}", flush=True)
         work = None
         try:
+            if pid in figure_only:
+                page = B.EXPLAINERS / f"{pid}.html"
+                restored = F.insert_for(pid, timeout=_remaining_paper_time(deadline))
+                if not restored or not F.has_figure_section(page.read_text(encoding="utf-8")) or F.needs_figure_repair(pid, page):
+                    raise RuntimeError("原文图补齐未完成（检查本地草稿或渲染日志）")
+                previous = manifest["entries"].get(pid)
+                with lock_manifest:
+                    entry = {**previous, "bytes": page.stat().st_size} if isinstance(previous, dict) else None
+                    write_manifest(pid, entry, None)
+                print(f"    {pid} 原文图已补齐（未调用模型）", flush=True)
+                return True
             work, prompt, cleanup_warning = prepare(pid, paper, translations.get(pid, {}), code_summaries.get(pid, {}), index)
             fixes = 0
             src_path = work / "out" / f"{pid}.src.html"
@@ -533,6 +549,8 @@ def main() -> int:
                         "原文图插入后的页面结构问题：" + "；".join(final_problems[:5])
                     )
                 source = final_source
+            if F.needs_figure_repair(pid, B.EXPLAINERS / f"{pid}.html"):
+                raise RuntimeError("原文图补齐未完成")
             words = B.cjk_count(source)
             entry = {
                 "title_zh": translations.get(pid, {}).get("title_zh", ""),

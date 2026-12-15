@@ -8,6 +8,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,7 +33,7 @@ NAV = '<a href="#figures">原图</a>'
 
 SECTION = """<section id="figures">
 <h2>原文关键图</h2>
-<p>下面两张图取自论文原页，配注由站点自动摘写，可对照上面的机制与数字一起看。</p>
+<p>下方图片取自论文原文，配注由站点自动摘写，可对照上面的机制与数字一起看。</p>
 <div class="fig-pair">
 {figures}
 </div>
@@ -77,7 +78,9 @@ def _render_figure_block(
     source_url: str,
     source_member: str,
 ) -> str:
-    source_label = f"作者源包：{source_member}" if source_member else "论文原图"
+    source_label = f"作者源包：{source_member}" if source_member else (
+        "论文来源" if source_url.startswith("https://arxiv.org/abs/") else "论文原图"
+    )
     source = (
         f' · <a href="{html.escape(source_url, quote=True)}" target="_blank" '
         f'rel="noopener">{html.escape(source_label, quote=True)}</a>'
@@ -91,40 +94,79 @@ def _render_figure_block(
     )
 
 
-def pick(pid: str) -> list[tuple[str, str, str, str, str]]:
+def pick(pid: str, figures_dir: Path | None = None) -> list[tuple[str, str, str, str, str]]:
+    figures_dir = FIGURES if figures_dir is None else figures_dir
     base = pid.split("v")[0]
-    analysis_path = FIGURES / f"{pid}_analysis.json"
+    analysis_path = figures_dir / f"{pid}_analysis.json"
     if not analysis_path.exists():
-        analysis_path = FIGURES / f"{base}_analysis.json"
+        analysis_path = figures_dir / f"{base}_analysis.json"
     if not analysis_path.exists():
         return []
     try:
         analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+    except (OSError, json.JSONDecodeError):
         return []
-    figures_path = FIGURES / f"{base}.json"
+    if not isinstance(analysis, dict):
+        return []
+    figures_path = figures_dir / f"{base}.json"
     try:
         figures = json.loads(figures_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         figures = []
+    if not isinstance(figures, list):
+        figures = []
     rows = []
     for key, info in analysis.items():
-        if not isinstance(info, dict) or not info.get("relevant"):
+        if not key.isascii() or not key.isdecimal() or not isinstance(info, dict) or not info.get("relevant"):
             continue
-        caption = (info.get("caption") or "").strip()
+        caption = info.get("caption")
+        if not isinstance(caption, str):
+            continue
+        caption = caption.strip()
         if len(caption) < 12:
             continue
-        preview = FIGURES / "previews" / f"{pid}_{int(key) + 1}.jpg"
+        preview = figures_dir / "previews" / f"{pid}_{int(key) + 1}.jpg"
         if not preview.exists():
-            preview = FIGURES / "previews" / f"{base}_{int(key) + 1}.jpg"
+            preview = figures_dir / "previews" / f"{base}_{int(key) + 1}.jpg"
         if not preview.exists():
             continue
         figure = _figure_for_preview(figures, preview.name)
-        source_url = figure.get("source_url", "") if isinstance(figure, dict) else ""
-        source_member = figure.get("source_member", "") if isinstance(figure, dict) else ""
-        rows.append((info.get("score", 0), caption, preview.name, source_url, source_member))
+        source_url = figure.get("source_url")
+        if not isinstance(source_url, str) or not source_url:
+            source_url = f"https://arxiv.org/abs/{pid}"
+        source_member = figure.get("source_member")
+        score = info.get("score", 0)
+        rows.append((
+            score if isinstance(score, (int, float)) else 0,
+            caption,
+            preview.name,
+            source_url,
+            source_member if isinstance(source_member, str) else "",
+        ))
     rows.sort(key=lambda row: (-row[0], row[1]))
     return rows[:2]
+
+
+def has_figure_section(page: str) -> bool:
+    if 'data-reading=' in page:
+        doc = BeautifulSoup(page, 'html.parser')
+        figures = doc.select('figure[data-original]')
+        return bool(figures) and all(f.select_one('img[src^="../data/figures/originals/"]') for f in figures)
+    section = re.search(r'<section\s+id="figures"\s*>(.*?)</section>', page, re.DOTALL)
+    return bool(section and '<img src="../data/figures/previews/' in section[1])
+
+
+def needs_figure_repair(pid: str, page: Path, figures_dir: Path | None = None) -> bool:
+    """An existing HTML isn't finished when eligible original figures are still missing."""
+    if not page.is_file():
+        return False
+    text = page.read_text(encoding='utf-8')
+    if 'data-reading=' in text:
+        if 'data-original=' not in text:
+            return False
+        images = BeautifulSoup(text, 'html.parser').select('figure[data-original] img[src]')
+        return not has_figure_section(text) or any(not (page.parent / img['src']).is_file() for img in images)
+    return bool(pick(pid, figures_dir) and not has_figure_section(text))
 
 
 def insert_for(pid: str, timeout: float | None = None) -> bool:
@@ -133,9 +175,15 @@ def insert_for(pid: str, timeout: float | None = None) -> bool:
         return False
     source = src.read_text(encoding="utf-8")
     if 'data-reading' in source and BeautifulSoup(source, 'html.parser').select_one('html[data-reading]'):
+        if needs_figure_repair(pid, EXPLAINERS / f"{pid}.html"):
+            return render(pid, src, source, source, timeout=timeout)
         return False
     if 'id="figures"' in source:
         if NAV in source or '<a href="#limits"' not in source:
+            # 中断时源稿可能已补齐原图，成品仍需重新渲染。
+            page = EXPLAINERS / f"{pid}.html"
+            if has_figure_section(source) and needs_figure_repair(pid, page):
+                return render(pid, src, source, source, timeout=timeout)
             return False
         updated = source.replace('<a href="#limits"', NAV + '<a href="#limits"', 1)
         return render(pid, src, source, updated, timeout=timeout)
@@ -183,15 +231,17 @@ def render(
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
             timeout=timeout,
         )
+        if result.returncode != 0:
+            src.write_text(original, encoding="utf-8")
+            temporary.unlink(missing_ok=True)
+            return False
+        if has_figure_section(updated) and not has_figure_section(temporary.read_text(encoding="utf-8")):
+            raise RuntimeError(f"{pid}: rendered page is missing its source figures")
+        temporary.replace(out)
     except Exception:
         src.write_text(original, encoding="utf-8")
         temporary.unlink(missing_ok=True)
         raise
-    if result.returncode != 0:
-        src.write_text(original, encoding="utf-8")
-        temporary.unlink(missing_ok=True)
-        return False
-    temporary.replace(out)
     return True
 
 
