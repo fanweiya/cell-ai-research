@@ -3367,97 +3367,97 @@
   "2612.02224": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796261189.8299599
+    "checked_at": 1796966449.6684124
   },
   "2612.01070": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796261189.8299599
+    "checked_at": 1796966449.6684124
   },
   "2612.00451": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796261189.8299599
+    "checked_at": 1796966449.6684124
   },
   "2612.02317": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796261189.8299599
+    "checked_at": 1796966449.6684124
   },
   "2612.01001": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796261189.8299599
+    "checked_at": 1796966449.6684124
   },
   "2612.01018": {
     "html_available": false,
     "status_code": 404,
-    "checked_at": 1796261189.8299599
+    "checked_at": 1796966449.6684124
   },
   "2612.03664": {
     "html_available": false,
     "status_code": 404,
-    "checked_at": 1796347683.8278718
+    "checked_at": 1796966449.6684124
   },
   "2612.03678": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796347683.8278718
+    "checked_at": 1796966449.6684124
   },
   "2612.04068": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796347683.8278718
+    "checked_at": 1796966449.6684124
   },
   "2612.03910": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796347683.8278718
+    "checked_at": 1796966449.6684124
   },
   "2612.02849": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796347683.8278718
+    "checked_at": 1796966449.6684124
   },
   "2612.05295": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796434049.6983197
+    "checked_at": 1797124874.1470723
   },
   "2612.05394": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796434049.6983197
+    "checked_at": 1797124874.1470723
   },
   "2612.06273": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796434049.6983197
+    "checked_at": 1797124874.1470723
   },
   "2612.05651": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796434049.6983197
+    "checked_at": 1797124874.1470723
   },
   "2612.05599": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796434049.6983197
+    "checked_at": 1797124874.1470723
   },
   "2612.07070": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796692987.3963768
+    "checked_at": 1797386833.5707364
   },
   "2612.06695": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796692987.3963768
+    "checked_at": 1797386833.5707364
   },
   "2612.06730": {
     "html_available": true,
     "status_code": 200,
-    "checked_at": 1796692987.3963768
+    "checked_at": 1797386833.5707364
   },
   "2612.11625": {
     "html_available": true,
@@ -3573,5 +3573,155 @@
     "html_available": true,
     "status_code": 200,
     "checked_at": 1796833699.8385642
+  },
+  "2612.15465": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796966449.6684124
+  },
+  "2612.14987": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796966449.6684124
+  },
+  "2612.14713": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796966449.6684124
+  },
+  "2612.14557": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796966449.6684124
+  },
+  "2612.14516": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796966449.6684124
+  },
+  "2612.14041": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796966449.6684124
+  },
+  "2612.16520": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796975894.0305643
+  },
+  "2612.16931": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796975894.0305643
+  },
+  "2612.16492": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796975894.0305643
+  },
+  "2612.15779": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796975894.0305643
+  },
+  "2612.16246": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1796975894.0305643
+  },
+  "2612.14050": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.17515": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.17965": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.18597": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.17503": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.18600": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.18757": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.18876": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797228828.7920346
+  },
+  "2612.21127": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.21473": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.22310": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.22134": {
+    "html_available": false,
+    "status_code": 404,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.20167": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.19220": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.19456": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.19850": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.19937": {
+    "html_available": false,
+    "status_code": 404,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.19181": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
+  },
+  "2612.19160": {
+    "html_available": true,
+    "status_code": 200,
+    "checked_at": 1797386833.5707364
   }
 }

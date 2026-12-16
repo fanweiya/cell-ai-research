@@ -83,7 +83,7 @@ class ExplanationParser(HTMLParser):
             self.errors.append(f"<{tag}> repeats attributes: {', '.join(duplicates)}")
         if attr.get("id"):
             self.ids.append(attr["id"])
-        self.attr_text.extend(value for key, value in attr.items() if key not in {"style", "onclick"})
+        self.attr_text.extend(value for key, value in attr.items() if key not in {"style", "onclick"} and not (tag == "img" and key == "src" and value.startswith("data:")))
         if attr.get("style"):
             self.inline_styles.append(attr["style"])
 

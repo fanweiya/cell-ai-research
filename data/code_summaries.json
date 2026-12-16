@@ -16186,5 +16186,968 @@
     "confidence": 0.74,
     "version": 3,
     "generated_at": "2026-12-10T00:28:19.636920"
+  },
+  "2612.15465v1": {
+    "summary": "CellUDA 是一个针对组织病理细胞分类的无监督域自适应（UDA）项目：先用冻结的 CellViT-SAM-H 分割模型提取细胞 token 嵌入，再在嵌入空间训练分类头，UDA 模式下通过教师模型伪标签、EMA、TTA 和特征噪声进行源域→目标域自适应。仓库包含完整的 CLI、数据集、实验编排、训练器和数据准备脚本，属于 implementation 级别的发布；但核心训练器 trainer.py（约 1500+ 行）在证据中被大幅省略，关键算法细节无法完全确认。",
+    "repository_kind": "implementation",
+    "architecture": "入口 run.py → celluda/cli.py 解析 YAML 配置（uda.enable 决定 source-only 还是 UDA 训练，--mode 切换 train/extract/evaluate）→ celluda/experiment.py ExperimentCellVitClassifier.run_experiment 初始化 wandb、加载 CellViTSAM 分割模型与 LinearClassifier 头、构建 DetectionDatasetUDA 数据集 → celluda/trainer.py CellViTHeadTrainer 执行训练：epoch 0 时用 cellvit_model.forward(images, retrieve_tokens=True) 提取细胞 token 并缓存为 HDF5，之后在嵌入空间训练分类头；UDA 模式下维护 teacher_model（EMA，ema_alpha=0.999）、对目标域无标签 token 做伪标签（pseudo_thresh=0.99）与多视图 TTA（num_tta=3）、弱/强 token 噪声与特征 dropout。数据流：PNG 图像 + x,y,type CSV 标注 → 1024×1024 白色填充 → CellViT 分割+token 提取 → HDF5 缓存 → 分类头训练 → 目标域验证（metric 或 plot overlay）。",
+    "call_chain": "python run.py --config configs/<setting>.yaml → celluda.cli.main → load_config 合并 CLI 覆盖 → ExperimentCellVitClassifier.run_experiment(mode) → seed_run + wandb.init → load_cellvit_model(checkpoints/CellViT-SAM-H-x40-AMP.pth) → _get_cellvit_architecture 构建 CellViTSAM → DetectionDatasetUDA 构建 source/target 四个 split（train/val）并 cache_dataset → CellViTHeadTrainerUDA.fit(epochs=800) → 内部 _extract/_load_from_cache(HDF5) → training_step（监督 CE + UDA 伪标签损失）→ validation_step → 导出 head 到 checkpoints/adapted/ → 最终目标域评估（cell_detection_scores 匹配预测与 GT 质心，match_distance=12px）。",
+    "core_modules": [
+      {
+        "name": "CLI/配置",
+        "role": "YAML 驱动的入口与参数覆盖",
+        "evidence": "celluda/cli.py:build_parser/load_config/main"
+      },
+      {
+        "name": "实验编排",
+        "role": "wandb 初始化、模型加载、数据集构建、trainer 分发、三种 mode",
+        "evidence": "celluda/experiment.py:ExperimentCellVitClassifier.run_experiment/load_cellvit_model/_get_cellvit_architecture"
+      },
+      {
+        "name": "检测数据集",
+        "role": "图像+质心/类型 CSV 加载、label 映射（-1 忽略）、白色填充到 1024²、albumentations 归一化",
+        "evidence": "celluda/dataset.py:DetectionDataset.__getitem__/_parse_annotation_rows/collate_batch"
+      },
+      {
+        "name": "UDA 训练器",
+        "role": "嵌入空间分类头训练、HDF5 token 缓存、伪标签/EMA/TTA/噪声增强、验证与可视化",
+        "evidence": "celluda/trainer.py:CellViTHeadTrainer.fit/training_step/validation_step/_UnlabeledEmbeddingDataset"
+      },
+      {
+        "name": "可视化",
+        "role": "目标域预测 overlay 绘制",
+        "evidence": "celluda/visualization.py:CellClassificationVisualizer/resolve_overlay_dir"
+      },
+      {
+        "name": "数据准备",
+        "role": "CoNSeP/BRCA-M2C/PanopTILs 官方格式转为统一 x,y,type CSV 与 40× 1024² PNG",
+        "evidence": "scripts/prepare_data.py:prepare_consep/prepare_brca_m2c/prepare_panoptils"
+      },
+      {
+        "name": "第三方 CellViT++",
+        "role": "CellViTSAM 分割模型、LinearClassifier、base_ml 基类、CuPy 后处理",
+        "evidence": "third_party/cellvit/models/cell_segmentation/cellvit_sam.py, third_party/cellvit/models/classifier/linear_classifier.py"
+      }
+    ],
+    "dependencies": [
+      "PyTorch 2.8.0 / torchvision 0.23.0（CUDA 12.8 wheel）",
+      "cupy 13.6.0（conda，CuPy 后处理 DetectionCellPostProcessorCupy）",
+      "numpy 1.23.5、scipy、scikit-image、numba、pandas、h5py、albumentations、opencv-python-headless、Pillow",
+      "torchmetrics 0.11.4、torchinfo、einops、pydantic 1.10.4、schema、wandb（离线模式）、ray、tqdm",
+      "外部权重：CellViT-SAM-H-x40-AMP.pth（需手动从 CellViT++ Google Drive 下载）",
+      "外部数据：CoNSeP、BRCA-M2C、PanopTILs 官方下载，经 scripts/prepare_data.py 转换",
+      "Python 3.10.14；setuptools==65.6.3 为 torchmetrics 兼容性固定"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径：conda env create -f environment.yaml → 按 README 安装 torch cu128 与 requirements → 下载 CellViT-SAM-H 权重到 checkpoints/ → prepare_data.py 转换三个数据集 → run.py --config configs/source_consep.yaml 训练源头 → run.py --config configs/consep_to_brca.yaml 做 UDA。阻碍：① 论文声称的 WACV 2027 结果无法由静态代码验证；② trainer.py 大部分实现未在证据中展示，UDA 损失细节无法确认；③ 依赖版本组合（numpy 1.23.5 + torch 2.8 + numba 0.59 + Python 3.10）较旧，环境构建可能遇到兼容问题；④ 无单元测试（仅 split CSV），configs/splits 之外无测试覆盖。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "DetectionDataset.__getitem__ 中 offset 恒为 (0,0)，docstring 声称返回 crop offset 但代码未实现任何裁剪逻辑；若上游依赖 offset 做坐标还原会出错（当前所有图像均填充到 1024²，offset 实际无用，但属死代码/文档不符）",
+        "evidence": [
+          "celluda/dataset.py:DetectionDataset.__getitem__"
+        ],
+        "impact": "低-中：当前用法无影响，但误导性 API",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "cache_dataset() 将全部图像以 PIL Image 常驻内存（PanopTILs 约 3000 张 1024² PNG），无 LRU 或分块机制，内存占用可能很大",
+        "evidence": [
+          "celluda/dataset.py:DetectionDataset.cache_dataset"
+        ],
+        "impact": "大数据集下内存压力；experiment.py 对四个 split 均调用 cache_dataset",
+        "confidence": 0.85
+      },
+      {
+        "severity": "medium",
+        "finding": "cli.py 中 WANDB_DISABLE_SERVICE 等环境变量在 import wandb 之前用 setdefault 设置，但 experiment.py 又用 os.environ[...] 直接赋值 WANDB__SERVICE_WAIT；两处配置冗余且 cli 的 setdefault 可能被 experiment 覆盖，行为依赖导入顺序",
+        "evidence": [
+          "celluda/cli.py:main 之前的 os.environ.setdefault",
+          "celluda/experiment.py:os.environ[\"WANDB__SERVICE_WAIT\"]"
+        ],
+        "impact": "wandb 行为不一致风险，离线模式下影响小",
+        "confidence": 0.7
+      },
+      {
+        "severity": "low",
+        "finding": "dataset.py 顶层 import tqdm 但仅在 cache_dataset 中使用 tqdm.tqdm；若用户不调用 cache_dataset 仍强制依赖（requirements 已含，无实际问题）",
+        "evidence": [
+          "celluda/dataset.py:import tqdm"
+        ],
+        "impact": "可忽略",
+        "confidence": 0.9
+      },
+      {
+        "severity": "low",
+        "finding": "无任何自动化测试文件（tests_present 仅指 configs/splits/consep/test.csv 这一数据文件），核心 UDA 逻辑（伪标签、EMA、TTA、缓存哈希）均无测试",
+        "evidence": [
+          "coverage.test_files",
+          "celluda/trainer.py"
+        ],
+        "impact": "回归风险高，复现依赖手工验证",
+        "confidence": 0.95
+      }
+    ],
+    "static_limitations": [
+      "trainer.py 约 1500+ 行仅展示约 1/3，UDA 核心损失（伪标签加权、consistency、噪声增强细节）、缓存哈希逻辑、EMA 更新未能完整审阅",
+      "experiment.py 中段（数据集构建、trainer 实例化参数）被省略，无法确认 batch 组成与 UDA 开关的完整传递",
+      "所有代码均未执行，CUDA/CuPy/wandb 运行时行为、显存占用、训练收敛性均无法确认",
+      "无法验证论文报告的指标是否可由该代码复现",
+      "third_party/cellvit 大部分文件未展示，CellViTSAM.forward(retrieve_tokens=True) 的 token 语义无法确认"
+    ],
+    "confidence": 0.72,
+    "version": 3,
+    "generated_at": "2026-12-11T13:20:49.564645"
+  },
+  "2612.18876v1": {
+    "summary": "该项目实现了用于全视野数字病理切片（WSI）分类的区域图最优传输混合专家模型 ROAM（Region-Graph Optimal Transport Routing）。仓库包含完整的模型定义、单折训练与交叉验证脚本、模型重评估、多任务指标计算、特征下载、计算开销评估、路由导出、可解释性脚本以及单元/端到端冒烟测试，属于完整可运行的算法实现（implementation）。静态审阅显示代码结构清晰且各模块接口一致，但实际训练与复现高度依赖外部大型预提取特征数据集（如受门控的 UNI2-h 或 GigaPath 特征）与 GPU 环境。",
+    "repository_kind": "implementation",
+    "architecture": "模型核心位于 src/models/roam.py，采用单切片（batch size=1）多示例学习（MIL）架构，输入为预提取的 patch 特征 (N, D) 与坐标 (N, 2)，输出为分类 logits 与基于路由的 patch 显著性分数（patch_saliency），并在 self._diag 中缓存中间诊断张量。前向计算流程依次为：1) _build_regions 将 N 个 patch 按空间网格（或无坐标时的顺序分块）聚合为 M <= n_tokens 个非空区域，计算区域均值特征 H0、区域大小 A 与质心 C_cent；2) _knn_graph 基于质心构建区域 kNN 邻接图；3) 路由 GNN（GATLayer，可由 --no_routing_gnn 消融关闭）在区域图上生成仅用于路由的嵌入 Z；4) 计算区域到 E 个可学习原型的余弦距离成本（叠加 lam_size * log(A)）及基于邻居差异的稀有度加权供给分布 r，目标专家容量为均等分布 q=1/E；5) 通过图正则化 Sinkhorn 算法（_graph_sinkhorn，支持 _sinkhorn_basic 或 softmax 消融）求解传输矩阵 Pi，并经 _topk_dispatch 保留 top-k 专家得到稀疏分派权重 Alpha；6) 各专家对区域特征 H0 进行加权注意力池化，经 fusion 模块融合，并在 d_comp > 0 时拼接路由分布画像 _expert_profile(Alpha)，最后通过分类头 head 输出 logits。",
+    "call_chain": "入口（src/train.py:main 或 scripts/run_cv.sh）→ 数据加载（src/data/dataset.py:MILFeatureDataset 读取 splits/*.csv 中的 .h5 或 .pt+坐标 .h5，经 mil_collate_fn 以单切片形式输出）→ 模型构建与训练评估（src/train.py 调用 build_model、AdamW + LinearLR/CosineAnnealingLR 学习率调度、forward_slide 与 evaluate；src/models/roam.py 执行区域离散化→kNN构图→GATv2路由→图正则Sinkhorn最优传输→Top-k稀疏分派→多专家池化与融合）→ 指标与输出（src/utils/metrics.py 计算二分类 AUC/BA/F1/灵敏度/特异度或六分类 QWK/macro-F1/ACC/OvR-AUC，保存 best_model.pt、config.json、history.csv、summary.json、val_preds.csv 及可选的 external_* 结果；后续可由 src/eval.py 重算指标、scripts/summarize.py 汇总多折、scripts/export_routing.py 导出 patch 级路由表）。",
+    "core_modules": [
+      {
+        "name": "ROAM 核心模型与路由算法",
+        "role": "完成网格区域化、区域 kNN 构图、GATv2 路由表征、稀有度加权供给与图正则 Sinkhorn OT 求解、Top-k 稀疏分派、专家注意力池化、多专家融合及路由显著性导出。",
+        "evidence": "src/models/roam.py:_build_regions,_knn_graph,GATLayer,_compute_rarity,_graph_sinkhorn,_sinkhorn_basic,_topk_dispatch,forward"
+      },
+      {
+        "name": "训练与交叉验证主流程",
+        "role": "解析结构与训练超参数（含消融开关）、按折划分数据、执行早停训练循环、保存最佳权重与预测结果、测量单切片推理延迟及评估外部测试集。",
+        "evidence": "src/train.py:build_parser,build_model,build_criterion,forward_slide,evaluate,measure_inference_time,main"
+      },
+      {
+        "name": "模型重评估模块",
+        "role": "从训练目录读取 config.json 与 best_model.pt，在不重新训练的情况下于验证折或外部 manifest 上重新评估并导出 eval_* 结果。",
+        "evidence": "src/eval.py:load_run_args,parse_args,main"
+      },
+      {
+        "name": "MIL 特征数据集加载器",
+        "role": "兼容读取 UNI2-h 格式单文件 .h5 与 GigaPath 格式 .pt + 坐标 .h5，支持基于 feature_root 的路径解析及 max_patches 训练随机采样/评估截断。",
+        "evidence": "src/data/dataset.py:MILFeatureDataset,mil_collate_fn"
+      },
+      {
+        "name": "分类评估指标工具",
+        "role": "提供二分类（AUC、平衡准确率、F1、灵敏度、特异度）与多分类（二次加权 Kappa QWK、Macro-F1、准确率、逐类准确率、OvR AUC）计算。",
+        "evidence": "src/utils/metrics.py:compute_binary_metrics,compute_multiclass_metrics"
+      },
+      {
+        "name": "实验辅助与可解释性脚本",
+        "role": "包含 5 折交叉验证调度、跨折结果汇总、固定 bag 大小 FLOPs/延迟基准测试、patch 路由表导出、HuggingFace 特征下载及 WSSS4LUAD ROI 切片与 UNI2-h 特征提取。",
+        "evidence": "scripts/run_cv.sh; scripts/summarize.py:main; scripts/benchmark_cost.py:main; scripts/export_routing.py:main; scripts/download_features.py:main; scripts/interpretability/extract_wsss4luad_uni2h.py:tile_roi,embed,main"
+      },
+      {
+        "name": "自动化冒烟测试",
+        "role": "使用随机合成特征与临时 HDF5 数据集验证二分类/多分类前向与反向传播、不同 bag 大小、OT 传输边际约束、各消融配置以及 train/eval CLI 端到端一致性。",
+        "evidence": "tests/test_models.py:test_train_and_eval_step,test_roam_bag_sizes,test_roam_transport_marginals,test_roam_ablations,test_train_and_eval_cli"
+      }
+    ],
+    "dependencies": [
+      "Python 运行环境（文档标注测试于 Python 3.10）",
+      "PyTorch >= 2.1（源码使用 torch.utils.flop_counter.FlopCounterMode 及 torch.load(..., weights_only=True)；文档标注测试于 torch 2.7.1 + CUDA 11.8）",
+      "numpy, pandas, h5py, scikit-learn",
+      "huggingface_hub（用于 scripts/download_features.py 下载 HuggingFace 特征）",
+      "pytest（用于运行 tests/ 下的测试）",
+      "timm >= 0.9.8（可选，未列入 requirements.txt，仅用于 scripts/interpretability/extract_wsss4luad_uni2h.py 加载 UNI2-h 编码器）",
+      "外部预提取特征与权限：MahmoodLab/UNI2-h-features（需在 HuggingFace 同意条款并登录，约数十至上百 GB）、Dearcat/CPathPatchFeature（GigaPath 特征，不含 CRC 任务）、MahmoodLab/UNI2-h 模型权重及 WSSS4LUAD 数据集（仅可解释性脚本需要）"
+    ],
+    "reproduction_readiness": "ready",
+    "reproduction_notes": "最短验证路径：安装 requirements.txt 依赖后在仓库根目录运行 pytest -q 验证随机合成数据上的训练、评估与消融流程；完整论文复现路径：先通过 huggingface-cli login 登录并运行 scripts/download_features.py 下载 UNI2-h 或 GigaPath 特征，再使用 bash scripts/run_cv.sh <task> <encoder> 执行 5 折交叉验证，最后运行 python -m scripts.summarize --out outputs 汇总结果。主要外部阻碍在于特征体积较大且 UNI2-h 属于受门控数据集，仓库本身未附带特征文件与原始病理切片。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "疑似小样本包 GPU 设备不一致风险：src/models/roam.py 的 _build_regions 在 N <= target_M 分支仅执行 coords.float() 而未调用 .to(dev)（N > target_M 分支则显式调用了 .to(dev)）；同时 scripts/benchmark_cost.py 的 forward 函数仅将 feats 移至 device（model(feats.to(device), coords)[0]），未转换 coords 设备。当模型与 features 位于 GPU、N <= target_M 且传入 CPU 上的 coords 时，质心 C_cent 与 _knn_graph 生成的 neighbors 将保留在 CPU。",
+        "evidence": [
+          "src/models/roam.py:_build_regions",
+          "src/models/roam.py:_knn_graph",
+          "scripts/benchmark_cost.py:forward"
+        ],
+        "impact": "在 GPU 推理或基于较少 patch（<= 256）调用模型且未预先将 coords 迁至相同设备时，可能在图注意力索引或跨设备张量操作中触发运行时错误。",
+        "confidence": 0.75
+      },
+      {
+        "severity": "low",
+        "finding": "scripts/interpretability/extract_wsss4luad_uni2h.py 使用 os.path.basename(ip).split(\".\")[0] 提取文件前缀名，若原始图像文件名中除扩展名外还包含额外点号（例如患者或 ROI 编号含 '.'），会导致对应的 mask 路径拼接及输出 .h5 文件名被截断；实际 WSSS4LUAD 文件名是否含多点号需外部数据确认。",
+        "evidence": [
+          "scripts/interpretability/extract_wsss4luad_uni2h.py:main"
+        ],
+        "impact": "在含多点号文件名的非标准输入下可能跳过有效 ROI 图像，仅影响 WSSS4LUAD 可解释性特征提取脚本，不影响主干 MIL 训练与评估。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "low",
+        "finding": "scripts/summarize.py 在读取外部测试结果时硬编码索引 external_metrics.json[\"auc\"]，且直接调用 json.load(open(...)) 而未使用 with 上下文管理器。",
+        "evidence": [
+          "scripts/summarize.py:main"
+        ],
+        "impact": "当前仅二分类 NSCLC+UNI2-h 配置外部测试集，暂不影响现有流程，但若后续新增多分类外部评估（如 QWK）会引发 KeyError。",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "所有结论基于静态源码与有限摘录分析，未实际执行任何训练、测试或基准脚本，无法验证测试是否真正通过或代码在特定 PyTorch/CUDA 版本下的运行时行为。",
+      "无法确认论文报告的分类指标（AUC、QWK）、计算开销（GFLOPs、延迟）以及 WSSS4LUAD 专家可解释性结果是否可复现。",
+      "分析预算内部分文件源码摘录存在片段省略（如 src/train.py 与 src/models/roam.py 中段、scripts/interpretability/score_wsss4luad_experts.py 全文及 splits/*.csv 内容），被省略片段内部的实现细节（例如 train.py 中 DataLoader 的具体 worker 配置与设备迁移细节）无法仅凭当前摘录完全核实。",
+      "外部数据集（MahmoodLab/UNI2-h-features、Dearcat/CPathPatchFeature、WSSS4LUAD）的目录结构、张量维度及数据类型兼容性只能对照代码假设，未在真实磁盘数据上验证。"
+    ],
+    "confidence": 0.85,
+    "version": 3,
+    "generated_at": "2026-12-14T14:13:14.710317"
+  },
+  "2612.18757v1": {
+    "summary": "该仓库实现了用于口腔癌图像生成的量子启发退极化通道扩散模型（quantum-inspired depolarizing diffusion）与经典 DDPM/DDIM 扩散基线模型，覆盖一般口腔内图像预训练、临床口腔癌图像微调、样本生成与 FID/KID/CMMD 评估绘图流程。仓库包含 16 个 Python 脚本和 4 个 Jupyter Notebook，属于真实研究代码实现（implementation），但未附带数据集、预训练权重及自动化测试。静态审阅发现评估指标函数（如 `compute_kid_from_feats` 与 `compute_fid_from_feats`）和部分推理接口存在明确或疑似运行时缺陷，使用前需修复并验证。",
+    "repository_kind": "implementation",
+    "architecture": "仓库按模型范式分为 `classical_model/`（高斯噪声基线）与 `quantum_inspired_model/`（量子退极化通道模型）两大分支，各包含 `pretraining/` 与 `fine_tuning/` 两个阶段，并共享 `src/` 核心模块与 `figures/` 绘图脚本。骨干网络均通过 `src/diffusion_utils.py:build_unet` 构造 `diffusers.UNet2DModel`（默认 256×256 输入、通道 `(32, 64, 128, 256)`、8 头注意力与 `positional` 时间嵌入）。经典分支使用 `DDPMScheduler`（线性 $\\beta \\in [0.0001, 0.02]$，预测 `epsilon`），推理时支持 `DDPM` 或 `DDIM` 采样；量子启发分支通过 `src/depolarizing_diffusion.py:DepolarizingDiffusion` 将像素编码为角度 $\\theta=\\pi v/255$，沿线性退极化调度 $\\bar{\\gamma}_t=1-t/T$ 按玻恩规则 $P(|1\\rangle|v,t)=(1-\\bar{\\gamma}_t\\cos\\theta)/2$ 与二项分布 `Binomial(n_shots, P)` 生成受损图像 $x_t$（训练目标为干净图像 $x_0$），推理时在 `src/quantum_generation.py` 中使用噪声重引入（Algorithm 1）或基于期望退化的校正采样（Algorithm 2）进行逆向重建。",
+    "call_chain": "训练入口（`classical_model/*/01_train_*.py` 或 `quantum_inspired_model/*/01_train_*.py`）→ 数据加载（`src/diffusion_utils.py:build_split_loaders` / `build_loader` → `ImageDataset` 读取并归一化至 `[-1, 1]`）→ 模型与前向加噪（`build_unet` 构建 `UNet2DModel`；经典分支调用 `forward_noise_diffusers` 监督噪声 `epsilon`，量子分支调用 `DepolarizingDiffusion.get_training_batch_torch` 监督原图 `x0`，均采用 `nn.MSELoss`、Adam 与混合精度训练并保存 `.pth` 权重和 `.npy` 损失曲线）→ 样本生成（`02_generate_samples.ipynb` 或 `src/classical_generation.py:generate_from_checkpoint` / `src/quantum_generation.py:generate_samples`）→ 评估与绘图（`*/03_evaluate.py` 调用 `src/metrics.py` 输出指标 CSV → `figures/plot_training_losses.py` 与 `figures/plot_evaluation_metrics.py` 绘图）。（注：部分训练脚本、Notebook 及量子评估脚本完整正文未在本次分析摘录中展开，上述调用链依据已展示源码与符号检索交叉确认。）",
+    "core_modules": [
+      {
+        "name": "DepolarizingDiffusion",
+        "role": "定义量子退极化通道线性调度、玻恩规则测量概率、矩统计、前向二项采样与先验采样",
+        "evidence": "src/depolarizing_diffusion.py:DepolarizingDiffusion"
+      },
+      {
+        "name": "diffusion_utils",
+        "role": "构建共享 UNet2DModel 与经典 DDPMScheduler，提供 ImageDataset、数据加载器及图像目录读取工具",
+        "evidence": "src/diffusion_utils.py:build_unet,build_noise_scheduler,ImageDataset,forward_noise_diffusers,build_split_loaders"
+      },
+      {
+        "name": "classical_generation",
+        "role": "从经典分支检查点加载 U-Net，通过 DDPM/DDIM 调度器与可控随机种子执行图像生成与保存",
+        "evidence": "src/classical_generation.py:load_unet_from_checkpoint,build_inference_scheduler,generate_from_checkpoint"
+      },
+      {
+        "name": "quantum_generation",
+        "role": "从量子分支检查点加载 U-Net，实现 Algorithm 1（噪声重引入）与 Algorithm 2（期望退化校正采样）图像生成",
+        "evidence": "src/quantum_generation.py:load_model,generate_samples,degrade_mean_torch"
+      },
+      {
+        "name": "metrics",
+        "role": "提取 Inception-v3 特征并计算 FID、KID，以及基于 OpenCLIP ViT-L-14 的 CMMD 和随机种子/CSV 日志管理",
+        "evidence": "src/metrics.py:get_inception_features,compute_fid_from_feats,compute_kid_from_feats,compute_fid_kid,compute_cmmd"
+      },
+      {
+        "name": "evaluate_scripts",
+        "role": "遍历训练检查点生成样本，与真实训练集/验证集对比计算 FID/KID/CMMD 并输出原始及汇总 CSV",
+        "evidence": "classical_model/fine_tuning/03_evaluate.py:main,classical_model/pretraining/03_evaluate.py:main"
+      },
+      {
+        "name": "figure_plotters",
+        "role": "读取 .npy 训练/验证损失与 agg.csv 评估指标汇总表并绘制出版级 PDF/PNG 图表",
+        "evidence": "figures/plot_training_losses.py:plot_losses,figures/plot_evaluation_metrics.py:plot_metric"
+      }
+    ],
+    "dependencies": [
+      "Python 环境与 requirements.txt 中声明的依赖（requirements.txt 具体内容未在摘录中展示，精确版本锁定情况无法确认）",
+      "PyTorch（含 torch.amp 混合精度与 torchvision）",
+      "diffusers（UNet2DModel、DDPMScheduler、DDIMScheduler）",
+      "torchmetrics（FrechetInceptionDistance、KernelInceptionDistance，运行时需加载 Inception-v3 权重）",
+      "open_clip（计算 CMMD 所需，加载 ViT-L-14 openai 权重；未安装时 compute_cmmd 返回 NaN）",
+      "numpy、scipy、pandas、opencv-python（cv2）、Pillow（PIL）、matplotlib、tqdm",
+      "外部数据：一般口腔内图像数据集（data/intraoral_general_dataset/{train,valid,test}/images）及临床口腔癌按患者划分数据集（data/oral_cancer_splits/）"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：1）创建虚拟环境并安装 `requirements.txt`；2）准备并放置一般口腔内图像与口腔癌临床划分数据集；3）依次运行 `01_train_pretraining.py` 与 `01_train_finetuning.py`；4）通过 `02_generate_samples.ipynb` 或 `src/*_generation.py` 生成样本，运行 `03_evaluate.py` 与 `figures/` 脚本。主要阻碍：1）仓库不含数据集与预训练权重；2）`src/metrics.py` 中 `compute_kid_from_feats`（误传特征向量给图像级接口）与 `compute_fid_from_feats`（疑似不可用的 `torch.linalg.sqrtm`）会阻碍 `03_evaluate.py` 正常执行；3）`src/quantum_generation.py:generate_samples` 默认字符串参数 `device=\"cpu\"` 与函数内 `device.type` 访问冲突；4）`DepolarizingDiffusion` 在训练与采样中需将张量拷贝至 CPU 用 NumPy 采样，存在性能瓶颈且未设 `n_shots` 默认值。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "compute_kid_from_feats 将已提取的 2048 维 Inception 特征张量直接传入 torchmetrics 的 KernelInceptionDistance.update()，而该接口预期接收原始图像张量（uint8 4D 图像批次）以供其内部 Inception 网络前向提取特征，导致维度与类型不匹配报错。",
+        "evidence": [
+          "src/metrics.py:compute_kid_from_feats",
+          "src/metrics.py:get_inception_features",
+          "classical_model/fine_tuning/03_evaluate.py:main"
+        ],
+        "impact": "调用 compute_kid_from_feats 的评估脚本（如 classical_model/fine_tuning/03_evaluate.py）在计算 KID 时将崩溃。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "high",
+        "finding": "疑似：compute_fid_from_feats 调用了 torch.linalg.sqrtm((sigma1 @ sigma2).cpu())，而标准 PyTorch 的 torch.linalg 模块通常不提供 sqrtm 函数（常规做法为调用 scipy.linalg.sqrtm）。",
+        "evidence": [
+          "src/metrics.py:compute_fid_from_feats",
+          "classical_model/fine_tuning/03_evaluate.py:main"
+        ],
+        "impact": "在标准 PyTorch 环境下运行评估脚本可能抛出 AttributeError 导致 FID 计算失败（需运行时验证具体 PyTorch 版本）。",
+        "confidence": 0.85
+      },
+      {
+        "severity": "high",
+        "finding": "quantum_generation.py 中 generate_samples 函数的默认参数 device=\"cpu\" 为字符串类型，但函数体内部两处直接访问了 device.type == \"cuda\"，且未在函数入口将其转换为 torch.device。",
+        "evidence": [
+          "src/quantum_generation.py:generate_samples"
+        ],
+        "impact": "直接调用 generate_samples（使用默认 device=\"cpu\" 或传入字符串 \"cuda\"/\"cpu\"）将立即触发 AttributeError。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "classical_model/fine_tuning/03_evaluate.py 文件文档字符串声明使用 200 步 DDIM 调度器进行生成，但实际调用 generate_from_checkpoint 时未传入 scheduler_type，从而回退到 classical_generation.py 的默认值 \"ddpm\"（与 pretraining/03_evaluate.py 显式指定 \"ddim\" 不一致）。",
+        "evidence": [
+          "classical_model/fine_tuning/03_evaluate.py:main",
+          "src/classical_generation.py:generate_from_checkpoint",
+          "classical_model/pretraining/03_evaluate.py:main"
+        ],
+        "impact": "实际评估使用的采样器为 DDPM 而非文档所述的 DDIM，可能影响微调评估结果与对比实验的一致性。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "medium",
+        "finding": "classical_model/fine_tuning/03_evaluate.py 在每个 split 的 50 次 bootstrap 循环内部重复调用 compute_cmmd(splits[split_name], fg_imgs)，导致每次迭代都重新对真实集与生成子集提取 CLIP ViT-L-14 特征；同时 rng.choice(..., size=len(rf), replace=False) 未检查 len(gen_feats) >= len(rf)。",
+        "evidence": [
+          "classical_model/fine_tuning/03_evaluate.py:main",
+          "src/metrics.py:compute_cmmd"
+        ],
+        "impact": "大幅拖慢评估计算速度；若合并后的 train_val 真实样本数超过 num_gen（默认 1000），无放回抽样将抛出 ValueError。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "DepolarizingDiffusion 的 forward_torch 与 get_training_batch_torch 每次均通过 .detach().cpu().numpy() 将张量拷贝至主机内存并在 CPU 上运行 np.random.binomial 后再拷回设备；此外构造函数 n_shots 默认为 None 且未做校验，未传入时调用前向或先验采样会触发 TypeError。",
+        "evidence": [
+          "src/depolarizing_diffusion.py:DepolarizingDiffusion.__init__",
+          "src/depolarizing_diffusion.py:DepolarizingDiffusion.forward_torch",
+          "src/depolarizing_diffusion.py:DepolarizingDiffusion.get_training_batch_torch"
+        ],
+        "impact": "在 GPU 训练和迭代采样时引入显著的 CPU-GPU 同步与计算开销；默认构造实例化后直接调用采样方法会失败。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "微调评估脚本 classical_model/fine_tuning/03_evaluate.py 输出长表格式 summary.csv（含 split 列），与 figures/plot_evaluation_metrics.py 期望的宽表 agg.csv（fid_v_mean、fid_t_mean 等列）不直接兼容；且评估循环中对 raw.csv 与 summary.csv 追加写入，循环结束后又覆写 summary.csv，重跑时 raw.csv 会混入历史旧记录。epoch 解析也硬编码依赖文件名末尾 \"-<int>.pth\" 格式。",
+        "evidence": [
+          "classical_model/fine_tuning/03_evaluate.py:main",
+          "figures/plot_evaluation_metrics.py:plot_metric"
+        ],
+        "impact": "重跑微调评估易产生脏数据，且无法直接将 fine_tuning/03_evaluate.py 的输出喂给 plot_evaluation_metrics.py 绘图。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "low",
+        "finding": "训练与评估阶段的图像读取和缩放管线存在差异：ImageDataset 使用 cv2.imread 与 cv2.resize（默认双线性），而 load_images_from_dir 与 load_image 使用 PIL.Image.open 与 Image.resize（双三次或 LANCZOS）；另外 build_split_loaders 默认只匹配 \"*.jpg\"。",
+        "evidence": [
+          "src/diffusion_utils.py:ImageDataset",
+          "src/diffusion_utils.py:load_images_from_dir",
+          "src/diffusion_utils.py:build_split_loaders",
+          "src/depolarizing_diffusion.py:load_image"
+        ],
+        "impact": "不同插值算法与颜色解码库可能带来轻微的像素分布差异；若训练集包含 PNG 图像且未覆盖 pattern 参数则会漏读。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "仓库无任何自动化测试文件（tests_present 为 false），且 classical_generation.py:load_unet_from_checkpoint 使用 strict=False 加载权重，可能静默掩盖模型结构与检查点不匹配问题。",
+        "evidence": [
+          "src/classical_generation.py:load_unet_from_checkpoint"
+        ],
+        "impact": "代码改动或跨版本复用检查点时缺乏自动回归保障，结构不匹配风险不易被及时发现。",
+        "confidence": 0.95
+      }
+    ],
+    "static_limitations": [
+      "仅基于 GitHub 仓库 HEAD 状态的远程静态证据分析，未克隆仓库，也未运行任何训练、采样或评估代码。",
+      "requirements.txt、4 个 02_generate_samples.ipynb、01_train_*.py 及 quantum_inspired_model/*/03_evaluate.py 的完整内容未在本次源码摘录中全部展示，其精确依赖版本、超参数设定及量子评估脚本内部实现细节无法完全确认。",
+      "仓库不包含训练/临床数据集及模型权重，无法验证患者级划分是否无泄漏、显存占用、训练收敛行为以及论文中声明的生成质量指标。",
+      "无法静态确认目标执行环境中 PyTorch、torchmetrics、diffusers 及 open_clip 的实际安装版本行为（例如 torch.linalg.sqrtm 是否可用以及 torch.load 默认参数兼容性）。"
+    ],
+    "confidence": 0.82,
+    "version": 3,
+    "generated_at": "2026-12-14T14:13:30.693950"
+  },
+  "2612.14050v2": {
+    "summary": "该仓库在 readme.md 中声明为论文《GroupMedSAM: Lightweight Text-Guided Medical Image Segmentation via Group Fusion》的官方代码库，但当前处于纯文档占位状态。仓库目录下仅包含一个 readme.md 文件，没有任何源码文件、配置文件或测试文件。作者在说明中明确表示源代码、预训练模型和使用指南仍在整理中，将在稿件初审阶段结束后发布，因此目前不具备可用性或评估算法实现的基础。",
+    "repository_kind": "placeholder",
+    "architecture": "无法确认。仓库当前仅包含 readme.md，代码文件数为 0，没有任何模型定义、网络层或数据处理源码，无法判断实际架构与数据流。",
+    "call_chain": "无法确认。仓库中不存在任何代码入口、数据加载器、核心融合/分割算法实现或输出逻辑。",
+    "core_modules": [],
+    "dependencies": [
+      "无法确认（仓库中无 requirements.txt、environment.yml、pyproject.toml 等依赖清单，也无任何源码导入语句）"
+    ],
+    "reproduction_readiness": "placeholder",
+    "reproduction_notes": "当前完全无法复现，不存在最短复现路径。仓库中缺少全部源代码、环境依赖说明、数据集处理脚本、运行命令及预训练模型权重，须等待作者后续提交代码。",
+    "issues": [
+      {
+        "severity": "blocker",
+        "finding": "confirmed：仓库当前仅为占位状态，缺失全部实现代码、依赖清单及运行说明。",
+        "evidence": [
+          "readme.md"
+        ],
+        "impact": "研究者无法审阅轻量级文本引导或组融合分割的具体实现，也无法运行任何训练、推理或复现实验。",
+        "confidence": 0.98
+      }
+    ],
+    "static_limitations": [
+      "本次审阅仅通过 gread HTTP API 远程静态检查仓库 HEAD 状态，未执行克隆或运行任何代码。",
+      "由于仓库尚未公开任何源码、权重和配置文件，无法评估实际代码质量、运行环境兼容性及论文指标的可复现性。"
+    ],
+    "confidence": 0.98,
+    "version": 3,
+    "generated_at": "2026-12-14T14:13:38.662843"
+  },
+  "2612.17515v1": {
+    "summary": "BlobNet 是一个面向原子分辨率扫描透射电子显微镜（STEM/HAADF）图像的原子中心定位 U-Net 流水线，核心包 blobnet 实现了合成含噪原子图像生成、U-Net 热图回归网络、加权高斯热图损失、亚像素峰值提取与匈牙利匹配评估以及实验 NSID 文件读取。仓库同时包含配套的 CLI 脚本、YAML 数据与模型配置、5 个实验 .hf5 图像、预训练模型权重及论文/补充材料 LaTeX 源码。从目录结构与已检视源码判断，仓库属于完整实现（implementation），但仓库内未包含自动化测试。",
+    "repository_kind": "implementation",
+    "architecture": "项目分为四层：1）数据合成与加载层（blobnet/synthetic.py、blobnet/experimental.py）：支持随机泊松盘/弛豫原子、周期立方/六角晶格以及 ASE 晶胞投影三类点云生成，经高斯模糊、非均匀背景、低频噪声、泊松散粒噪声与高斯读出噪声渲染为单通道输入图像与 Gaussian 目标热图，并通过多进程保存为按样本分片的 .npz（train/val/test）或由 SavedAtomImageDataset/GeneratedAtomImageDataset 读取；实验数据通过 pyTEMlib.file_tools.open_file 读取 NSID .hf5 文件的 Channel_000 并校验 pixel_size_nm 元数据。2）模型与损失层（blobnet/networks.py、blobnet/loss_func.py）：UNet 采用多级 EncoderBlock（双 3x3 Conv2d+BatchNorm2d+ReLU 与 MaxPool2d）、带 Dropout 的瓶颈 ConvBlock 以及 ConvTranspose2d 上采样 DecoderBlock，末端以 1x1 卷积输出单通道原始 logits；CombinedGaussianLoss 在默认 from_logits=True 时先经 sigmoid 再按阈值对峰值区域赋 peak_boost 权重计算加权 MSE 与全局 MSE 的组合损失。3）训练与实验编排层（scripts/train_unet.py、scripts/train_manuscript_models.py）：通过 YAML 配置与 CLI 参数完成训练、验证早停检查点保存、测试集损失计算及历史曲线输出，并可串联数据集检查/生成、三套手稿模型训练、像素尺度扫描与图表重绘。4）定位评估与可视化层（blobnet/metrics.py、blobnet/visualization.py）：对预测热图通过 maximum_filter 局部极大值与局部窗口加权质心提取亚像素坐标，使用 scipy.optimize.linear_sum_assignment 做最大距离约束下的二分图匹配，统计 TP/FP/FN、Precision/Recall/F1 与 (dx, dy) 偏移误差分布。",
+    "call_chain": "CLI 入口（pyproject.toml 中定义的 blobnet-generate-dataset -> scripts.generate_training_dataset:main；blobnet-train -> scripts.train_unet:main；blobnet-train-manuscript -> scripts.train_manuscript_models:main；blobnet-reproduce-publication -> scripts.reproduce_publication:main）→ 训练编排（scripts/train_manuscript_models.py 校验输出目录样本数并按需调用 scripts/generate_training_dataset.py，随后调用 scripts/train_unet.py）→ 数据加载与合成（blobnet/synthetic.py 生成并写入 .npz 分片，SavedAtomImageDataset 供 DataLoader 加载；实验图由 blobnet/experimental.py:open_experimental_image 加载）→ 前向与优化（scripts/train_unet.py:train_model 构建 UNet 与 CombinedGaussianLoss 执行训练与验证早停）→ 评估与输出（保存 unet_best.pth、unet_loss_history.npz、loss_history.csv、training_metrics.json、loss_curves.png 及 resolved_config.yaml；scripts/make_manuscript_figures.py 等调用 blobnet/metrics.py 与 blobnet/visualization.py 生成定量指标与图件，但 generate_training_dataset.py、reproduce_publication.py 与 make_manuscript_figures.py 内部实现未在源码摘录中展示，细节无法确认）。",
+    "core_modules": [
+      {
+        "name": "合成原子图像与数据集管线",
+        "role": "定义 ImageFormationConfig、RandomAtomImageConfig、PeriodicLatticeConfig、AseStructureProjectionConfig 与 PointCloud，生成带噪声合成原子图像与目标热图并支持多进程分片保存为 .npz。",
+        "evidence": "blobnet/synthetic.py:ImageFormationConfig,RandomAtomImageConfig,PeriodicLatticeConfig,AseStructureProjectionConfig,generate_and_save_dataset_splits"
+      },
+      {
+        "name": "U-Net 热图回归网络",
+        "role": "实现可配置滤波器阶段数的 2D U-Net（ConvBlock、EncoderBlock、DecoderBlock、UNet），提供 build_unet 与 build_model 工厂函数（当前仅允许 variant='unet'）。",
+        "evidence": "blobnet/networks.py:UNet,ConvBlock,EncoderBlock,DecoderBlock,build_unet,build_model"
+      },
+      {
+        "name": "高斯热图加权损失",
+        "role": "结合全局 MSE 与基于目标热图阈值掩码（peak_boost）的峰值区域加权 MSE，支持从 logits 自动应用 sigmoid。",
+        "evidence": "blobnet/loss_func.py:CombinedGaussianLoss"
+      },
+      {
+        "name": "亚像素峰值提取与定位评估",
+        "role": "通过 maximum_filter 寻找局部极大值并用局部窗口加权质心精修亚像素坐标，基于 linear_sum_assignment 完成预测与真值点集匹配并汇总 TP/FP/FN、F1 与偏移分布。",
+        "evidence": "blobnet/metrics.py:extract_subpixel_peak_positions,match_coordinate_sets,evaluate_heatmap_localization,aggregate_localization_metrics"
+      },
+      {
+        "name": "偏移云统计",
+        "role": "对 DataLoader 批次预测热图执行 sigmoid 与定位匹配，汇总匹配点对的 dx/dy 偏移量、RMSE、Precision、Recall 与 F1。",
+        "evidence": "blobnet/visualization.py:collect_matched_offsets"
+      },
+      {
+        "name": "实验显微数据读取",
+        "role": "调用 pyTEMlib.file_tools.open_file 读取 NSID .hf5 文件的指定通道（默认 Channel_000），校验二维形状与 pixel_size_nm 元数据。",
+        "evidence": "blobnet/experimental.py:open_experimental_image"
+      },
+      {
+        "name": "单模型训练与手稿全流程编排脚本",
+        "role": "train_unet.py 负责设备解析、训练/验证/测试循环、早停及训练产物落盘；train_manuscript_models.py 串联数据集完整性检查、三模型训练、像素尺度 sweep 与手稿图表生成。",
+        "evidence": "scripts/train_unet.py:resolve_training_device,train_model,main; scripts/train_manuscript_models.py:read_dataset_plan,count_dataset_samples,main"
+      }
+    ],
+    "dependencies": [
+      "Python >=3.10 与 uv 包管理器（含 uv.lock 锁文件）",
+      "PyTorch >=2.1 与 TorchVision >=0.16（pyproject.toml 中在 Linux 与 Windows 平台显式绑定 CUDA 12.8 源 https://download.pytorch.org/whl/cu128）",
+      "科学计算与原子结构库：numpy >=1.24、scipy >=1.11、ase >=3.23",
+      "显微图像读取与数据处理：pytemlib >=0.2026.6.0、h5py >=3.10、pillow >=9.4、pyyaml >=6.0",
+      "绘图与交互环境：matplotlib >=3.7、ipykernel >=6.29、jupyterlab >=4.2、notebook >=7.2",
+      "实验与预训练数据：experimental_data/ 下 5 个包含 Channel_000（HAADF）与 pixel_size_nm 元数据的 NSID .hf5 文件，以及 artifacts/manuscript_models/ 下的模型权重",
+      "外部可选工具：编译论文与补充材料 PDF 需安装 latexmk（由 README.md 与 supplemental/BlobNet_SI/README.md 说明）"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "静态审阅可见完整包代码、uv.lock、YAML 配置、5 份实验 .hf5 文件与已打包的 artifacts/manuscript_models/ 权重，理论最短复现路径为：1）执行 uv sync --frozen 安装锁定环境；2）按 README.md 运行 uv run blobnet-reproduce-publication --target audit 与 --target manuscript / --target si 复现图表，或运行 uv run blobnet-generate-dataset 与 uv run blobnet-train（或 uv run blobnet-train-manuscript）重新生成数据集并从头训练。主要潜在阻碍在于：Linux/Windows 环境依赖 NVIDIA GPU 驱动与 CUDA 12.8 PyTorch wheel 源、pytemlib>=0.2026.6.0 版本可用性、完整训练与数据生成涉及较大规模样本（512x512、每配置 1024/256/256 样本）以及未经源码摘录展示的 reproduce_publication.py 与 model_configs 实际行为。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "实验数据读取函数强绑定 pyTEMlib NSID 格式及特定通道与元数据键（Channel_000 与 pixel_size_nm），且未验证通道缺失或无标定信息时的回退策略。",
+        "evidence": [
+          "blobnet/experimental.py:open_experimental_image",
+          "experimental_data/README.md"
+        ],
+        "impact": "研究者若直接将外部常见格式（如 TIFF、PNG 或不含 pixel_size_nm 元数据的 HDF5）输入该加载器会直接抛出 KeyError 或 ValueError，需要自行编写适配代码。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "pyproject.toml 对 Linux/Windows 强制将 torch 与 torchvision 指向 pytorch-cu128 索引，并要求 pytemlib>=0.2026.6.0；在无 CUDA 12.8 环境、离线环境或仅需 CPU 的机器上可能影响 uv sync 解析或下载（疑似受本地网络与驱动环境影响）。",
+        "evidence": [
+          "pyproject.toml:[tool.uv.sources]",
+          "pyproject.toml:[[tool.uv.index]]",
+          "pyproject.toml:dependencies"
+        ],
+        "impact": "非 CUDA 12.8 主机或内网环境下环境初始化可能受阻或下载大体积 CUDA wheel。",
+        "confidence": 0.75
+      },
+      {
+        "severity": "low",
+        "finding": "extract_subpixel_peak_positions 在最小间距去重时，将尚未精修的整数候选坐标 [y, x] 与已精修的亚像素坐标 refined_buffer 做欧氏距离比较（< min_distance）。",
+        "evidence": [
+          "blobnet/metrics.py:extract_subpixel_peak_positions"
+        ],
+        "impact": "当相邻峰中心距离接近 min_distance 边界时，是否被抑制会受前一个峰的亚像素偏移方向影响，导致极少数边界候选的保留行为轻微不对称。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "low",
+        "finding": "scripts/train_manuscript_models.py 通过读取 configs/dataset_configs/*.yaml 判断数据集输出路径，但调用 scripts/train_unet.py 时未显式覆盖 --dataset-dir，而是假设 configs/model_configs/*_unet.yaml 中的数据集路径与前者一致（因 model_configs 未在摘录中展示，配置一致性疑似需人工保持）。",
+        "evidence": [
+          "scripts/train_manuscript_models.py:read_dataset_plan",
+          "scripts/train_manuscript_models.py:main"
+        ],
+        "impact": "若后续修改了 dataset_configs 中的 output_dir 而未同步修改对应 model_configs，跳过或执行生成后训练可能读取错误的数据集目录或报错。",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "本次仅通过 gread HTTP API 进行远程静态代码审阅，未 clone 仓库，未执行任何训练、推理、数据生成、图表重绘或 LaTeX 编译。",
+      "configs/model_configs/*.yaml、.github/workflows/reproducibility.yml 以及 scripts/generate_training_dataset.py、scripts/reproduce_publication.py、scripts/make_manuscript_figures.py、scripts/make_supplemental_figures.py、scripts/run_pixel_size_sweep.py、scripts/measure_experimental_features.py 未在 source_files 摘录中完整呈现，其内部参数校验与调用细节无法确认。",
+      "blobnet/synthetic.py 与 blobnet/metrics.py 中间部分在分析摘录中省略，部分底层辅助函数（如点云放松迭代或 Hungarian 矩阵构造边界分支）未能逐行审阅。",
+      "无法验证 artifacts/manuscript_models/*.pth 权重与当前 networks.py 结构在运行时的张量键名完全匹配性，亦无法证明论文与补充材料中的定量数值可完全复现。"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-14T14:13:48.659946"
+  },
+  "2612.21127v1": {
+    "summary": "vkdispatch 是一个面向多后端（默认 Vulkan，可选 CUDA、OpenCL 及纯代码生成 dummy 后端）的 Python GPU 计算框架，提供 @vd.shader 单源核函数编写、运行时源码生成、原生/VkFFT 傅里叶变换、归约及 CommandGraph 批量调度功能。从目录树（含 132 个 Python 文件、16 个 C++ 文件、1 个头文件以及 14 个测试文件）和构建配置来看，该项目具备完整的核心代码库、原生 C++/Cython 扩展及测试集，属于完整实现（implementation）。由于部分核心运行时与代码生成文件未在本次远程分析中读取成功或超出摘录范围，其内部内核生成与原生显存管理细节尚无法静态确认。",
+    "repository_kind": "implementation",
+    "architecture": "依据目录结构、setup.py、测试文件及文档检索结果，系统由四层构成：(1) 核函数与代码生成层（vkdispatch/shader、vkdispatch/codegen），通过 @vd.shader 装饰器记录算子并向 GLSL、CUDA C 或 OpenCL C 生成目标代码；(2) 基础资源与执行管线层（vkdispatch/base、vkdispatch/execution_pipeline），封装 Buffer、Image1D/2D/3D、DescriptorSet、ComputePlan、CommandGraph 延迟录制及 CUDA Graph 捕获；(3) 高层数值算法层（vkdispatch/fft、vkdispatch/vkfft、vkdispatch/reduce），分别提供基于代码生成的 Cooley-Tukey FFT/卷积（vd.fft）、Vulkan 下基于 VkFFT 的变换计划封装（vd.vkfft）和归约原语（vd.reduce）；(4) 后端与原生运行时层（vkdispatch/backends、vkdispatch_native），通过 backend_selection.py 路由至 C++/Cython 编写的 Vulkan 原生扩展（集成 VMA、Volk、VkFFT、glslang 与 macOS MoltenVK）、cuda-python 后端、pyopencl 后端或 dummy 后端。因底层源码未完整读取，各层间的具体缓冲生命周期与同步机制无法确认。",
+    "call_chain": "CLI 入口（vkdispatch/cli.py:cli_entrypoint）或用户脚本调用 vd.initialize(backend=...) / vd.make_context(...) 初始化后端上下文（或依赖首次调用自动初始化）→ 通过 vd.Buffer / vd.asbuffer / vd.asrfftbuffer / vd.Image1D|2D|3D 分配设备内存并写入 NumPy 数据 → 定义 @vd.shader 核函数或调用 vd.fft / vd.vkfft / vd.reduce 接口构建算子与执行计划（ShaderFunction.build() 与 CommandGraph 的内部录制、编译及调度细节因源码未完全读取而无法确认）→ 触发管线执行并通过 read(0) / read_real(0) 将结果读回主机端。",
+    "core_modules": [
+      {
+        "name": "CLI 入口模块",
+        "role": "解析 --vulkan/--cuda/--opencl 等参数，初始化对应后端并输出可用设备信息",
+        "evidence": "vkdispatch/cli.py:cli_entrypoint"
+      },
+      {
+        "name": "构建与多包分发配置",
+        "role": "支持 full/core/native/meta 四种构建目标，配置 C++17 原生扩展编译及 VMA/volk/VkFFT/MoltenVK 链接",
+        "evidence": "setup.py:setup_for_target,build_native_extension"
+      },
+      {
+        "name": "后端选择模块",
+        "role": "管理进程内唯一激活后端（vulkan/cuda/opencl/dummy）并在后端不可用时抛出 BackendUnavailableError",
+        "evidence": "vkdispatch/backends/backend_selection.py"
+      },
+      {
+        "name": "数据缓冲与图像测试入口",
+        "role": "覆盖 1D/2D/3D 缓冲及图像创建、写入、读取与线性采样接口（相关基类源码因读取报错未展开）",
+        "evidence": "tests/test_buffer.py,tests/test_image.py"
+      },
+      {
+        "name": "代码生成与索引变换验证",
+        "role": "通过 @vd.shader 与 vkdispatch.codegen（如 ravel_index/unravel_index、算术运算）生成并验证核函数",
+        "evidence": "tests/test_codegen.py,tests/test_ravel.py"
+      },
+      {
+        "name": "FFT 与卷积工作流",
+        "role": "提供 vd.fft（1D/2D/3D 复数及实数 FFT/IFFT/卷积/转置）与 Vulkan 专用的 vd.vkfft 接口",
+        "evidence": "tests/test_fft.py,tests/test_conv.py,tests/test_vkfft.py"
+      },
+      {
+        "name": "Brython 文档打包工具链",
+        "role": "将 vkdispatch 纯 Python 包打包为 vkdispatch.brython.js 以支持浏览器端 Shader Playground 代码生成预览",
+        "evidence": "docs/Makefile:bundle_lib"
+      }
+    ],
+    "dependencies": [
+      "Python 构建与核心依赖：setuptools>=59.0（setup.py）",
+      "可选 Python 依赖：Click（[cli] 额外组件，用于 vdlist 命令）、numpy（测试及 [numpy]/[cuda]/[opencl] 组件必需）、cuda-python（[cuda] 后端）、pyopencl（[opencl] 后端）",
+      "原生编译工具链（源码构建时）：支持 C++17 的编译器（MSVC 或 GCC/Clang）、Cython（vkdispatch_native/wrapper.pyx）、fetch_dependencies.py 拉取的 VMA/volk/VkFFT/MoltenVK（macOS）源码以及可选 VULKAN_SDK 环境变量",
+      "运行时系统依赖：Vulkan 1.2+ 驱动（默认/vkfft/图像采样路径）、CUDA 驱动环境或 OpenCL 运行时；tests 目录运行还依赖 pytest 与 numpy"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：纯代码生成检查可通过 pip install vkdispatch-core 后调用 vd.initialize(backend='dummy')；完整运行需通过 pip install vkdispatch（或先执行 python fetch_dependencies.py 再用 C++17 工具链编译安装）并安装 pytest 与 numpy，随后在具备 Vulkan 1.2+（或相应 CUDA/OpenCL）驱动的环境中运行 pytest。静态阻碍与注意事项：tests/test_fft.py 在模块顶层直接调用了 test_fft_1d()，且 tests/test_buffer.py 与 tests/test_image.py 在模块导入阶段执行了全局上下文初始化，疑似在跨文件 pytest 收集或无对应 CPU/Vulkan 设备环境下引发冲突或失败。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "setup.py 中的包元数据声明许可证为 MIT License，但仓库根目录 LICENSE 与 README.md 实际为 Apache License 2.0，存在明确的许可证声明不一致。",
+        "evidence": [
+          "setup.py:COMMON_CLASSIFIERS",
+          "LICENSE",
+          "README.md"
+        ],
+        "impact": "在 PyPI 分发和下游合规审查中可能引发许可证归属混淆。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "medium",
+        "finding": "tests/test_fft.py 在定义 test_fft_1d() 后于模块顶层直接调用了 test_fft_1d()。",
+        "evidence": [
+          "tests/test_fft.py:test_fft_1d"
+        ],
+        "impact": "在 pytest 导入/收集该测试文件时即会触发 GPU 上下文初始化和 FFT 执行（且在正常测试阶段可能被重复执行），疑似导致测试过滤失效或影响全局后端状态。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "tests/test_buffer.py 与 tests/test_image.py 在模块顶层分别调用了 vd.make_context(use_cpu=True) 和 vd.initialize(log_level=vd.LogLevel.WARNING, debug_mode=True)。",
+        "evidence": [
+          "tests/test_buffer.py",
+          "tests/test_image.py",
+          "vkdispatch/backends/backend_selection.py"
+        ],
+        "impact": "由于 backend_selection.py 限制单进程内不可切换已激活后端，模块导入期的初始化疑似在统一运行 pytest 时与其它后端测试用例冲突，或在缺少 CPU Vulkan 实现的机器上直接中断测试收集。",
+        "confidence": 0.75
+      },
+      {
+        "severity": "low",
+        "finding": "setup.py 中 CustomBuildExt.build_extensions 的编译器版本判断分支逻辑有误：对于 clang >= 9.0 或 gcc >= 9.1 会落入 else 分支并打印 'WARNING: Unknown compiler family, not adding filesystem library'；此外 POSIX 平台下 platform_extra_link_args 无条件添加了 '-g' 和 '-O0'。",
+        "evidence": [
+          "setup.py:CustomBuildExt.build_extensions",
+          "setup.py:build_native_extension"
+        ],
+        "impact": "现代化 GCC/Clang 编译时会输出误导性警告，且原生扩展在 POSIX 发行构建中链接阶段未开启优化并保留调试符号。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "tests/test_image.py 中的 test_3d_image_linear_sampling 与 tests/test_conv.py 中的部分内卷积转置测试被整段注释禁用。",
+        "evidence": [
+          "tests/test_image.py",
+          "tests/test_conv.py"
+        ],
+        "impact": "疑似表明 3D 图像线性采样与 kernel_inner_only 转置卷积功能当前存在未解决的兼容性或精度问题，且缺乏自动化回归验证。",
+        "confidence": 0.85
+      }
+    ],
+    "static_limitations": [
+      "vkdispatch/base/init.py、vkdispatch/base/dtype.py、vkdispatch/base/image.py 与 vkdispatch/base/buffer.py 在远程获取时发生 SSL EOF 错误，未能读取其源码。",
+      "受静态分析采样预算限制，未完整读取 vkdispatch/codegen/*、vkdispatch/fft/*、vkdispatch/reduce/*、vkdispatch/execution_pipeline/*、vkdispatch/backends/* 及 vkdispatch_native/* 下的具体实现源码，其内部算法与内存安全细节无法确认。",
+      "未对仓库进行本地编译或执行 pytest 测试套件，无法验证原生扩展构建、多后端实际调度及数值精度表现。"
+    ],
+    "confidence": 0.55,
+    "version": 3,
+    "generated_at": "2026-12-15T16:50:04.650398"
+  },
+  "2612.19181v1": {
+    "summary": "MicroAtlas 是一个面向多模态显微图像细胞分割与下游空间组学/病理分析的代码库，基于内嵌修改版 Cellpose（含 v4/SAM 架构及 Cellpose 3 对比分支）与 micro-sam 构建，实现了有监督分割、无监督噪声一致性半监督训练以及多领域评估流程。从仓库树与已检视源码来看，包含 470 个 Python 文件、24 个 Notebook 和 3 个 Shell 脚本，属于具备完整实现代码与评估脚本的 implementation 仓库。",
+    "repository_kind": "implementation",
+    "architecture": "仓库采用“核心分割后端内嵌修改 + 数据处理与下游任务脚本外围组织”的结构：1）核心训练与推理后端位于 src/cellpose/（Cellpose v4 架构，默认 pretrained_model=\"cpsam\"，含 vit_sam.py、models.py、train.py 等），并在 src/cellpose/train.py 中扩展了基于清洁图像与加噪图像一致性约束（_loss_unlabeled）的无标签半监督训练分支及像素分类损失（_loss_fn_class）；2）对比基线后端包括同构内嵌的 src/cellpose-cp3/（Cellpose 3，默认 cyto3，含 resnet_torch.py 与 segformer.py）及扩展了向量化局部 Otsu 阈值（_local_otsu_threshold）与分块内存优化拼接（_stitch_segmentation）的 src/micro-sam/；3）顶层与外围脚本包含半监督主训练入口 src/microatlas_train.py（具体实现未在源码摘录中展示，内部调度细节无法确认）、IDR 公共数据预处理脚本 src/Process_IDR/、计数/分割/SPATCH 评测脚本（src/counting/、src/eval/、src/spatch/）、H&E WSI 与 PanNuke/NucSeg 流程（src/he/）、形态学分析管线（src/morphology_profiling/）以及 notebooks/ 下的 7 个交互式分析笔记本。",
+    "call_chain": "顶层训练脚本 src/microatlas_train.py（未见详细源码，无法确认其内部解析与调度细节）或 CLI 入口 src/cellpose/cli.py:get_arg_parser() → 数据准备与加载：src/Process_IDR/ 负责 IDR 数据集预处理，src/cellpose/train.py:_process_train_test 与 _reshape_norm（或 micro-sam 的 torch_em 数据加载与 training.py:_check_loader 校验）负责多通道规整与归一化 → 核心训练/推理算法：有监督分支在 src/cellpose/train.py 中通过 _loss_fn_seg（向量流 MSE + 前景概率 BCEWithLogitsLoss）与 _loss_fn_class（CrossEntropyLoss）优化；无监督分支在 src/cellpose/train.py 中对清洁样本 X 计算 net(X)[0]（torch.no_grad），对施加泊松/高斯模糊等退化的样本 X_noisy 计算 net(X_noisy)[0]，通过 _loss_unlabeled 计算一致性损失并反传；推理评测阶段如 notebooks/segmentation_evaluation.ipynb:eval_subsets 调用 model.eval(..., diameter=30., batch_size=256, bsize=bsize) → 输出：训练保存权重文件（net.save_model），评测输出预测掩码 PNG 及基于 metrics.average_precision 的 AP 指标或下游特征/表型分析结果。",
+    "core_modules": [
+      {
+        "name": "Cellpose v4/MicroAtlas 主干与半监督训练模块",
+        "role": "提供 CLI 参数解析、图像通道规整与归一化、有监督流场/分类损失以及基于干净-加噪图像对的无监督一致性训练循环",
+        "evidence": "src/cellpose/cli.py:get_arg_parser, src/cellpose/train.py:_loss_fn_seg/_loss_fn_class/_reshape_norm/_process_train_test"
+      },
+      {
+        "name": "Cellpose 3 基线与对比模块",
+        "role": "提供 Cellpose 3（默认 cyto3、ResNet/SegFormer 骨干及尺寸回归）用于基线对比与训练",
+        "evidence": "src/cellpose-cp3/cellpose/cli.py:get_arg_parser, src/cellpose-cp3/cellpose/train.py:_loss_fn_seg/_get_batch/pad_to_rgb/convert_to_rgb"
+      },
+      {
+        "name": "micro-sam 推理与训练扩展模块",
+        "role": "提供带提示词校验的批量/分块推理、PyTorch 向量化局部 Otsu 阈值计算、分块掩码拼接及基于 torch_em 的微调数据校验",
+        "evidence": "src/micro-sam/micro_sam/inference.py:_validate_inputs/_local_otsu_threshold/batched_inference/_stitch_segmentation, src/micro-sam/micro_sam/training/training.py:_check_loader"
+      },
+      {
+        "name": "IDR 批量数据预处理模块",
+        "role": "按不同 IDR 编号数据集编写独立脚本处理大规模无标注显微图像来源",
+        "evidence": "src/Process_IDR/process_idr0001.py 至 process_idr0160.py"
+      },
+      {
+        "name": "多任务评估与下游生物医学分析管线",
+        "role": "涵盖分割评估、细胞计数、H&E 全切片/PanNuke 核分割与免疫一致性、形态学特征提取聚类、TNBC-MIBI 表型分析与 Xenium 空间转录组分析",
+        "evidence": "notebooks/segmentation_evaluation.ipynb:eval_subsets, src/eval/eval_microatlas.py, src/counting/eval_microatlas_counting.py, src/he/code/compare_pannuke_models.py, src/morphology_profiling/run_pipeline.py"
+      }
+    ],
+    "dependencies": [
+      "Python 环境配置（仓库根目录 environment.yml，以及内嵌子项目 src/cellpose-cp3/setup.py、src/micro-sam/pyproject.toml）",
+      "深度学习与科学计算核心库：PyTorch（torch, torch.nn, torch.autocast, F.unfold）、NumPy、tqdm、numba、imageio、pathlib、natsorted",
+      "显微图像分割生态依赖：segment_anything（SamPredictor、amg_utils、ResizeLongestSide）、torch_em（MinInstanceSampler、PerObjectDistanceTransform）、elf.io、nifty（nifty.tools.blocking、nifty.ground_truth）及可选 napari/qtpy",
+      "外部数据与预训练权重依赖：IDR 公共显微图像（Process_IDR 对应数据集）、BBBC 计数数据集（src/counting/BBBC）、PanNuke/TCGA H&E WSI、TNBC-MIBI、Xenium 数据及对应模型权重（本地路径配置未在源码摘录中完全展示）"
+    ],
+    "reproduction_readiness": "unknown",
+    "reproduction_notes": "最短路径推测为：按根目录 environment.yml 安装环境并确保 Python 模块搜索路径优先指向 src/cellpose（而非同名的 src/cellpose-cp3/cellpose），准备对应测试集到 ./data/all/test/ 后运行 notebooks/segmentation_evaluation.ipynb 或 src/eval/eval_microatlas.py；训练则需结合 src/Process_IDR/ 与 src/microatlas_train.py。但因本次静态摘录未涵盖 environment.yml、src/microatlas_train.py、src/cellpose/models.py 及权重下载配置，且 Notebook 中存在本地相对路径硬编码与双版本 cellpose 目录并存问题，无法确认开箱即用的完整可复现性。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "src/cellpose/train.py 中 _reshape_norm_save 存在两处代码错误：使用 trange(files)（trange 需要整数步数而非列表 files），且直接调用未在本文件导入的 convert_image(...)（对照 src/cellpose-cp3/cellpose/train.py 中写法为 transforms.convert_image）；虽然该函数标注为“not currently used”，但若被外部脚本调用将立即抛出 TypeError 或 NameError。",
+        "evidence": [
+          "src/cellpose/train.py:_reshape_norm_save",
+          "src/cellpose-cp3/cellpose/train.py:_reshape_norm_save"
+        ],
+        "impact": "在当前默认路径下未启用时无影响，一旦启用预归一化保存功能会直接运行失败。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "疑似半监督自动混合精度梯度缩放缺失：src/cellpose/train.py 末尾的无标签一致性训练循环在 torch.autocast(device_type=device.type, dtype=net.dtype) 上下文中前向计算 y_noisy = net(X_noisy)[0] 后，直接执行 loss.backward() 与 optimizer.step()，未见 GradScaler 处理；若 net.dtype 为 torch.float16 而非 bfloat16/float32，疑似导致梯度下溢或数值不稳定。",
+        "evidence": [
+          "src/cellpose/train.py:_loss_unlabeled 调用处训练循环"
+        ],
+        "impact": "若使用 FP16 精度进行半监督训练，可能导致训练不收敛或梯度异常。",
+        "confidence": 0.65
+      },
+      {
+        "severity": "medium",
+        "finding": "同仓库内同时内嵌两个同名顶级包目录 src/cellpose 与 src/cellpose-cp3/cellpose，且各自包含独立的 cli.py（默认模型分别为 cpsam 与 cyto3）和 train.py；评估与训练脚本的导入结果强依赖工作目录、PYTHONPATH 或可编辑安装顺序，存在包名遮蔽或跨版本 API 混用的风险。",
+        "evidence": [
+          "src/cellpose/cli.py",
+          "src/cellpose-cp3/cellpose/cli.py",
+          "src/cellpose/train.py",
+          "src/cellpose-cp3/cellpose/train.py"
+        ],
+        "impact": "环境配置稍有偏差即可能导入错误的 cellpose 版本，导致模型加载或参数不兼容。",
+        "confidence": 0.85
+      },
+      {
+        "severity": "low",
+        "finding": "src/micro-sam/micro_sam/inference.py 的 _validate_inputs 函数在 logits_masks 数量校验失败时，异常消息字符串内写入了布尔比较表达式 {len(points) != len(logits_masks)} 和 {len(boxes) != len(logits_masks)}，而非实际的计数对比。",
+        "evidence": [
+          "src/micro-sam/micro_sam/inference.py:_validate_inputs"
+        ],
+        "impact": "抛出 ValueError 时报错信息仅显示 True，降低排查 prompt 与 logits 维度不匹配问题的可读性。",
+        "confidence": 0.98
+      },
+      {
+        "severity": "low",
+        "finding": "src/micro-sam/micro_sam/training/training.py 的 _check_loader 中使用 counter += 1 与 if verify_n_labels_in_loader is not None and counter > verify_n_labels_in_loader: break，导致实际校验批次数比参数指定多 1 个 batch；此外 notebooks/segmentation_evaluation.ipynb 硬编码了 ./data/all/test/ 等本地相对路径。",
+        "evidence": [
+          "src/micro-sam/micro_sam/training/training.py:_check_loader",
+          "notebooks/segmentation_evaluation.ipynb:eval_subsets"
+        ],
+        "impact": "数据集校验与 tqdm 总步数存在 1 个 batch 的偏差；下游 Notebook 在复用前需手动修改数据与输出目录路径。",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "仅基于远程静态源码摘录与目录树检索进行审阅，未执行任何训练、推理、Notebook 或单元测试，无法证明代码可运行或测试通过。",
+      "本次分析摘录未覆盖 src/microatlas_train.py、src/cellpose/models.py、src/cellpose/vit_sam.py、src/eval/*、src/he/*、environment.yml 与 dataset.md 的完整内容，部分端到端调度、模型结构细节及数据获取流程无法确认。",
+      "无法验证 MicroAtlas-2B 数据集可用性、预训练权重兼容性、实际显存占用、吞吐性能及论文中各项下游指标的可复现性。"
+    ],
+    "confidence": 0.72,
+    "version": 3,
+    "generated_at": "2026-12-15T16:51:02.415441"
+  },
+  "2612.19160v1": {
+    "summary": "该仓库是面向 IMC 图像的 MAE 预训练与下游评估的研究代码，包含训练、特征提取、OLS/线性/kNN/MIL 评估和结果收集入口；从文件清单和可见源码看，它是 implementation，而非仅文档或占位代码。证据来自远程静态检查，未执行代码，也未验证论文结果或运行兼容性。",
+    "repository_kind": "implementation",
+    "architecture": "数据流以 SPORA IMC 队列为起点：download 通过 rclone 镜像 cohort，prepare 生成 tiles、tile_cells、splits 和 normalization，train 按 fold 预训练 MAE 并保存 step 0、指定 checkpoint 和 final 权重，embed 用 frozen encoder 或 channel/VirTues featurizer 把每张 tile 转成特征表，eval_ols/eval_mil 等读取特征并按 train/val/test 拟合、选择、预测，最后 collect 汇总 manifests 到 index。核心是 MAE encoder/decoder、可选 cross-marker correlation head、可选 signal-conditional patch weighting，以及 gated-attention MIL。",
+    "call_chain": "scripts/train.py -> ml4spatialbio.train.train -> PreparedDataset/TileDataModule/MAE -> Lightning Trainer -> checkpoints/manifest；scripts/embed.py -> ml4spatialbio.embed.embed -> PreparedDataset/TileDataset/featurizer -> features.parquet；scripts/eval_ols.py 或 scripts/eval_mil.py -> ml4spatialbio.evals.evaluate -> read_features -> readouts/mil -> metrics.parquet/summary.json；scripts/collect.py -> ml4spatialbio.collect.collect -> index.parquet。",
+    "core_modules": [
+      {
+        "name": "ml4spatialbio.mae",
+        "role": "ViT MAE 编码器/解码器、掩码、优化器调度、correlation loss 和 patch weighting 统计/损失",
+        "evidence": "src/ml4spatialbio/mae.py:MAEConfig, correlation_loss, reference_statistics, MAE.configure_optimizers"
+      },
+      {
+        "name": "ml4spatialbio.train",
+        "role": "训练配置、run identity、checkpoint 回调、Lightning 训练流程",
+        "evidence": "src/ml4spatialbio/train.py:TrainConfig, TrainRun, _StepCheckpoints, train"
+      },
+      {
+        "name": "ml4spatialbio.embed",
+        "role": "MAE/channel/VirTues featurizer、tile 到特征表、设备选择和 artifact 写入",
+        "evidence": "src/ml4spatialbio/embed.py:MAEFeaturizer, VirtuesFeaturizer, embed, device_for"
+      },
+      {
+        "name": "ml4spatialbio.evals",
+        "role": "cell_type/clinical target、readout 配置、metrics/summary、trivial predictors、eval 入口",
+        "evidence": "src/ml4spatialbio/evals.py:CellType, Clinical, OlsConfig, LinearConfig, KnnConfig, MILConfig, evaluate"
+      },
+      {
+        "name": "ml4spatialbio.mil",
+        "role": "gated-attention MIL 模型、bag 损失、训练/选择/预测",
+        "evidence": "src/ml4spatialbio/mil.py:GatedAttentionMIL, bag_loss, train_mil, mil"
+      },
+      {
+        "name": "ml4spatialbio.dataset",
+        "role": "dataset/prepared dataset 配置、tile/cell/split/normalization 数据访问与 identity",
+        "evidence": "src/ml4spatialbio/dataset.py:DatasetConfig, PreparedDataset, dataset_identity"
+      },
+      {
+        "name": "ml4spatialbio.tiles",
+        "role": "tile dataset/data module、augmentation、batch 装配",
+        "evidence": "src/ml4spatialbio/tiles.py:TileDataModule, TileDataset, Augmentation"
+      },
+      {
+        "name": "ml4spatialbio.spora",
+        "role": "SPORA 远程镜像、channels/tissues/cells 表 schema 和 IMC 布局读取",
+        "evidence": "src/ml4spatialbio/spora.py:download, Channels, Tissues, Cells"
+      },
+      {
+        "name": "ml4spatialbio.paths",
+        "role": "DATA_DIR/OUTPUTS_DIR 下 artifact 布局、checkpoint/features/metrics 路径",
+        "evidence": "src/ml4spatialbio/paths.py:SporaPaths, VirtuesPaths, RunPaths, EmbeddingPaths, EvalPaths"
+      },
+      {
+        "name": "ml4spatialbio.artifact",
+        "role": "write-once artifact、manifest、identity 校验和读取",
+        "evidence": "src/ml4spatialbio/artifact.py:refuse_occupied, write_artifact, read_artifact"
+      },
+      {
+        "name": "ml4spatialbio.collect",
+        "role": "扫描 outputs 并重建 index.parquet，校验 manifest/config/identity",
+        "evidence": "src/ml4spatialbio/collect.py:collect, CONFIGS, read_metrics_view"
+      },
+      {
+        "name": "ml4spatialbio.normalization",
+        "role": "归一化/标准化/clip 等统计与变换",
+        "evidence": "src/ml4spatialbio/normalization.py"
+      }
+    ],
+    "dependencies": [
+      "Python 3.12（pyproject 要求 >=3.12,<3.13）",
+      "pixi/CUDA 12 Linux 环境；pytorch/torchvision、lightning、timm、zarr、numpy、scipy、pandas、pyarrow、pandera、pydantic、pydantic-settings、omegaconf、scikit-learn、wandb、loguru",
+      "jsonargparse >=4.52（注释说明 conda-forge 4.40.2 缺少 ArgumentParser.instantiate）",
+      "rclone 用于 SPORA 远程镜像；S3 公共 bucket 访问",
+      "W&B（mode 可 offline/online）；SLURM 提交脚本被 README 提及，但未在提供的文件清单中显示",
+      "VirTues 额外环境：flash-attn、einops、safetensors、huggingface_hub、fair-esm==2.0.0；需要 sm_80+ GPU 和外部权重/代码/ESM-2/UniProt 输入",
+      "数据：SPORA cords2024cancer/danenberg2022breast IMC 队列、1.0 mpp 图像、channels/tissues/cells 表、分割/归一化配置；README 称 folds 0-4 可用"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径按 README：pixi install -> 配置 .env.shared/.env 的 DATA_DIR/OUTPUTS_DIR/WANDB_MODE/SLURM_ACCOUNT -> download -> prepare -> train -> embed -> eval_ols/eval_mil -> collect。环境要求 Linux/CUDA 12、pixi、rclone、W&B 和较大 GPU 训练/嵌套；jsonargparse 需 >=4.52，VirTues 需额外环境、sm_80+ GPU 及外部许可/权重。静态证据不能确认命令在当前环境可运行、数据可下载、checkpoint 可获得或结果可复现；README 提到的 scripts/submit.sh 未出现在提供的文件清单中，属于复现文档/入口缺口。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "pyproject 的 pytest 配置指向 tests 目录，但 coverage 显示 tests_present=false、test_files=[]；未见测试文件。",
+        "evidence": [
+          "pyproject.toml:[tool.pytest.ini_options] testpaths = [\"tests\"]",
+          "coverage.tests_present=false",
+          "coverage.test_files=[]"
+        ],
+        "impact": "开发者运行 pixi run test 可能因无 tests 目录/无测试而失败或无覆盖；无法用测试确认行为。",
+        "confidence": 0.8
+      },
+      {
+        "severity": "low",
+        "finding": "README 称 Linux with CUDA 12 且 pixi 平台固定为 linux-64-cuda-12；这限制了非 Linux/非 CUDA 12 环境的直接复现，README 也给出 CONDA_OVERRIDE_CUDA=12 的无 GPU 安装提示，但未证明训练可在无 GPU 运行。",
+        "evidence": [
+          "README.md:Installation",
+          "pyproject.toml:[tool.pixi.workspace] platforms"
+        ],
+        "impact": "在其他 OS/架构或无 CUDA 环境可能需要额外调整；embed 代码明确对非 CPU featurizer 不回退 CPU，需 GPU。",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "未执行任何代码，无法确认训练/评估/收集命令是否成功、是否产生预期 artifact 或是否通过校验。",
+      "未运行测试；仓库未发现测试文件，无法确认回归行为、数值正确性或种子可复现性。",
+      "未访问/下载 SPORA 数据、W&B、日志、checkpoint 或外部 VirTues 资源，无法确认数据可用性、模型权重兼容性和论文指标可复现。",
+      "源码摘录省略了多个文件/函数的正文（如 train 部分、mae 部分、embed/evals/collect 等），未展示内容不等于仓库缺失；相关函数行为只能基于可见片段判断。",
+      "静态检查不能证明 GPU 内存、速度、显存、硬件需求或具体性能；未测量。",
+      "无法确认 README 中 scripts/submit.sh、docs/reference/*.md、configs 内部完整参数与代码是否完全一致；仅能核对提供的清单/摘录。"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-15T16:56:59.699308"
+  },
+  "2612.22310v1": {
+    "summary": "Med-SeNaTra 是一个面向 2D/3D 医学图像分割的层次化视觉 Transformer 实现，基于内容感知的空间分组（spatial grouping）替代传统池化或步长卷积以在编码器阶段生成分割掩码。仓库包含完整的训练脚本、体数据评估脚本、Lightning 任务封装、网络骨干与多种上采样/细化头及配置体系，代码发布完整度属于可运行实现类仓库（implementation）。但由于未提供内置数据与预训练权重且依赖特定 CUDA/NATTEN 轮子与外部 HDF5 数据路径，使用前需完成环境与配置适配。",
+    "repository_kind": "implementation",
+    "architecture": "模型主体为 src/networks/medsenatra.py 中的 MedSeNaTra，封装了 src/networks/backbone.py 中的四阶段骨干 SeNaTra（支持 T/B/L 三种配置与 spatial_dims=2 或 3）。输入图像或体块先经 PatchEmbed（2D/3D 卷积与 LayerNorm）映射为 stage-0 token，随后依次经过 s0（无分组，局部注意力块）、s1 与 s2（局部分组并按步长 2 下采样，使用 NATTEN 稀疏核或稠密掩码，配局部注意力块）以及 s3（默认稠密分组与全局注意力，当 s3_group_window>0 时改为局部分组）。骨干输出末阶段 token 与各阶段分组映射 A_up/A_down 及中间特征；MedSeNaTra 结合 SeNaTraNativeHead、可选的 MultiScaleFusion（linear 或 spatial 模式）以及上采样策略（pixel_maps、BilinearUpsampler 或带图像边界引导的 BoundaryRefinementHead/RefinementNet）生成全分辨率分割 logits。注：src/networks/building_blocks.py（SeNaTraStage 内部实现）与 MedSeNaTra.forward 完整体未在源码摘录中展开，其内部张量细节无法仅凭当前摘录完全确认。",
+    "call_chain": "训练链路：scripts/train.py 通过 LightningCLI（subclass_mode_model=True, subclass_mode_data=True）读取 configs/base.yaml 及实验配置，动态实例化数据模块（src/datamodules/datasets.py:BiomedDataModule）与任务模块（src/tasks/segmentation.py:SeNaTraSegmentationModule）→ 调用 MedSeNaTra 前向传播并可选应用 2D 在线弹性形变（RandomElasticDeformBatch）→ 计算 CrossEntropyLoss 与 SoftDiceLoss → 统计 DiceScore 并通过分布式 all_gather 汇总验证体指标。评估链路：scripts/evaluate.py 解析 --config 链提取数据预处理参数（DATA_PREPROC_FIELDS）→ 通过 SeNaTraSegmentationModule.load_from_checkpoint 加载权重 → 按 configs/eval/test_sets.yaml 遍历测试集并构建 BiomedDataModule → 调用 model._compute_volume_metrics 计算体级 Dice/HD95/ASD（支持 3D 滑窗推理）→ 输出 results_per_class.csv 与 results_summary.csv。",
+    "core_modules": [
+      {
+        "name": "SeNaTraSegmentationModule",
+        "role": "Lightning 训练与评估封装，管理模型构建、优化器/调度器、CE+SoftDice 损失、2D 在线弹性形变增强、3D 滑窗推理参数及多卡体指标汇总",
+        "evidence": "src/tasks/segmentation.py:SeNaTraSegmentationModule"
+      },
+      {
+        "name": "MedSeNaTra",
+        "role": "整合 SeNaTra 骨干、SeNaTraNativeHead 分类头、MultiScaleFusion 多尺度融合及 pixel_maps/bilinear_interpolation/boundary_refinement_head 上采样路径",
+        "evidence": "src/networks/medsenatra.py:MedSeNaTra"
+      },
+      {
+        "name": "SeNaTra & PatchEmbed",
+        "role": "2D/3D 图像分块嵌入与四阶段层次化视觉 Transformer 骨干（s0-s3），输出末级 token、中间特征与各阶段分组赋值矩阵",
+        "evidence": "src/networks/backbone.py:SeNaTra"
+      },
+      {
+        "name": "BoundaryRefinementHead & RefinementNet",
+        "role": "将 stride-4 粗粒度 logits 上采样后与原图拼接，通过 plain/dilated/unet 卷积残差结构细化分割边界",
+        "evidence": "src/networks/components.py:BoundaryRefinementHead"
+      },
+      {
+        "name": "Geometry & RoPE Helpers",
+        "role": "构建稠密局部分组掩码（build_M_loc/build_qidx_dense）、匹配 NATTEN 窗口偏移规则的稀疏反向聚集索引（build_nb_windowshift/build_reverse_gather）及 1D/3D 轴向旋转位置编码（_get_rope_axial）",
+        "evidence": "src/utils/geometry.py:build_nb_windowshift"
+      },
+      {
+        "name": "SoftDiceLoss",
+        "role": "支持 2D/3D 多类别软 Dice 损失，支持 ignore_index 掩码与是否包含背景类",
+        "evidence": "src/utils/losses.py:SoftDiceLoss"
+      },
+      {
+        "name": "BiomedDataModule & Transforms",
+        "role": "基于 HDF5（images/labels）的训练/验证/测试数据加载与 2D 弹性形变等数据增强（具体实现细节在摘录中未完全展示）",
+        "evidence": "src/datamodules/datasets.py:BiomedDataModule"
+      },
+      {
+        "name": "Training & Evaluation Entrypoints",
+        "role": "分别通过 LightningCLI 启动训练与按配置文件批量评估测试集体指标并导出 CSV",
+        "evidence": "scripts/train.py:main"
+      },
+      {
+        "name": "Diagnostic Callbacks",
+        "role": "提供注意力分组映射可视化（AttnMapLogger）与 KNN 特征探针（KNNProbeLogger）等训练诊断回调",
+        "evidence": "src/utils/callbacks.py:AttnMapLogger"
+      }
+    ],
+    "dependencies": [
+      "Python 3.10 与 PyTorch 2.5.1 / torchvision 0.20.1（requirements.txt 指定 CUDA 11.8 轮子）",
+      "natten==0.17.4+torch250cu118（需从 shi-labs.com 轮子源安装并附带 --trusted-host shi-labs.com，requirements.txt 注明其 SSL 证书已过期）",
+      "训练框架与配置：lightning==2.5.5、jsonargparse[signatures]==4.42.0、pyyaml==6.0.3",
+      "医学影像与评估：monai==1.5.2（滑窗推理与 HD95/ASD）、torchmetrics==1.8.2、h5py==3.15.1、numpy==2.1.2、scipy==1.15.3",
+      "可选依赖：wandb==0.22.3（仅启用 configs/experiments/wandb.yaml 或图像回调时）、scikit-learn==1.7.2（仅启用 KNNProbeLogger 时）",
+      "外部数据与权重：符合 HDF5 约定（root datasets 为 images 与 labels，形状 (N, H, W) 且按 volume_depth 连续存储切片）的本地数据集，以及可选的 ImageNet-1k 预训练权重 senatra_t_imagenet1k.ckpt"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短复现路径：先按 README 安装 CUDA 11.8 版 PyTorch 与 NATTEN 轮子及 requirements.txt，导出 PYTHONPATH 为仓库根目录，在 configs/base.yaml（以及评估时的 configs/eval/test_sets.yaml）填入本地 HDF5 路径后，运行 python scripts/train.py fit --config configs/base.yaml --config configs/experiments/debug.yaml 进行 2 epoch 冒烟测试，再运行 scripts/evaluate.py 输出评估 CSV。主要环境与工程阻碍包括：仓库未提供单元测试套件（coverage 将 configs/eval/test_sets.yaml 误计为测试文件）；NATTEN 依赖过期 SSL 证书的第三方预编译源且强绑定特定 CUDA/Torch ABI；运行脚本高度依赖手动设置 PYTHONPATH；部分默认配置与数据文件内容未在静态摘录中完整呈现。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "confirmed：脚本与源码内部使用绝对包导入 `from src...`（如 scripts/evaluate.py 与 src/networks/medsenatra.py），而入口脚本 scripts/train.py 未将仓库根目录加入 sys.path（尽管未使用的 import sys/os/Path 已存在），若用户未按 README 手动执行 `export PYTHONPATH=/path/to/Med-SeNaTra` 直接运行脚本将触发 ModuleNotFoundError。",
+        "evidence": [
+          "scripts/train.py",
+          "scripts/evaluate.py",
+          "src/networks/medsenatra.py"
+        ],
+        "impact": "直接执行 `python scripts/train.py` 或 `python scripts/evaluate.py` 时易因导入路径缺失而失败。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "confirmed：局部分组在稠密路径（build_M_loc / build_qidx_dense）采用边界 clamp 规则，而高效稀疏路径（build_nb_windowshift / build_reverse_gather 配合 NATTEN）采用 window-shift 规则，源码注释已确认两者在距边界 <= window//2 的像素上行为不一致。",
+        "evidence": [
+          "src/utils/geometry.py:build_M_loc",
+          "src/utils/geometry.py:build_nb_windowshift"
+        ],
+        "impact": "在开启或关闭 efficient_grouping 之间切换对比实验或加载跨模式权重时，图像边界区域的分组赋值存在系统性差异。",
+        "confidence": 0.92
+      },
+      {
+        "severity": "medium",
+        "finding": "confirmed：仓库缺少任何单元测试或集成测试代码（目录树中无 tests/ 或 test_*.py），仅存在评估集配置文件 configs/eval/test_sets.yaml。",
+        "evidence": [
+          "coverage.test_files",
+          "configs/eval/test_sets.yaml"
+        ],
+        "impact": "无法通过自动化测试回归验证 2D/3D 前向形状、各上采样头或损失函数变更的正确性。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "confirmed：存在未清理的占位/冗余代码与注释：src/networks/medsenatra.py 定义了与 src/networks/backbone.py 中 SeNaTra.cfgs 重复的 SENATRA_CONFIGS/STAGE_DIMS（附注 '# reduant -> figure out where to put this'）；scripts/train.py 存在未使用的 import（sys, os, Path, torch）；src/utils/callbacks.py 顶部标注 '# this need revision'。",
+        "evidence": [
+          "src/networks/medsenatra.py:SENATRA_CONFIGS",
+          "scripts/train.py",
+          "src/utils/callbacks.py"
+        ],
+        "impact": "增加后续维护成本，若修改 backbone 配置不同步更新 medsenatra.py 中的常量字典可能引发配置漂移。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "medium",
+        "finding": "疑似：src/utils/callbacks.py 中的 AttnMapLogger._log_attn_maps 直接按 4D 图像 (B, _, H_in, W_in) 解包并对 a_ups[\"s1\"..\"s3\"] 执行 torch.bmm 稠密矩阵乘法；若在 3D 模式（spatial_dims=3）或启用 sparse_maps=True（返回非稠密张量时）启用该回调，可能发生维度解包或矩阵乘法异常（因 MedSeNaTra.forward 与 callbacks.py 部分内容未在摘录中完整呈现，标记为疑似）。",
+        "evidence": [
+          "src/utils/callbacks.py:AttnMapLogger._log_attn_maps",
+          "src/tasks/segmentation.py:SeNaTraSegmentationModule"
+        ],
+        "impact": "在 3D 训练或稀疏图模式下若启用 AttnMapLogger 可能导致运行时报错。",
+        "confidence": 0.65
+      },
+      {
+        "severity": "low",
+        "finding": "confirmed：在线弹性形变增强（elastic_deform=True）在 spatial_dims=3 时显式抛出 NotImplementedError；同时 KNNProbeLogger 内部按需导入 sklearn.neighbors.KNeighborsClassifier，但 requirements.txt 默认将其注释为可选依赖。",
+        "evidence": [
+          "src/tasks/segmentation.py:SeNaTraSegmentationModule.__init__",
+          "src/utils/callbacks.py:KNNProbeLogger.on_validation_epoch_end",
+          "requirements.txt"
+        ],
+        "impact": "3D 任务误开 elastic_deform 会立即中断启动；启用可选诊断回调前需额外安装 scikit-learn。",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "全部结论基于远程 gread API 的静态分析，仓库未被 clone，代码未被执行，无法证明运行时兼容性或论文实验指标可复现性。",
+      "受分析预算限制，src/networks/building_blocks.py、src/datamodules/datasets.py、src/datamodules/transforms.py、configs/*.yaml、scripts/*.sh 以及部分大文件（segmentation.py、medsenatra.py、geometry.py、callbacks.py）仅获取了部分摘录或 grep 命中片段，未能逐行核查这些未展开部分的逻辑细节。",
+      "两项远程代码搜索（TODO/FIXME/NotImplemented/raise 和 pytest/unittest 关键字）因 SSL EOF 错误（_ssl.c:1001）未能完成全库检索。",
+      "无法在静态条件下验证 NATTEN 0.17.4 CUDA 内核与 PyTorch 2.5.1 在目标 GPU 环境上的实际编译/加载及显存开销。"
+    ],
+    "confidence": 0.76,
+    "version": 3,
+    "generated_at": "2026-12-16T10:07:13.454548"
   }
 }
