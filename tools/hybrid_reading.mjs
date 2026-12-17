@@ -28,6 +28,37 @@ export function prepareReading(source, root, standalone) {
 }
 
 function enableLesson() {
+  for (const image of document.querySelectorAll('figure[data-original] img')) {
+    const trigger = image.closest('a') ?? document.createElement('button');
+    if (trigger.tagName === 'BUTTON') {
+      trigger.type = 'button';
+      image.replaceWith(trigger);
+      trigger.append(image);
+    }
+    trigger.className = 'original-zoom';
+    trigger.title = '查看高清原图';
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-label', `查看高清原图：${image.alt}`);
+    trigger.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const viewer = document.createElement('dialog');
+      viewer.className = 'original-view';
+      viewer.setAttribute('aria-label', '高清原图');
+      const bar = document.createElement('form');
+      bar.method = 'dialog';
+      const close = document.createElement('button');
+      close.textContent = '关闭';
+      bar.append(`${image.naturalWidth} × ${image.naturalHeight} · 滑动查看`, close);
+      const scroll = document.createElement('div');
+      scroll.tabIndex = 0;
+      scroll.append(image.cloneNode());
+      viewer.append(bar, scroll);
+      viewer.addEventListener('close', () => viewer.remove(), { once: true });
+      document.body.append(viewer);
+      viewer.showModal();
+    });
+  }
   document.querySelectorAll('figure[data-compare], [data-replay]').forEach((group, index) => {
     const replay = group.hasAttribute('data-replay');
     const panels = Array.from(group.querySelectorAll(replay ? ':scope > div[data-step]' : ':scope > div[data-case]'));
@@ -143,6 +174,18 @@ export async function verifyReading(file, root, standalone) {
     });
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: 880 });
+      for (const zoom of await page.locator('figure[data-original] .original-zoom').all()) {
+        await zoom.click();
+        const viewer = page.locator('dialog.original-view[open]');
+        const full = viewer.locator('img');
+        if (!await full.evaluate(async img => {
+          await img.decode();
+          return img.clientWidth === img.naturalWidth && img.clientHeight === img.naturalHeight
+            && document.documentElement.scrollWidth <= innerWidth + 1;
+        })) throw new Error(`✗ ${width}px 高清原图尺寸或页面宽度异常`);
+        await viewer.locator('button').click();
+        if (await viewer.count()) throw new Error('✗ 高清原图未关闭');
+      }
       for (const group of await page.locator('figure[data-compare], [data-replay]').all()) {
         const buttons = await group.locator('.compare-controls button, .replay-controls button').all();
         if (buttons.length < 2) throw new Error('✗ 请检查案例或实验选项数量');

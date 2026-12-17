@@ -179,7 +179,7 @@ export async function auditPages(files, { checkLinks = false, prepare } = {}) {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const dir = process.argv[2];
-  const files = (await readdir(dir)).filter(f => /^\d.*\.html$/.test(f)).map(f => resolve(dir, f));
+  const files = (await readdir(dir)).filter(f => /^(?:\d.*|doi-[\da-f]{24})\.html$/.test(f)).map(f => resolve(dir, f));
   const results = await auditPages(files, { checkLinks: true });
   const count = field => results.reduce((n, r) => n + r[field], 0);
   const failures = results.filter(r => r.problems.length);

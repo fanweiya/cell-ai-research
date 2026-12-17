@@ -166,18 +166,31 @@ def source_label(key):
 def add_figures(doc, pid, entries, standalone):
     figures = doc.select('figure[data-original]')
     available = {k for k, v in entries.items() if 'image' in v}
-    require(not available or figures, '请在论点旁引用可用原图')
-    require(len({f['data-original'] for f in figures}) == len(figures) <= 2, '引用一至两张不同原图')
+    minimum = min(len(available), 4 if pid.startswith('doi-') else 1)
+    require(len({f['data-original'] for f in figures}) == len(figures), '同一张论文原图只能引用一次')
+    require(len(figures) >= minimum, f'请在相关论点旁引用至少 {minimum} 张不同的可用原图')
     for fig in figures:
         key = fig['data-original']
         require(key in available, f'{key} 缺少可用原图')
         require(fig.find_parent('section', id=['problem', 'mechanism', 'design', 'results', 'limits']), '原图需要放在相关章节')
         require(fig.figcaption and evidence.clean(fig.figcaption), f'{key} 需要就近讲解')
-        src = evidence.original(pid, key, entries[key])
+        item = entries[key]
+        src = evidence.original(pid, key, item)
         if standalone:
             path = evidence.ROOT / Path(src).relative_to('..')
             src = f'data:{mimetypes.guess_type(path)[0]};base64,' + base64.b64encode(path.read_bytes()).decode('ascii')
         img = element(doc, 'img', src=src, alt=evidence.clean(fig.figcaption))
+        if pid.startswith('doi-'):
+            require(not fig.find_parent(attrs={'data-case': True}) and not fig.find_parent(attrs={'data-step': True}),
+                    '原图请放在切换区外，随正文展示')
+            img['width'], img['height'] = str(item['width']), str(item['height'])
+            credit = element(doc, 'small', item['credit'] + ' · ', **{'class': 'figure-credit'})
+            credit.append(element(doc, 'a', '论文原图', href=item['url'], target='_blank', rel='noopener noreferrer'))
+            credit.append(' · ')
+            license_name = item['license'].split('/')[-3].upper()
+            credit.append(element(doc, 'a', f'CC {license_name} 4.0', href=item['license'], target='_blank', rel='license noopener noreferrer'))
+            credit.append(' · 原图未修改')
+            fig.figcaption.append(credit)
         fig['data-source'] = key
         if standalone:
             fig.insert(0, img)
@@ -275,10 +288,18 @@ def validate_document(doc):
 def compile_page(source: str, *, standalone=False) -> str:
     doc = BeautifulSoup(source, 'html.parser')
     validate_document(doc)
-    links = doc.select('header a[href^="https://arxiv.org/abs/"]')
-    require(len(links) == 1, '请在页头提供当前版本 arXiv 链接')
-    pid = links[0]['href'].removeprefix('https://arxiv.org/abs/')
-    entries = evidence.load(pid)
+    pid = evidence.header_key(doc)
+    if pid.startswith('doi-'):
+        proof = evidence.publication_proof(pid)
+        entries = evidence.publication_entries(pid, proof)
+        if any('image' in entry for entry in entries.values()):
+            sources = {node['data-source'] for node in doc.select('main [data-source]')}
+            require(len(sources.intersection(proof['entries'])) >= 4, '图注以外还需要四处不同的正文依据')
+            require(all(node['data-source'] in proof['entries'] for node in doc.select('[data-case][data-source]')),
+                    '实验对照需要引用论文正文')
+        doc.header.append(element(doc, 'p', '解读依据：' + proof['version']))
+    else:
+        entries = evidence.load(pid)
     for group in doc.select('figure[data-compare]'):
         add_comparison(doc, group, entries)
     add_figures(doc, pid, entries, standalone)

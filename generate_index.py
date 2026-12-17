@@ -33,6 +33,7 @@ from bs4 import BeautifulSoup
 from evidence_export import export_evidence
 from text_render import render_prose, title_text
 from tools import build_explainer_index
+from tools.publications import explainer_key, homepage_catalog
 import translation_quality
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
@@ -2221,11 +2222,8 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
     theme_css = (assets / "theme.css").read_text(encoding="utf-8")
     arxiv_html_status = arxiv_html_status or {}
     code_summaries = code_summaries or {}
-    explainer_entries = {}
-    explainer_manifest_path = WORKSPACE / "data" / "explainers" / "manifest.json"
-    if explainer_manifest_path.exists():
-        explainer_entries = json.loads(explainer_manifest_path.read_text(encoding="utf-8")).get("entries", {})
     explainer_pages_dir = WORKSPACE / "explainers"
+    available_pages = {path.stem for path in explainer_pages_dir.glob('*.html') if path.is_file()}
     papers_sorted = sorted(papers, key=lambda p: p.get("published_date", ""), reverse=True)
     collected = Counter(day for p in papers if (day := collection_day(p)))
     latest_day = max(collected, default='')
@@ -2245,18 +2243,17 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
             has_html += 1
         if float(p.get("jev_evaluation", {}).get("composite_priority") or 0) >= 5.5:
             has_jev_high += 1
-        pid_str = str(p.get("arxiv_id", ""))
-        if pid_str in explainer_entries or (explainer_pages_dir / f"{pid_str}.html").is_file():
+        if explainer_key(p) in available_pages:
             has_explainer += 1
 
     # 按年月统计（用于侧栏年月筛选下拉）
     month_counts = {}
     for p in papers:
         ym = (p.get("published_date") or "")[:7]
-        if len(ym) == 7:
+        if len(ym) in (4, 7):
             month_counts[ym] = month_counts.get(ym, 0) + 1
     month_options = '<option value="all">全部年月</option>' + "".join(
-        f'<option value="{ym}">{ym[:4]}年{ym[5:]}月 ({cnt})</option>'
+        f'<option value="{ym}">{ym[:4]}年{ym[5:] + "月" if len(ym) == 7 else "（月份未知）"} ({cnt})</option>'
         for ym, cnt in sorted(month_counts.items(), reverse=True)
     )
 
@@ -2265,18 +2262,27 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
     cards = []
     js_papers = []
     for p in papers_sorted:
-        pid = p.get("arxiv_id", "unknown")
+        pid = p.get("arxiv_id") or p["paper_id"]
+        publication = p.get("publication", {})
+        external = not p.get("arxiv_id")
 
         trans = translations.get(pid, {})
         title_en = title_text(p.get("title") or "Untitled")
-        title_zh = title_text(trans.get("title_zh") or title_en)
+        title_zh = title_text(trans.get("title_zh") or publication.get("application") or title_en)
         abstract = p.get("abstract") or p.get("abstract_summary") or ""
         abstract_zh = render_prose(trans.get("abstract_zh") or abstract)
         abstract_en = render_prose(abstract)
+        if external:
+            abstract_zh = _esc(' · '.join(filter(None, [publication['venue'], publication['date_basis']])))
+            if publication.get('project_url'):
+                abstract_zh += f' · <a href="{_esc(publication["project_url"])}" target="_blank" rel="noopener">项目代码</a>'
+            if not abstract:
+                abstract_en = '暂无摘要，请查看原文。'
         key_points = trans.get("key_points_zh", "")
         key_points_html = _esc(key_points).replace("\n", "<br>") if key_points else ""
 
         date = p.get("published_date", "")
+        date_label = ('发布' if publication.get('type') == '预印本' else '发表') if external else '首次提交'
         received = collection_day(p)
         collection_html = f'<span>收录 {received}</span>' if received else ''
         authors = p.get("authors", "")
@@ -2289,6 +2295,9 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         priority = p.get("priority")
         bonus = p.get("bonus", [])
         task_types = p.get("task_type", [])
+        if publication and not external:
+            tasks = task_types if isinstance(task_types, list) else [task_types]
+            task_types = list(dict.fromkeys([*tasks, publication['topic']]))
 
         gh = p.get("status", {}).get("github", {})
         if not isinstance(gh, dict):
@@ -2311,14 +2320,17 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
             ca_quality = {}
         ca_repro = _esc(ca.get("reproduction_readiness", ""))
 
-        status_html = _status_icons(p.get("status", {}), has_code_flag, bool(trans.get("abstract_zh") or key_points))
-        teaser_text = " ".join((key_points or trans.get("abstract_zh") or abstract).split())
+        status_html = '' if external else _status_icons(p.get("status", {}), has_code_flag, bool(trans.get("abstract_zh") or key_points))
+        teaser_text = " ".join((key_points or trans.get("abstract_zh") or publication.get('venue') or abstract).split())
         teaser_text = re.sub(r"^1[.、]\s*问题与价值[：:]\s*", "", teaser_text)
         teaser = _esc((teaser_text.split("。", 1)[0] + "。" if "。" in teaser_text else teaser_text)[:180])
 
         # Link
         clean_id = re.sub(r"v\d+$", "", pid).replace("biorxiv:", "")
-        if pid.startswith("biorxiv:"):
+        if external:
+            link = publication['url']
+            link_kind = '出版页面'
+        elif pid.startswith("biorxiv:"):
             link = f"https://doi.org/{clean_id}"
             link_kind = "论文页面"
         elif (
@@ -2435,7 +2447,7 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         elif has_code_flag:
             code_html = '<span class="cb">💻 Code</span>'
         # Figures (filtered by multimodal LLM) — collapsible
-        figures = _load_figures_filtered(pid)
+        figures = [] if external else _load_figures_filtered(pid)
         figs_html = ""
         if figures:
             has_figs += 1
@@ -2549,15 +2561,12 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
   </div>
 </details>'''
 
-        explainer_entry = explainer_entries.get(str(pid)) or {}
-        # manifest 未入库时以 explainers/<pid>.html 实际存在为准，
-        # 避免 manifest 丢失导致全部已生成图解页入口消失。
-        explainer_page_exists = (explainer_pages_dir / f"{pid}.html").is_file()
-        explainer_attr = "1" if (explainer_entry or explainer_page_exists) else "0"
+        key = explainer_key(p)
+        explainer_attr = "1" if key in available_pages else "0"
         explainer_link = ""
-        if explainer_entry or explainer_page_exists:
+        if key in available_pages:
             explainer_link = (
-                f'<a class="explainer-link" href="explainers/{_esc(pid)}.html" '
+                f'<a class="explainer-link" href="explainers/{_esc(key)}.html" '
                 f'title="图解：机制、数字与边界">◫ 图解</a>'
             )
 
@@ -2570,7 +2579,7 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
 
     </div>
     <div class="cd">
-      <span>首次提交 <span class="date">{_esc(date)}</span></span>
+      <span>{date_label} <span class="date">{_esc(date)}</span></span>
       {collection_html}
       {jev_badge_html}
     </div>
@@ -2584,7 +2593,7 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         {explainer_link}
         <label class="paper-select"><input type="checkbox" onchange="togglePaperSelection(this)" aria-label="选择论文：{_esc(title_en)}">加入对比</label>
         {code_html}
-        <a href="{link}" target="_blank" class="al" title="打开论文原文（{link_kind}）">📎 {_esc(pid)}</a>
+        <a href="{_esc(link)}" target="_blank" class="al" title="打开论文原文（{link_kind}）">📎 {_esc(pid)}</a>
       </div>
   <p class="paper-teaser">{teaser}</p>
   <details class="paper-details" ontoggle="hydratePaperDetails(this)">
@@ -2604,6 +2613,10 @@ def generate_html(papers, translations, generated_at, arxiv_html_status=None, co
         # Collect data for chatbot
         js_papers.append({
             "id": pid,
+            "doi": publication.get('doi', ''),
+            "pmid": publication.get('pmid', ''),
+            "venue": publication.get('venue', ''),
+            "application": publication.get('application', ''),
             "evidence_url": evidence_manifest.get(pid),
             "authors": authors,
             "title_en": title_en,
@@ -3143,6 +3156,8 @@ body {{
 }}
 
 .al {{
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text3);
   text-decoration: none;
   font-size: 11px;
@@ -3909,7 +3924,7 @@ body {{
 
     <div class="search-box">
       <label class="sr-only" for="searchInput">搜索论文</label>
-      <input class="search-input" id="searchInput" type="text" placeholder="🔍 搜索标题 / 摘要 / 标签 / 作者..." aria-label="搜索论文" oninput="doSearch(this.value)">
+      <input class="search-input" id="searchInput" type="text" placeholder="🔍 标题 / 应用 / 摘要 / 作者 / DOI" aria-label="搜索论文" oninput="doSearch(this.value)">
     </div>
 
     <button id="mobileFilterButton" type="button" onclick="openMobileFilters()" aria-haspopup="dialog">筛选论文</button>
@@ -3923,7 +3938,7 @@ body {{
         <a class="fbtn" href="explainers/index.html" style="text-decoration:none;display:inline-flex;align-items:center">📚 图解目录</a>
       </div>
       <div class="month-filter">
-        <select class="month-select" id="monthSelect" aria-label="按首次提交月份筛选" onchange="doMonthFilter(this.value)">
+        <select class="month-select" id="monthSelect" aria-label="按公开月份筛选" onchange="doMonthFilter(this.value)">
           {month_options}
         </select>
       </div>
@@ -3958,7 +3973,7 @@ body {{
 
   <main class="main-content">
     <div class="list-toolbar"><span id="resultCount" role="status" aria-live="polite"></span><div class="list-actions"><button id="expandBtn" type="button" onclick="toggleAll()">展开已显示论文</button><button type="button" onclick="resetPaperFilters()">重置筛选</button><button id="themeToggle" type="button" aria-label="切换到暗色模式">🌙 暗色</button></div></div>
-    <p class="collection-info">{latest_note}按 arXiv 首次提交日期排序（UTC）</p>
+    <p class="collection-info">{latest_note}按公开日期从新到旧排列 · arXiv 取首次提交日期（UTC），其他文献取发表或发布日期</p>
     <div id="emptyResults" hidden>没有找到匹配的论文。试试其他关键词，或重置筛选。</div>
     <div id="list" class="cards-flow">
       {cards_html}
@@ -4845,10 +4860,13 @@ def main():
         "arxiv_links",
         lambda: refresh_arxiv_link_status(papers, offline=args.offline),
     )
+    homepage, _ = homepage_catalog(
+        papers, WORKSPACE / 'explainers' / 'applications', PAPER_CONTEXT_DIR / 'application-abstracts.json',
+    )
     html_content = _run_recorded_stage(
         "html_render",
         lambda: generate_html(
-            papers,
+            homepage,
             translations,
             generated_at,
             arxiv_html_status=arxiv_html_status,
@@ -4869,7 +4887,7 @@ def main():
     print(f"✅ Output: {OUTPUT_FILE} ({size_kb:.0f} KB)")
 
     # 图解目录与页面同源，放在同一构建步骤里，避免新增论文有页无目录。
-    build_explainer_index.build(papers, arxiv_html_status)
+    build_explainer_index.build(homepage, arxiv_html_status)
 
     if pipeline_failures:
         _record_pipeline_stage(

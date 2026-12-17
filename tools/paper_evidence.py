@@ -3,7 +3,9 @@ from __future__ import annotations
 import io
 import json
 import re
+import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import requests
@@ -11,6 +13,10 @@ from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools import nature_figures  # noqa: E402
+from tools.publications import page_key, publication_links  # noqa: E402
+
 STORE = ROOT / 'data' / 'explainers' / 'evidence'
 PROFILE = 'openpaper-v1'
 
@@ -80,7 +86,56 @@ def download(pid: str) -> dict:
     return extract_html(pid, response.content.decode('utf-8'))
 
 
+def publication_proof(pid: str) -> dict:
+    if not re.fullmatch(r'doi-[0-9a-f]{24}', pid):
+        raise ValueError('出版物文件编号无效')
+    proof = json.loads((STORE / f'{pid}.json').read_text(encoding='utf-8'))
+    if page_key('doi:' + proof['doi']) != pid:
+        raise ValueError(f'{pid} 与全文 DOI 不符')
+    url = proof['url']
+    parts = urlsplit(url)
+    if parts.scheme != 'https' or not parts.hostname or parts.username is not None or parts.fragment:
+        raise ValueError(f'{pid} 全文地址无效')
+    if not proof['version'].strip() or not proof['entries']:
+        raise ValueError(f'{pid} 缺少版本或原文')
+    body_size = 0
+    for key, item in proof['entries'].items():
+        if not re.fullmatch(r'[ABP][1-9]\d*', key) or not item['text'].strip() or 'image' in item:
+            raise ValueError(f'{pid} 原文编号或内容无效：{key}')
+        if item['url'].partition('#')[0] != url:
+            raise ValueError(f'{pid} 引用来源与全文不同：{key}')
+        if not key.startswith('A'):
+            body_size += len(item['text'])
+    if body_size < 3800:
+        raise ValueError(f'{pid} 缺少可核验的正文')
+    return proof
+
+
+def header_key(doc, *, rendered=False) -> str:
+    links = doc.select('header a[href^="https://arxiv.org/abs/"], header a[href^="https://doi.org/"]')
+    if rendered:
+        # 成品中的原文页码链接由 add_references 生成，源稿仍逐一核对全部链接。
+        links = [a for a in links if a.find_parent('details', class_='paper-reference') is None]
+    if len(links) != 1:
+        raise ValueError('页头须提供唯一的论文链接')
+    link = links[0]['href']
+    if link.startswith('https://doi.org/'):
+        canonical, back = publication_links(link)
+        targets = [node['href'] for node in doc.select('header a[href^="../index.html#paper-"]')]
+        if link != canonical or targets != [back]:
+            raise ValueError('页头的 DOI 与首页论文链接不符')
+        return page_key('doi:' + link.removeprefix('https://doi.org/'))
+    return link.removeprefix('https://arxiv.org/abs/')
+
+
+def publication_entries(pid: str, proof: dict, *, fetch=False) -> dict:
+    figures = nature_figures.load(pid, proof, STORE, ROOT / 'data' / 'figures' / 'originals', fetch=fetch)
+    return {**proof['entries'], **figures}
+
+
 def load(pid: str, *, fetch=False) -> dict:
+    if pid.startswith('doi-'):
+        return publication_entries(pid, publication_proof(pid), fetch=fetch)
     if not re.fullmatch(r'\d{4}\.\d{4,6}(?:v\d+)?', pid):
         raise ValueError('论文编号无效')
     path = STORE / f'{pid}.json'
@@ -112,6 +167,9 @@ def material(pid: str) -> str:
 def original(pid: str, key: str, item: dict) -> str:
     import generate_index as index
 
+    if pid.startswith('doi-'):
+        path = nature_figures.original(index.ORIGINAL_FIGURES_DIR, pid, key, item)
+        return '../' + path.relative_to(ROOT).as_posix()
     rel = item['image']
     url = f'https://arxiv.org/html/{pid}'
     ref = index._archive_figure_reference(pid, rel)

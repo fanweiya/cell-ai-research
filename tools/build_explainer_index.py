@@ -13,6 +13,9 @@ from pathlib import Path
 from bs4 import BeautifulSoup, SoupStrainer
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tools.publications import explainer_key, homepage_catalog, publication_links  # noqa: E402
+
 EXPLAINERS = ROOT / "explainers"
 OUT = EXPLAINERS / "index.html"
 
@@ -157,14 +160,14 @@ def clean(text: str) -> str:
 
 
 def with_published_date(source: str, day: str) -> str:
-    date.fromisoformat(day)
+    date.fromisoformat(day + {4: '-01-01', 7: '-01'}.get(len(day), ''))
     header = EYEBROW.search(source)
     if not header:
         raise ValueError("图解页缺少日期栏")
     old = header.group(1).rsplit("·", 1)[-1].strip()
     if old == day:
         return source
-    datetime.fromisoformat(old.replace("Z", "+00:00"))
+    datetime.fromisoformat(old.replace("Z", "+00:00") + {4: '-01-01', 7: '-01'}.get(len(old), ''))
     start = header.start(1) + header.group(1).rindex(old)
     return source[:start] + day + source[start + len(old):]
 
@@ -207,15 +210,23 @@ def public_papers(papers: list[dict]) -> list[dict]:
 def build(papers: list[dict] | None = None, arxiv_html_status: dict[str, bool] | None = None) -> int:
     if papers is None:
         papers = json.loads((ROOT / "papers.json").read_text(encoding="utf-8"))["database"]
+        papers, _ = homepage_catalog(public_papers(papers), EXPLAINERS / 'applications',
+                                     ROOT / 'data' / 'paper_context' / 'application-abstracts.json')
     if arxiv_html_status is None:
         arxiv_html_status = cached_availability()
-    dates = {paper["arxiv_id"]: paper["published_date"] for paper in public_papers(papers)}
+    catalog = {explainer_key(paper): paper for paper in public_papers(papers)}
+    dates = {key: paper['published_date'] for key, paper in catalog.items()}
     cards = []
     topic_counts: Counter[str] = Counter()
     pages = [page for page in EXPLAINERS.glob("*.html") if page.stem in dates]
     for page in sorted(pages, key=lambda p: (dates[p.stem], p.stem), reverse=True):
         original = page.read_bytes().decode("utf-8")
         day = dates[page.stem]
+        if page.stem.startswith('doi-'):
+            links = publication_links(catalog[page.stem]['paper_id'])
+            header = BeautifulSoup(original, 'html.parser', parse_only=SoupStrainer('header'))
+            if not all(header.find('a', href=url) for url in links):
+                raise ValueError(f'{page.stem} 的 DOI 或首页链接不符')
         source = with_fulltext_link(with_published_date(original, day), arxiv_html_status, page.stem)
         if source != original:
             temp = page.with_suffix(".html.tmp")

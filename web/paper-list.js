@@ -19,8 +19,8 @@ function initPaperList() {
     // Decode the generator's escaped author string once, outside the input handler.
     const decoder = document.createElement('textarea'); decoder.innerHTML = p.authors || '';
     const template = card.querySelector('template');
-    card.searchText = [p.id, p.title_en, p.title_zh, p.abstract, p.abstract_zh,
-      p.key_points, decoder.value, ...(p.task_types || []), p.paradigm || '', (p.jev_score ? '评分' : ''), template?.content.textContent || ''].join(' ').toLocaleLowerCase();
+    card.searchText = [p.id, p.doi, p.pmid, p.venue, p.application, p.title_en, p.title_zh, p.abstract, p.abstract_zh,
+      p.key_points, decoder.value, ...(p.task_types || []), p.paradigm || '', (p.jev_score ? '评分' : ''), template?.content.textContent || ''].join(' ').toLocaleLowerCase().replace(/eb\s+球/g, 'eb球');
     paperList.byId.set(card.dataset.paperId, card);
   });
   initPaperRail();
@@ -46,7 +46,7 @@ function renderPaperBatch() {
 function applyPaperFilters() {
   clearTimeout(paperList.timer);
   paperList.timer = null;
-  const query = (document.getElementById('searchInput')?.value || '').trim().toLocaleLowerCase();
+  const query = (document.getElementById('searchInput')?.value || '').trim().toLocaleLowerCase().replace(/eb\s+球/g, 'eb球');
   paperList.matches = paperList.cards.filter(card => {
     let filter = true;
     if (activeFilter === 'code') filter = card.dataset.code === '1';

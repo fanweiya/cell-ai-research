@@ -258,8 +258,14 @@ def run_agent(
     claude: str,
     agent_env: dict[str, str],
     deadline: float,
+    *,
+    text_only: bool = False,
+    idle_timeout: float = AGENT_IDLE_TIMEOUT,
 ) -> tuple[int, str]:
-    command = _claude_command(claude)
+    command = [
+        claude, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+        "--no-session-persistence", "--strict-mcp-config", "--tools", "", "--permission-mode", "dontAsk",
+    ] if text_only else _claude_command(claude)
     started = time.monotonic()
     if started >= deadline:
         return 124, ""
@@ -268,7 +274,7 @@ def run_agent(
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
         process = subprocess.Popen(
             command,
-            cwd=ROOT,
+            cwd=work if text_only else ROOT,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -305,12 +311,12 @@ def run_agent(
                 log.write(f"\n单篇总期限 {AGENT_TIMEOUT}s 已到，已终止\n")
                 log.flush()
                 return 124, "".join(tail)
-            if current - last_progress > AGENT_IDLE_TIMEOUT:
+            if current - last_progress > idle_timeout:
                 _terminate_agent_process(process)
                 reader_thread.join(timeout=5)
                 if process.stdout is not None:
                     process.stdout.close()
-                log.write(f"\n连续 {AGENT_IDLE_TIMEOUT}s 无有效进度事件，已终止\n")
+                log.write(f"\n连续 {idle_timeout}s 无有效进度事件，已终止\n")
                 log.flush()
                 return 125, "".join(tail)
             try:

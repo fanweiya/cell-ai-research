@@ -538,12 +538,19 @@ def gate_page(source: str, pid: str, brief: dict | None, *, require_hybrid=False
     stages = (brief or {}).get("stages") or []
     # 源文件校验文档结构，所有图元的位置由渲染器在浏览器中测量。
     document = BeautifulSoup(source, "html.parser")
-    if require_hybrid or document.select_one('html[data-reading]'):
+    if require_hybrid or pid.startswith('doi-') or document.select_one('html[data-reading]'):
         if not document.select_one(f'html[data-reading="{paper_evidence.PROFILE}"]'):
             problems.append(f'html 必须指定 data-reading="{paper_evidence.PROFILE}"')
-        links = document.select('header a[href^="https://arxiv.org/abs/"]')
-        if len(links) != 1 or links[0]['href'] != f'https://arxiv.org/abs/{pid}':
-            problems.append(f'页头须链接当前版本 https://arxiv.org/abs/{pid}')
+        if pid.startswith('doi-'):
+            try:
+                if paper_evidence.header_key(document) != pid:
+                    problems.append('页头 DOI 与当前论文不符')
+            except ValueError as error:
+                problems.append(str(error))
+        else:
+            links = document.select('header a[href^="https://arxiv.org/abs/"]')
+            if len(links) != 1 or links[0]['href'] != f'https://arxiv.org/abs/{pid}':
+                problems.append(f'页头须链接当前版本 https://arxiv.org/abs/{pid}')
     for i, svg in enumerate(document.find_all("svg"), 1):
         if not svg.get("aria-label") and not svg.find("title"):
             problems.append(f"第 {i} 个 svg 缺少 aria-label")
@@ -576,10 +583,11 @@ def gate_page(source: str, pid: str, brief: dict | None, *, require_hybrid=False
         problems.append('缺少版块 id="design"')
     if source.count("<h1") != 1:
         problems.append("必须有且只有一个 h1")
-    if f"https://arxiv.org/abs/{pid}" not in source and f"https://arxiv.org/abs/{pid.split('v')[0]}" not in source:
-        problems.append(f"缺少 arXiv 链接 https://arxiv.org/abs/{pid}")
-    if f"index.html#paper-{pid}" not in source:
-        problems.append(f"缺少返回索引链接 index.html#paper-{pid}")
+    if not pid.startswith('doi-'):
+        if f"https://arxiv.org/abs/{pid}" not in source and f"https://arxiv.org/abs/{pid.split('v')[0]}" not in source:
+            problems.append(f"缺少 arXiv 链接 https://arxiv.org/abs/{pid}")
+        if f"index.html#paper-{pid}" not in source:
+            problems.append(f"缺少返回索引链接 index.html#paper-{pid}")
     count = cjk_count(source)
     if count < 900:
         problems.append(f"正文汉字只有 {count}，至少 900")

@@ -1,0 +1,189 @@
+{
+  "end": "2026-12-16",
+  "papers": [
+    {
+      "topic": "划痕与细胞迁移",
+      "application": "InVitroGap 自动计算划痕闭合率",
+      "title": "InVitroGap: An Open-Source Tool for Automated Quantification of Wound Closure in the In Vitro Scratch Assay",
+      "date": "2026-12-02",
+      "date_basis": "PubMed 在线",
+      "type": "期刊论文",
+      "venue": "Computational and Structural Biotechnology Journal",
+      "authors": [
+        "Rakesh K. Arya",
+        "Mohit Sindhani",
+        "Sahab Ram Dewala",
+        "Christopher Weight",
+        "Laura Bukavina"
+      ],
+      "url": "https://doi.org/10.34133/csbj.0296",
+      "doi": "10.34133/csbj.0296",
+      "doi_url": "https://doi.org/10.34133/csbj.0296",
+      "pmid": "43128883",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/43128883/",
+      "arxiv_id": "",
+      "arxiv_fulltext": "",
+      "project_url": "",
+      "metadata_sources": [
+        "Crossref",
+        "PubMed"
+      ],
+      "openalex_url": "https://openalex.org/W7160101374"
+    },
+    {
+      "topic": "生物文献与知识库 RAG",
+      "application": "语料规模与文档表示",
+      "title": "Large-scale biomedical RAG: Corpus scaling, document representation, and efficiency trade-offs",
+      "date": "2026-12",
+      "date_basis": "Crossref 出版",
+      "type": "期刊论文",
+      "venue": "Knowledge-Based Systems",
+      "authors": [
+        "Adrián Sánchez-Freire",
+        "Gonzalo Pérez-Gómez",
+        "Aitziber Atutxa",
+        "Ander Barrena"
+      ],
+      "url": "https://doi.org/10.1016/j.knosys.2026.117518",
+      "doi": "10.1016/j.knosys.2026.117518",
+      "doi_url": "https://doi.org/10.1016/j.knosys.2026.117518",
+      "pmid": "",
+      "pubmed_url": "",
+      "arxiv_id": "",
+      "arxiv_fulltext": "",
+      "project_url": "",
+      "metadata_sources": [
+        "Crossref"
+      ],
+      "openalex_url": "https://openalex.org/W7222999154"
+    },
+    {
+      "topic": "类器官",
+      "application": "MorphoOrgaAgent 多智能体类器官形态定量",
+      "title": "MorphoOrgaAgent: A Foundation-Model-Based Multi-Agent System for Autonomous Organoid Analysis",
+      "date": "2026-09-08",
+      "date_basis": "arXiv 首次提交",
+      "type": "预印本",
+      "venue": "arXiv",
+      "authors": [
+        "Hanyi Zhang",
+        "Maximilian Hoermann",
+        "Lion Gleiter",
+        "Yiling Xu",
+        "Bettina Katalin Budai",
+        "Hans-Ulrich Kauczor",
+        "Carsten Marr",
+        "Tingying Peng"
+      ],
+      "url": "https://arxiv.org/abs/2609.08696",
+      "doi": "10.48550/arxiv.2609.08696",
+      "doi_url": "https://doi.org/10.48550/arxiv.2609.08696",
+      "pmid": "",
+      "pubmed_url": "",
+      "arxiv_id": "2609.08696v1",
+      "arxiv_fulltext": "https://arxiv.org/html/2609.08696",
+      "project_url": "https://github.com/peng-lab/MorphoOrgaAgent",
+      "metadata_sources": [
+        "arXiv"
+      ],
+      "openalex_url": "https://openalex.org/W7212070677"
+    },
+    {
+      "topic": "类器官",
+      "application": "OrgLine 明场检测、计数、实例分割与形态测量",
+      "title": "OrgLine: A versatile pipeline for organoid morphometry using detector-guided prompts",
+      "date": "2026-06-08",
+      "date_basis": "PubMed 在线",
+      "type": "期刊论文",
+      "venue": "Cell Reports Methods",
+      "authors": [
+        "Xun Deng",
+        "Xinyu Hao",
+        "Thomas Herget",
+        "Mei Gao",
+        "Mathias Winkel",
+        "Feng Tan",
+        "Lun Hu",
+        "Pengwei Hu"
+      ],
+      "url": "https://www.sciencedirect.com/science/article/pii/S2667237526001827",
+      "doi": "10.1016/j.crmeth.2026.101482",
+      "doi_url": "https://doi.org/10.1016/j.crmeth.2026.101482",
+      "pmid": "42259297",
+      "pubmed_url": "https://pubmed.ncbi.nlm.nih.gov/42259297/",
+      "arxiv_id": "",
+      "arxiv_fulltext": "",
+      "project_url": "https://github.com/ucas-dx/OrgLine",
+      "metadata_sources": [
+        "Crossref",
+        "PubMed"
+      ],
+      "openalex_url": "https://openalex.org/W7163901328"
+    },
+    {
+      "topic": "生物文献与知识库 RAG",
+      "application": "MedRAGChecker 逐条论断核验",
+      "title": "MedRAGChecker: Claim-Level Verification for Biomedical Retrieval-Augmented Generation",
+      "date": "2026",
+      "date_basis": "Crossref 出版",
+      "type": "会议论文",
+      "venue": "Findings of the Association for Computational Linguistics: EMNLP 2026",
+      "authors": [
+        "Yuelyu Ji",
+        "Min Gu Kwak",
+        "Hang Zhang",
+        "Xizhi Wu",
+        "Chenyu Li",
+        "Yanshan Wang"
+      ],
+      "url": "https://doi.org/10.18653/2026.findings-emnlp.399",
+      "doi": "10.18653/2026.findings-emnlp.399",
+      "doi_url": "https://doi.org/10.18653/2026.findings-emnlp.399",
+      "pmid": "",
+      "pubmed_url": "",
+      "arxiv_id": "",
+      "arxiv_fulltext": "",
+      "project_url": "",
+      "metadata_sources": [
+        "Crossref"
+      ],
+      "openalex_url": "https://openalex.org/W7123707049"
+    }
+  ],
+  "resources": [
+    {
+      "topic": "划痕与细胞迁移",
+      "application": "划痕实例分割标注与模型",
+      "title": "Deep Learning Instance Segmentation for Wound Healing Assays — Annotated Image Dataset, Trained Models, and Analysis Pipeline",
+      "date": "2026-12-01",
+      "date_basis": "DataCite 发布",
+      "type": "数据集",
+      "venue": "Zenodo",
+      "authors": [
+        "Nycolas Mariotto",
+        "Geovana A. Dos Santos",
+        "Geovana R. Fioschi",
+        "Andria C. M. Higino",
+        "Luís Fernando Pereira Passeti",
+        "Thainá O. B. Pereira",
+        "Gabriela Morelli Zampieri",
+        "Mirian Carolini Esgoti Aal",
+        "Flávia Karina Delella",
+        "Valéria C. Sandrim",
+        "Allan Felipe Fattori Alves"
+      ],
+      "url": "https://doi.org/10.5281/zenodo.20298129",
+      "doi": "10.5281/zenodo.20298129",
+      "doi_url": "https://doi.org/10.5281/zenodo.20298129",
+      "pmid": "",
+      "pubmed_url": "",
+      "arxiv_id": "",
+      "arxiv_fulltext": "",
+      "project_url": "",
+      "metadata_sources": [
+        "DataCite"
+      ],
+      "openalex_url": "https://openalex.org/W7162341722"
+    }
+  ]
+}
