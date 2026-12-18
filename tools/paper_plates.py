@@ -95,8 +95,8 @@ def check_reference(item, data, target):
         require(kind != 'page' and (base == html or (base == target and link.hostname == 'www.biorxiv.org'))
                 and re.fullmatch(r'(?:[\w:-]+\.)*' + key, anchor), '图号与原文锚点不符')
     if kind in ('page', 'asset'):
-        require(item['approved'] is True and data['credit'].strip() and LICENSE.fullmatch(data['license']),
-                '缺少插图署名或许可')
+        # 转载许可不再作为页内展示的前提，页面按原文来源展示，许可未知时不标 CC 徽标。
+        require(item['approved'] is True and data['credit'].strip(), '缺少插图署名')
 
 
 def image_tag(root, data, item, standalone, title):
@@ -132,9 +132,11 @@ def card(root, data, item, standalone):
     if kind in ('asset', 'page'):
         title += ' · 整页预览' if kind == 'page' else ' · 原文插图'
         picture = image_tag(root, data, item, standalone, title)
-        license_name = data['license'].split('/')[-3].upper()
-        credit = (f' · <a rel="license noopener noreferrer" target="_blank" href="{escape(data["license"])}">'
-                  f'CC {license_name} 4.0</a><details><summary>图片署名</summary>{escape(data["credit"])}</details>')
+        credit = f'<details><summary>图片署名</summary>{escape(data["credit"])}</details>'
+        if data['license']:
+            license_name = data['license'].split('/')[-3].upper()
+            credit += (f' · <a rel="license noopener noreferrer" target="_blank" href="{escape(data["license"])}">'
+                       f'CC {license_name} 4.0</a>')
     if kind == 'mention':
         title = f'原文提到的图 {number}'
     action = '打开原文查找图号' if kind == 'mention' else '打开论文对应位置'

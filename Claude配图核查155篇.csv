@@ -1,4 +1,26 @@
 ﻿分类,论文编号,标题,处理结果,页内图片数,独立插图数,原文整页预览数,图号或页码直达链接数,正文引图数,未在页内展示图片的原因,图解页面,论文来源,核对的 arXiv 版本,图片许可,Claude Code 核查,候选图数,采用的读图说明数,中文读图说明,原文核对位置,网站核验
+DOI,10.1007/s00285-026-02476-1,只有底视照片，怎样分辨肿瘤球长大还是塌陷,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/doi-30d57b8d8de48c0e10dd5771,https://hal.science/hal-05449367v1/document,,原文未标注开放许可,完成,6,6,"F3（整页预览，PDF 第 11 页）：比较四种观测条件下肿瘤球参数估计值、目标值分布，判断缺少第三轴信息时估计结果的误差变化
+F1（整页预览，PDF 第 9 页）：比较三种情形下肿瘤球三个轴随时间的变化，观察底视面积增大时高度轴如何改变
+F7（整页预览，PDF 第 17 页）：比较控制情形中肿瘤球在多个时刻的三维形态和灰度切片，辨认黑色高增殖区域与白色低增殖区域的分布
+F4（整页预览，PDF 第 12 页）：比较单次重复样本中肿瘤球三个轴和参数估计随时间的演变，观察状态曲线与参数曲线的对应关系
+F2（整页预览，PDF 第 10 页）：比较三种情形下肿瘤球增殖密度快照，分辨增殖强弱区域在球体中的空间分布
+F6（整页预览，PDF 第 16 页）：比较底视半径和时间共同确定高度函数的对应关系，辨认高度重建使用的输入数据","https://hal.science/hal-05449367v1/document#page=11
+https://hal.science/hal-05449367v1/document#page=9
+https://hal.science/hal-05449367v1/document#page=17
+https://hal.science/hal-05449367v1/document#page=12
+https://hal.science/hal-05449367v1/document#page=10
+https://hal.science/hal-05449367v1/document#page=16",正式网站页面与图片均通过核验
+DOI,10.1016/j.patcog.2026.113135,病理切片检索系统怎样在不断学习新数据中记住旧病例,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/doi-1b6cbc202e0d551e937046d7,https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf,,原文未标注开放许可,完成,6,6,"F2（整页预览，PDF 第 4 页）：梳理LCBHIR整体框架，比较双层核心集采样与距离一致性排练分别接入哪些环节。
+F7（整页预览，PDF 第 26 页）：查看跨子类型的逐任务性能走向，比较顺序微调与本文方法在新增任务后的起伏。
+F5（整页预览，PDF 第 20 页）：对比不同采样策略的特征分布，观察双层核心集采样与iCaRL的特征形态差异。
+F6（整页预览，PDF 第 21 页）：比较持续学习前后返回队列的距离变化，观察旧病例是否仍排在查询近邻中。
+F1（整页预览，PDF 第 3 页）：观察LCBHIR持续学习与在线检索的流程，比较新增切片任务在查询链路中的位置。
+F3（整页预览，PDF 第 8 页）：查看全切片图像编码器的内部结构，比较补丁序列如何转成可用于检索的表示。","https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=4
+https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=26
+https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=20
+https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=21
+https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=3
+https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=8",正式网站页面与图片均通过核验
 DOI,10.21203/rs.3.rs-11839172/v1,一个冻结的细胞编码器，能否同时胜任分类、检索、聚类与空间定位？,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/doi-178730c1c30236d0ffc2792c,https://www.researchsquare.com/article/rs-11839172/v1.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,6,6,"F2（整页预览，PDF 第 16 页）：比较冻结特征在内部与外部样本中的五近邻单细胞分类指标表现
 F3（整页预览，PDF 第 17 页）：比较冻结特征检索细胞类别时，查询图像与近邻的相似顺序以及内部与外部来源标注
 F6（整页预览，PDF 第 20 页）：比较 BloodCellFM 与其他冻结编码器在语义分割、实例分割以及细胞检测中的表现，辨认适用任务边界
@@ -21,6 +43,17 @@ https://arxiv.org/pdf/2512.22486v1#page=4
 https://arxiv.org/pdf/2512.22486v1#page=9
 https://arxiv.org/pdf/2512.22486v1#page=10
 https://arxiv.org/pdf/2512.22486v1#page=11",正式网站页面与图片均通过核验
+arXiv,2601.06209v2,池里缺陷越稀少，主动学习比随机省下的标注越多,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/2601.06209,https://arxiv.org/abs/2601.06209,2601.06209v2,原文未标注开放许可,完成,6,6,"F4（整页预览，PDF 第 13 页）：比较各主动学习策略相对随机采样的缺陷类 F1 差值，观察未标注池与测试分布变动时的变化。
+F1（整页预览，PDF 第 6 页）：比较产线采集分布、存储筛选后的图池分布以及主动学习循环中训练和选图的流向。
+F3（整页预览，PDF 第 10 页）：比较原始整图切成小块后健康与缺陷集合的配比方式，以及两种测试分布的设置。
+F6（整页预览，PDF 第 15 页）：比较同一模型在不同图池成分和测试缺陷比例下的缺陷类 F1 衰减幅度。
+F2（整页预览，PDF 第 7 页）：比较缺陷像素真值、缺陷类别概率和逐像素熵值，理解模型打分对应哪些缺陷区域。
+F10（整页预览，PDF 第 22 页）：比较各个主动学习策略逐轮给出的测试图像缺陷预测，观察缺陷稀少图池中的预测变化。","https://arxiv.org/pdf/2601.06209v2#page=13
+https://arxiv.org/pdf/2601.06209v2#page=6
+https://arxiv.org/pdf/2601.06209v2#page=10
+https://arxiv.org/pdf/2601.06209v2#page=15
+https://arxiv.org/pdf/2601.06209v2#page=7
+https://arxiv.org/pdf/2601.06209v2#page=22",正式网站页面与图片均通过核验
 arXiv,2605.03053v1,用 SAM 修边界，类器官分割在 IOU 上追平人工标注者之间的一致性,页内显示论文图片,6,6,0,0,0,,https://cell-ai-research.pages.dev/explainers/2605.03053v1,https://arxiv.org/abs/2605.03053v1,2605.03053v1,https://creativecommons.org/licenses/by/4.0/,完成,6,6,"F6（独立插图）：读者应比较各分割方法在三组图像上的掩码重叠分布，观察组合方法相对单一工具的位置及均值虚线。
 F10（独立插图）：比较两条流程中 OrganoID 输出交给 SAM 的方式，一条采用质心、一条采用轮廓掩码，观察最终掩码的生成差别。
 F9（独立插图）：比较训练前后 OrganoID 的掩码与真值轮廓，以及逐图像的重叠表现，观察训练步骤对初筛质量的影响。
@@ -32,6 +65,17 @@ https://arxiv.org/html/2605.03053v1#Sx5.F9
 https://arxiv.org/html/2605.03053v1#Sx4.F3
 https://arxiv.org/html/2605.03053v1#Sx5.F7
 https://arxiv.org/html/2605.03053v1#Sx4.F2",正式网站页面与图片均通过核验
+arXiv,2605.30846v1,双粒度数点，把跨域计数误差压到 9.34,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/2605.30846v1,https://arxiv.org/abs/2605.30846v1,2605.30846v1,原文未标注开放许可,完成,6,6,"F1（整页预览，PDF 第 4 页）：比较两路计数器在区域点与像素点上的分工，以及按置信度合成点集的方式。
+F2（整页预览，PDF 第 7 页）：比较区域预测点与区域内最近像素预测点的配对规则，以及保留较高置信预测的依据。
+F5（整页预览，PDF 第 21 页）：比较两路预测点在互补融合中的重叠、抑制和保留，关注最终点集覆盖了哪些目标。
+F6（整页预览，PDF 第 22 页）：比较通用场景样例中 Count Anything 预测点与目标位置的对应情况，关注不同尺度目标附近的点分布。
+F9（整页预览，PDF 第 25 页）：比较细胞显微域样例中 Count Anything 预测点与目标位置的对应情况，关注邻近目标是否分别成点。
+F10（整页预览，PDF 第 26 页）：比较农业场景样例中 Count Anything 预测点与目标位置的对应情况，关注多个目标附近的点分布。","https://arxiv.org/pdf/2605.30846v1#page=4
+https://arxiv.org/pdf/2605.30846v1#page=7
+https://arxiv.org/pdf/2605.30846v1#page=21
+https://arxiv.org/pdf/2605.30846v1#page=22
+https://arxiv.org/pdf/2605.30846v1#page=25
+https://arxiv.org/pdf/2605.30846v1#page=26",正式网站页面与图片均通过核验
 arXiv,2608.00361v1,只给一张显微照片，学生模型就能复现教师给出的 2304 维语义向量 · 图解,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/2608.00361v1,https://arxiv.org/abs/2608.00361v1,2608.00361v1,https://creativecommons.org/licenses/by/4.0/,完成,6,6,"F2（整页预览，PDF 第 4 页）：比较教师把图像与文字融合后的向量，以及学生仅凭图像复现同一向量。
 F5（整页预览，PDF 第 11 页）：比较合成纤维、红棕黑颜料和天然纤维在教师向量空间中的相邻关系。
 F6（整页预览，PDF 第 12 页）：比较逐轮扩充材料类别后，学生向量中各类簇结构和相邻关系。
@@ -43,6 +87,17 @@ https://arxiv.org/pdf/2608.00361v1#page=12
 https://arxiv.org/pdf/2608.00361v1#page=16
 https://arxiv.org/pdf/2608.00361v1#page=10
 https://arxiv.org/pdf/2608.00361v1#page=14",正式网站页面与图片均通过核验
+arXiv,2608.00893v1,三步分裂把扩散搬进频域，光照不匀下的分割更快更稳,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/2608.00893v1,https://arxiv.org/abs/2608.00893v1,2608.00893v1,https://creativecommons.org/licenses/by/4.0/,完成,6,6,"F5（整页预览，PDF 第 19 页）：比较局部化参数变化时，血管分支能否保持连续，背景起伏是否混入分割。
+F6（整页预览，PDF 第 20 页）：比较局部化参数变化时，手稿文字提取的完整程度，噪声引起的波动响应。
+F2（整页预览，PDF 第 15 页）：比较保真参数变化时，血管分支保留程度，局部信息主导的平滑范围。
+F3（整页预览，PDF 第 16 页）：比较保真参数变化时，手稿淡字、噪声伪影在文字提取中的取舍。
+F8（整页预览，PDF 第 22 页）：比较时间步长变化时，血管细小连接的保留情况，伪影出现情况。
+F7（整页预览，PDF 第 21 页）：比较局部化参数变化时，地形水陆界面在亮度起伏、噪声下的稳定表现。","https://arxiv.org/pdf/2608.00893v1#page=19
+https://arxiv.org/pdf/2608.00893v1#page=20
+https://arxiv.org/pdf/2608.00893v1#page=15
+https://arxiv.org/pdf/2608.00893v1#page=16
+https://arxiv.org/pdf/2608.00893v1#page=22
+https://arxiv.org/pdf/2608.00893v1#page=21",正式网站页面与图片均通过核验
 arXiv,2609.24057v1,冻结模型不改参数，检索 6 个相近病例把分类准确率提高 0.20,页内显示论文图片,6,0,6,0,0,,https://cell-ai-research.pages.dev/explainers/2609.24057v1,https://arxiv.org/abs/2609.24057v1,2609.24057v1,https://creativecommons.org/licenses/by-nc-sa/4.0/,完成,6,6,"F5（整页预览，PDF 第 44 页）：LAG 数据集上比较按当前病例检索与增加随机样例，观察参考病例数量与相似度的取舍
 F2（整页预览，PDF 第 41 页）：比较各个数据集中分类判读加入参考病例前后的表现，留意免训练方式与直接提问的差异
 F3（整页预览，PDF 第 42 页）：比较各个模型与数据集上的视觉问答表现，留意加入参考病例之后相较直接提问的变化
@@ -76,6 +131,24 @@ https://arxiv.org/pdf/2611.10853v1#page=6
 https://arxiv.org/pdf/2611.10853v1#page=13
 https://arxiv.org/pdf/2611.10853v1#page=11
 https://arxiv.org/pdf/2611.10853v1#page=9",正式网站页面与图片均通过核验
+DOI,10.5566/ias.3993,亮度不均的划痕图，怎样得到可重复的细胞迁移边界？,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/doi-e41c93c65f0ebbd572cdc289,https://ias-iss.org/ojs/IAS/article/download/3993/1272,,原文未标注开放许可,完成,6,5,"F1（整页预览，PDF 第 3 页）：比较整幅划痕图从输入到边界输出的处理流程，核对算法如何安排检测以及形态学修正环节。
+F7（整页预览，PDF 第 8 页）：比较各个时刻原始划痕图以及对应自动分割结果，观察红线标出的边界随时间推移怎样改变空隙形状。
+F8（整页预览，PDF 第 9 页）：比较同一 MCF-7 图像系列中经过人工调参的工具分割结果，核对照明不均情形下窄划痕边界是否仍然能够识别。
+F3（整页预览，PDF 第 5 页）：比较细胞区域以及划痕区域各自所用结构元素的形状和先后次序，核对形态学修正怎样形成可复算边界。
+F2（整页预览，PDF 第 4 页）：比较一帧划痕显微图经亮度校正前后的细胞以及划痕区域，核对面积计算所依据的边界变化。","https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=3
+https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=8
+https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=9
+https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=5
+https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=4",正式网站页面与图片均通过核验
+arXiv,2607.21190v1,把生成的超分辨图放回共聚焦光路，频率分布更接近真实 STED,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2607.21190v1,https://arxiv.org/abs/2607.21190v1,2607.21190v1,原文未标注开放许可,完成,5,5,"F1（整页预览，PDF 第 7 页）：对照 TOM20 标记细胞的共聚焦图与 STED 图，观察点扩散函数轮廓与带物理损失的网络怎样还原输入
+F5（整页预览，PDF 第 15 页）：比较无参考质量指标与频率分布同 STED 的吻合程度，看清生成图在频域上靠近实测的位置
+F3（整页预览，PDF 第 13 页）：并排观察共聚焦输入、生成图与实测 STED 图，比较生成纹理的细节更接近哪一边
+F4（整页预览，PDF 第 14 页）：沿点扩散函数引导与正则权重的变化比较图像质量，看清抑制不符高频与保留细节的取舍
+F2（整页预览，PDF 第 8 页）：顺着质量分析流程观察生成图怎样一步步与 STED 参考图比对，弄清各指标在何处参与","https://arxiv.org/pdf/2607.21190v1#page=7
+https://arxiv.org/pdf/2607.21190v1#page=15
+https://arxiv.org/pdf/2607.21190v1#page=13
+https://arxiv.org/pdf/2607.21190v1#page=14
+https://arxiv.org/pdf/2607.21190v1#page=8",正式网站页面与图片均通过核验
 arXiv,2607.22712v1,给单细胞显微图像配上文字描述，跨数据集表征更稳,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2607.22712v1,https://arxiv.org/abs/2607.22712v1,2607.22712v1,https://creativecommons.org/licenses/by/4.0/,完成,5,5,"F2（整页预览，PDF 第 6 页）：比较 scMIR 与任务专用以及通用模型在十七项单细胞分类上的表现，并查看聚类指标以及嵌入依照数据集身份的分布。
 F5（整页预览，PDF 第 13 页）：比较 scMIR 与代表性预训练模型在三个数据集上的图像特征 UMAP 分布，观察依照板编号着色的聚集程度以及批次一致性指标。
 F4（整页预览，PDF 第 11 页）：观察单细胞图像嵌入逐级聚合到细胞系、蛋白定位与蛋白层级形成的相似性矩阵，以及专家细胞器标注的对应。
@@ -85,6 +158,24 @@ https://arxiv.org/pdf/2607.22712v1#page=13
 https://arxiv.org/pdf/2607.22712v1#page=11
 https://arxiv.org/pdf/2607.22712v1#page=4
 https://arxiv.org/pdf/2607.22712v1#page=9",正式网站页面与图片均通过核验
+arXiv,2607.28628v2,两个网络给搜索排序，箭图对偶的寻路从穷举变成有方向的搜索,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2607.28628,https://arxiv.org/abs/2607.28628,2607.28628v2,原文未标注开放许可,完成,6,5,"F5（整页预览，PDF 第 15 页）：比较箭图 QA 到 QB 的候选对偶路径，观察最短路径怎样定义两者的对偶距离。
+F6（整页预览，PDF 第 16 页）：分别比较 DGNN 估计剩余对偶步数以及 AGNN 预测下一步变为哪个节点的网络结构。
+F8（整页预览，PDF 第 20 页）：比较 DGNN 对不同节点数箭图的距离估计误差，观察误差随规模如何变化。
+F11（整页预览，PDF 第 25 页）：比较 AGNN 在不同对偶距离下的下一步候选命中以及候选有效性，观察两者怎样变化。
+F9（整页预览，PDF 第 21 页）：比较 DGNN 启发式评分随对偶距离是否单调，以及不单调时节点扩展怎样受影响。","https://arxiv.org/pdf/2607.28628v2#page=15
+https://arxiv.org/pdf/2607.28628v2#page=16
+https://arxiv.org/pdf/2607.28628v2#page=20
+https://arxiv.org/pdf/2607.28628v2#page=25
+https://arxiv.org/pdf/2607.28628v2#page=21",正式网站页面与图片均通过核验
+arXiv,2608.15537v1,先低通再缩小，边界误差降到 12.89 像素,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2608.15537,https://arxiv.org/abs/2608.15537,2608.15537v1,原文未标注开放许可,完成,6,5,"F1（整页预览，PDF 第 3 页）：比较各方法在病灶边界误差与参数量上的取舍，看先低通再缩小的设计如何压低轮廓误差。
+F3（整页预览，PDF 第 6 页）：看边界感知模块如何先低通再缩小，理解高频轮廓信号怎样避开降采样产生的伪影。
+F5（整页预览，PDF 第 10 页）：比较不同边界难度下解码深度的变化，看框架怎样按病灶轮廓复杂程度分配计算。
+F6（整页预览，PDF 第 15 页）：对比各模型在皮肤镜病灶上的分割轮廓，看先低通再缩小是否让边界更贴合真实病灶。
+F9（整页预览，PDF 第 18 页）：沿训练轮次比较各消融版本的Dice走势，看三个模块分别怎样改变边界分割的稳定性。","https://arxiv.org/pdf/2608.15537v1#page=3
+https://arxiv.org/pdf/2608.15537v1#page=6
+https://arxiv.org/pdf/2608.15537v1#page=10
+https://arxiv.org/pdf/2608.15537v1#page=15
+https://arxiv.org/pdf/2608.15537v1#page=18",正式网站页面与图片均通过核验
 arXiv,2609.10858v1,"NLST 的标注转成 DICOM，26,194 名患者的 CT 可以按病灶检索",页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2609.10858,https://arxiv.org/abs/2609.10858,2609.10858v1,https://creativecommons.org/licenses/by/4.0/,完成,6,5,"F9（整页预览，PDF 第 15 页）：比较患者节点在余弦相似度下的分布，观察肿瘤嵌入检索是否把相似病灶与临床特征放在一起。
 F1（整页预览，PDF 第 7 页）：比较 DICOM 文件从云存储到元数据表再到查看器的流向，观察标注怎样接入病灶检索。
 F6（整页预览，PDF 第 11 页）：比较 NLSTSeg 掩膜与 Sybil 方框在轴向切片上的覆盖，观察肿瘤范围与跨层边界是否一致。
@@ -94,6 +185,15 @@ https://arxiv.org/pdf/2609.10858v1#page=7
 https://arxiv.org/pdf/2609.10858v1#page=11
 https://arxiv.org/pdf/2609.10858v1#page=13
 https://arxiv.org/pdf/2609.10858v1#page=12",正式网站页面与图片均通过核验
+arXiv,2609.10988v1,低对比度胸片先做局部指数增强，再用 52 个统计量配成对 MARS 分类,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2609.10988,https://arxiv.org/abs/2609.10988,2609.10988v1,原文未标注开放许可,完成,6,5,"F1（整页预览，PDF 第 5 页）：读者可比较 EPIFF-MARS 各阶段的输入、输出与连接，核对指数增强、极坐标、分形统计和投票的顺序。
+F2（整页预览，PDF 第 8 页）：读者可比较增强前后胸片的局部灰度差，核对指数变换怎样突出病灶与周围组织。
+F3（整页预览，PDF 第 10 页）：读者可比较极坐标图与 Mandelbrot、Julia 图形，核对方向摊开和纹理统计的对应关系。
+F5（整页预览，PDF 第 19 页）：读者可比较各疾病类别的受试者工作特征曲线，核对分类阈值变化时检出与误报的取舍。
+F6（整页预览，PDF 第 25 页）：读者可比较加噪输入和增强后图像、极坐标图与分形表示的对应关系，核对纹理受噪声影响的表现。","https://arxiv.org/pdf/2609.10988v1#page=5
+https://arxiv.org/pdf/2609.10988v1#page=8
+https://arxiv.org/pdf/2609.10988v1#page=10
+https://arxiv.org/pdf/2609.10988v1#page=19
+https://arxiv.org/pdf/2609.10988v1#page=25",正式网站页面与图片均通过核验
 arXiv,2609.20100v1,把 12 层折成 4 到 5 层，病理切片打分基本持平,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2609.20100v1,https://arxiv.org/abs/2609.20100v1,2609.20100v1,https://creativecommons.org/licenses/by/4.0/,完成,5,5,"F3（整页预览，PDF 第 6 页）：对照 TWT、Raptor 与 TOAST 的流程，观察 TWT 如何用筛选与单阶段深监督把每段折叠成单个代理层。
 F2（整页预览，PDF 第 3 页）：对照 DINOv2、DINOv3 与 DeiT-III 的块输出余弦相似度，找出哪些相邻块连成高相似区段。
 F1（整页预览，PDF 第 2 页）：比较标准 ViT、块循环近似与 TWT 在平稳阶段内经过的路径，留意 TWT 如何以单个代理变换抵达原轨迹终点。
@@ -103,6 +203,15 @@ https://arxiv.org/pdf/2609.20100v1#page=3
 https://arxiv.org/pdf/2609.20100v1#page=2
 https://arxiv.org/pdf/2609.20100v1#page=8
 https://arxiv.org/pdf/2609.20100v1#page=7",正式网站页面与图片均通过核验
+arXiv,2609.24524v1,四模态超声融合，术前 MVI 预测 AUC 到 0.8953,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2609.24524v1,https://arxiv.org/abs/2609.24524v1,2609.24524v1,原文未标注开放许可,完成,5,5,"F2（整页预览，PDF 第 31 页）：对照四种输入的独立编码路径，以及造影视频作为参照的统一表征。
+F3（整页预览，PDF 第 32 页）：比较五次交叉验证中全模态模型ROC曲线的相对位置与重合程度。
+F4（整页预览，PDF 第 33 页）：比较校准曲线的贴合度、决策曲线的获益范围和混淆矩阵的误判分布。
+F5（整页预览，PDF 第 34 页）：比较三个代表病例中模型关注区域与影像显示的对应关系。
+F1（整页预览，PDF 第 30 页）：比较临床信息、四模态输入、模型构建与模型评价之间的流程衔接。","https://arxiv.org/pdf/2609.24524v1#page=31
+https://arxiv.org/pdf/2609.24524v1#page=32
+https://arxiv.org/pdf/2609.24524v1#page=33
+https://arxiv.org/pdf/2609.24524v1#page=34
+https://arxiv.org/pdf/2609.24524v1#page=30",正式网站页面与图片均通过核验
 arXiv,2609.26605v1,冻结嵌入在确诊前两年加速移向癌症方向 · 图解,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2609.26605,https://arxiv.org/abs/2609.26605,2609.26605v1,https://creativecommons.org/licenses/by-nc-sa/4.0/,完成,5,5,"F1（整页预览，PDF 第 15 页）：比较病例、筛选阴性对照的入组条件，以及既往检查次数、匹配变量。
 F2（整页预览，PDF 第 16 页）：比较单幅影像嵌入怎样汇总到乳腺层面，以及癌症方向向量怎样由均值嵌入定义。
 F3（整页预览，PDF 第 17 页）：比较各模型历次检查在癌症方向上的均值轨迹，尤其拍摄方式一致时的投影变化。
@@ -148,6 +257,31 @@ https://arxiv.org/pdf/2611.09120v1#page=31
 https://arxiv.org/pdf/2611.09120v1#page=32
 https://arxiv.org/pdf/2611.09120v1#page=9
 https://arxiv.org/pdf/2611.09120v1#page=33",正式网站页面与图片均通过核验
+arXiv,2611.29479v1,先深度去噪再分支路增强并融合，保住锂电池中子图像的微观边界,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2611.29479v1,https://arxiv.org/abs/2611.29479v1,2611.29479v1,原文未标注开放许可,完成,5,5,"F3（整页预览，PDF 第 6 页）：比较改进网络中去噪、增强与融合模块的连接顺序及信息传递
+F4（整页预览，PDF 第 9 页）：比较不同去噪算法在真实锂电池中子图像上对电极与隔膜边界的保留和噪声抑制
+F5（整页预览，PDF 第 10 页）：比较合成退化中子图像与原始参考图像及本文复原结果的噪声残留和边界清晰度
+F1（整页预览，PDF 第 2 页）：比较真实中子图像中混合噪声、白斑对电极与隔膜边界的遮挡程度
+F2（整页预览，PDF 第 4 页）：比较直接锐化前后梯度幅值曲面的尖峰伪影与边缘响应变化","https://arxiv.org/pdf/2611.29479v1#page=6
+https://arxiv.org/pdf/2611.29479v1#page=9
+https://arxiv.org/pdf/2611.29479v1#page=10
+https://arxiv.org/pdf/2611.29479v1#page=2
+https://arxiv.org/pdf/2611.29479v1#page=4",正式网站页面与图片均通过核验
+arXiv,2612.01018v1,大模型比对三种工具输出，不一致的细胞学图像升级专家复核,页内显示论文图片,5,0,5,0,0,,https://cell-ai-research.pages.dev/explainers/2612.01018v1,https://arxiv.org/abs/2612.01018v1,2612.01018v1,原文未标注开放许可,完成,6,5,"F1（整页预览，PDF 第 4 页）：比较三个工具的文字输出怎样进入大模型，模型如何判断分类结果和所见描述是否一致
+F6（整页预览，PDF 第 15 页）：比较分类错误案例与一致性判定，留意错误分类是否伴随所见描述和标签不一致
+F5（整页预览，PDF 第 14 页）：比较一致案例中良恶性分类、亚型分类和所见描述，检查三者说法能否互相支持
+F4（整页预览，PDF 第 13 页）：比较所见输出中的文字描述与分类标签，判断文字依据能否支持当前分类结论
+F3（整页预览，PDF 第 7 页）：比较所见生成工具的输入和输出环节，理解它怎样输出可供大模型读取的文字依据","https://arxiv.org/pdf/2612.01018v1#page=4
+https://arxiv.org/pdf/2612.01018v1#page=15
+https://arxiv.org/pdf/2612.01018v1#page=14
+https://arxiv.org/pdf/2612.01018v1#page=13
+https://arxiv.org/pdf/2612.01018v1#page=7",正式网站页面与图片均通过核验
+DOI,10.1007/978-3-032-39518-4_41,如何用深度学习自动统计胶质母细胞瘤球体中的脂滴,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/doi-674160d9f6065fb43fad95a8,https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf,,原文未标注开放许可,完成,6,4,"F8（整页预览，PDF 第 10 页）：沿U-Net-DC分割流程看荧光图像怎样变成计数报告，核对输入输出和中间处理。
+F1（整页预览，PDF 第 4 页）：看U-Net-dc怎样处理荧光图像中的脂滴，关注膨胀卷积在分割网络里的位置。
+F2（整页预览，PDF 第 5 页）：比较胶质母细胞瘤球体中的脂滴分布，理解荧光图像里为何需要自动分割。
+F7（整页预览，PDF 第 8 页）：比较U-Net-dc各类别判对的数量和误判去向，核对脂滴分割容易混淆的对象。","https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=10
+https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=4
+https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=5
+https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=8",正式网站页面与图片均通过核验
 DOI,10.1016/j.cmpb.2026.109602,SpheroSeg：在标注约定与成像条件之内理解肿瘤球分割,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/doi-f0afd32add176cec1f248bfb,https://library.utia.cas.cz/separaty/2026/ZOI/novozamsky-0652476.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,6,4,"F7（整页预览，PDF 第 13 页）：观察重标注者之间及与原始标签的一致程度，辨认标注约定带来的差异。
 F8（整页预览，PDF 第 15 页）：比较三种模型在相同肿瘤球案例中红色预测与蓝色标签的贴合差异。
 F2（整页预览，PDF 第 4 页）：比较自适应阈值、边缘检测和形态学步骤如何共同决定肿瘤球边界。
@@ -176,6 +310,20 @@ F5（整页预览，PDF 第 12 页）：比较不同模型分割图中绿色、�
 https://arxiv.org/html/2508.14106v2#S3.F3
 https://arxiv.org/html/2508.14106v2#S3.F4
 https://arxiv.org/pdf/2508.14106v2#page=12",正式网站页面与图片均通过核验
+DOI,10.1631/bdm.2500438,明场图像能不能直接分辨有活性与无活性类器官,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/doi-01aca5b77a45ead91736045c,https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438,,原文未标注开放许可,完成,6,4,"F5（整页预览，PDF 第 7 页）：比较四种模型在不同天数对有活性与无活性类器官的分割相对误差，观察哪些预测贴近真值标注。
+F1（整页预览，PDF 第 3 页）：顺着编码器与解码器的结构，观察明场图像提取多尺度特征后怎样变成类器官掩膜图像。
+F8（整页预览，PDF 第 10 页）：比较不同抑制剂处理下无活性、有活性及总类器官面积随培养时间的变化趋势。
+F3（整页预览，PDF 第 5 页）：比较明场图像与荧光图像经分割得到的类器官区域，了解数据集标注怎样形成。","https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=7
+https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=3
+https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=10
+https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=5",正式网站页面与图片均通过核验
+DOI,10.18653/v1/2026.bionlp-1.50,证据互相冲突时，生物医学问答该有多确定、又在何时放弃作答,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/doi-7cf317fb7910fdc3c6144b97,https://aclanthology.org/2026.bionlp-1.50.pdf,,原文未标注开放许可,完成,6,4,"F4（整页预览，PDF 第 8 页）：比较冲突感知弃答分数相对只用置信度，在最难两组条件各覆盖率下挑选答案的准确率提升。
+F2（整页预览，PDF 第 4 页）：比较同一实例怎样变成无上下文、只有正确、只有错误和两种先后顺序的冲突条件，以及共用的打分环节。
+F3（整页预览，PDF 第 7 页）：比较只用置信度挑选答案相对全部作答，在最难两组条件下随覆盖率变化带来怎样的准确率改变。
+F1（整页预览，PDF 第 2 页）：比较同一问题的正确证据和矛盾证据怎样排序呈现，留意正确文档优先给出时提示如何组织。","https://aclanthology.org/2026.bionlp-1.50.pdf#page=8
+https://aclanthology.org/2026.bionlp-1.50.pdf#page=4
+https://aclanthology.org/2026.bionlp-1.50.pdf#page=7
+https://aclanthology.org/2026.bionlp-1.50.pdf#page=2",正式网站页面与图片均通过核验
 DOI,10.21203/rs.3.rs-10078820/v1,形态天天在变，OTrack 靠邻居的排布认出同一个类器官,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/doi-31e29e2a73b2542c5b4eb712,https://www.researchsquare.com/article/rs-10078820/latest.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,6,4,"F2（整页预览，PDF 第 6 页）：循着识别、描述、配准、指派四步，比较各个类器官图像如何在相邻时间点建立身份对应。
 F7（整页预览，PDF 第 18 页）：比较目标类器官周围角扇区与同心环中的邻居计数，理解邻域描述子怎样刻画排布。
 F4（整页预览，PDF 第 10 页）：比较多个数据集上各个追踪方法的指标与稳定表现，并查看类器官轨迹可视化。
@@ -183,6 +331,13 @@ F6（整页预览，PDF 第 13 页）：比较公开数据集样本中的对象�
 https://www.researchsquare.com/article/rs-10078820/latest.pdf#page=18
 https://www.researchsquare.com/article/rs-10078820/latest.pdf#page=10
 https://www.researchsquare.com/article/rs-10078820/latest.pdf#page=13",正式网站页面与图片均通过核验
+DOI,10.31098/jhbs.v4i2.4402,模型结构保持不变，只提升数据质量，细胞分割的重叠度为什么能提升 15.1%？,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/doi-295be154de33ba93159ac8dc,https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278,,原文未标注开放许可,完成,6,4,"F4（整页预览，PDF 第 12 页）：比较局部对比度增强与全变分去噪前后，相差图像中细胞轮廓与噪声的区分
+F8（整页预览，PDF 第 15 页）：查看混淆矩阵里各个类别的判定分布，分辨错分主要集中在哪些类别
+F7（整页预览，PDF 第 14 页）：顺着分块分割流程，看清原图如何转成细胞掩膜以及中间经过的处理环节
+F5（整页预览，PDF 第 13 页）：查看原图切成图块之后，为了缓解类别不平衡保留了哪些图块作为训练输入","https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=12
+https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=15
+https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=14
+https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=13",正式网站页面与图片均通过核验
 arXiv,2604.26517v1,让网络直接从噪声图像输出曲率图，绕开分割这一步,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/2604.26517v1,https://arxiv.org/abs/2604.26517v1,2604.26517v1,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,5,4,"F1（整页预览，PDF 第 4 页）：供读者比较含噪荧光图像和逐像素曲率图，确认注意力残差 U-Net 是否绕过掩膜分割。
 F2（整页预览，PDF 第 6 页）：供读者对照显微图像、真值以及 MSE 预测，检查红箭头标出的微管末端曲率幻觉。
 F3（整页预览，PDF 第 7 页）：供读者比较 MSE 预测的三类误差图，查看哪类能定位曲率估计错误的微管段。
@@ -197,6 +352,13 @@ F5（独立插图）：比较不同腔形与内部复杂结构里的细胞时序
 https://arxiv.org/html/2606.18523v1#Sx4.F4
 https://arxiv.org/html/2606.18523v1#Sx4.F3
 https://arxiv.org/html/2606.18523v1#Sx4.F5",正式网站页面与图片均通过核验
+arXiv,2608.10846v1,整张切片与专家选视野，谁更好取决于任务的信息结构,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/2608.10846v1,https://arxiv.org/abs/2608.10846v1,2608.10846v1,原文未标注开放许可,完成,6,4,"F3（整页预览，PDF 第 7 页）：比较不同粗看判别力下，预算变化时整张切片与专家选视野的优势区间和分界。
+F6（整页预览，PDF 第 12 页）：比较背景异质性从低到高时，整张切片与专家选视野的优势区间怎样移动。
+F10（整页预览，PDF 第 16 页）：比较病灶从单点扩成不同边长方块时，受影响单元数量怎样变化。
+F9（整页预览，PDF 第 15 页）：比较粗看成本升高后，专家选视野在多大背景异质性下才出现优势区间。","https://arxiv.org/pdf/2608.10846v1#page=7
+https://arxiv.org/pdf/2608.10846v1#page=12
+https://arxiv.org/pdf/2608.10846v1#page=16
+https://arxiv.org/pdf/2608.10846v1#page=15",正式网站页面与图片均通过核验
 arXiv,2609.10638v1,坏掉的扫描线按低权重观测处理，平滑从两侧好线补回,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/2609.10638v1,https://arxiv.org/abs/2609.10638v1,2609.10638v1,https://creativecommons.org/licenses/by/4.0/,完成,6,4,"F3（整页预览，PDF 第 10 页）：比较一行到三十二行缺口及双向损坏时，重建表面与真值的误差和不确定度
 F7（整页预览，PDF 第 15 页）：比较原始输入与多种重建在实空间图及傅里叶幅度中的晶格峰保留和伪影压制
 F2（整页预览，PDF 第 8 页）：对照状态链、质量相关增益与前向及RTS估计，观察坏行区间内增益和不确定度如何变化
@@ -204,6 +366,20 @@ F1（整页预览，PDF 第 4 页）：顺着扫描、质量打分、卡尔曼�
 https://arxiv.org/pdf/2609.10638v1#page=15
 https://arxiv.org/pdf/2609.10638v1#page=8
 https://arxiv.org/pdf/2609.10638v1#page=4",正式网站页面与图片均通过核验
+arXiv,2609.25684v1,把迭代反演挪到训练阶段，扫描时每帧 0.27 毫秒出相位,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/2609.25684v1,https://arxiv.org/abs/2609.25684v1,2609.25684v1,原文未标注开放许可,完成,4,4,"F1（整页预览，PDF 第 29 页）：比较聚焦电子探针扫描与像素探测器记录的四维衍射数据，理解单帧衍射图对应的相位块生成流程。
+F3（整页预览，PDF 第 32 页）：比较WS₂同一视场中的HAADF、ePIE参考、AI推断与不确定性，关注正常晶格以及重叠区域。
+F4（整页预览，PDF 第 34 页）：比较HEA-NP的0—40纳米离焦相位重建，检查未微调模型针对探针变化的适应情况。
+F2（整页预览，PDF 第 30 页）：比较AuPd训练区域与右下预留象限的空间划分，检查右下象限是否作为测试用途。","https://arxiv.org/pdf/2609.25684v1#page=29
+https://arxiv.org/pdf/2609.25684v1#page=32
+https://arxiv.org/pdf/2609.25684v1#page=34
+https://arxiv.org/pdf/2609.25684v1#page=30",正式网站页面与图片均通过核验
+arXiv,2611.29348v1,颜色归一化改善图像外观，跨数据集检测差别仍由数据集主导,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/2611.29348v1,https://arxiv.org/abs/2611.29348v1,2611.29348v1,原文未标注开放许可,完成,4,4,"F1（整页预览，PDF 第 2 页）：比较四张苏木精伊红切片经过 Macenko、CycleGAN 和 StainNet 处理后颜色、组织形态、细胞核结构以及背景的差别
+F3（整页预览，PDF 第 8 页）：查看七个数据集上归一化图像相对原图的细胞核颜色差异以及结构相似度等图像指标
+F2（整页预览，PDF 第 5 页）：查看原始切片和归一化结果在细胞核像素、背景区域以及组织区域的伪影上的评估安排
+F4（整页预览，PDF 第 9 页）：查看 WSI-QCN 预处理流程怎样从全切片图像得到供颜色归一化分析使用的切片图像","https://arxiv.org/pdf/2611.29348v1#page=2
+https://arxiv.org/pdf/2611.29348v1#page=8
+https://arxiv.org/pdf/2611.29348v1#page=5
+https://arxiv.org/pdf/2611.29348v1#page=9",正式网站页面与图片均通过核验
 arXiv,2611.32325v1,物理规律引导的递归自改进框架，用于电子显微镜分析,页内显示论文图片,4,0,4,0,0,,https://cell-ai-research.pages.dev/explainers/2611.32325v1,https://arxiv.org/abs/2611.32325v1,2611.32325v1,https://creativecommons.org/licenses/by/4.0/,完成,4,4,"F1（整页预览，PDF 第 3 页）：比较单次人工修正与可复用研究循环，观察修正如何变成能够继承的版本。
 F4（整页预览，PDF 第 8 页）：比较界面分析中不同搜索策略的空间归因与消融结果，观察修正机制的贡献。
 F3（整页预览，PDF 第 7 页）：比较各轮迭代的分析覆盖变化，观察修正状态如何传给后续任务继续使用。
@@ -225,11 +401,26 @@ F9（整页预览，PDF 第 15 页）：比较平均接近中心性缩放曲线�
 https://arxiv.org/pdf/2612.19937v1#page=12
 https://arxiv.org/pdf/2612.19937v1#page=13
 https://arxiv.org/pdf/2612.19937v1#page=15",正式网站页面与图片均通过核验
+DOI,10.1007/978-3-032-29909-3_34,把病理图像压成 32 维双曲向量，检索为什么会更准,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/doi-071a2160845b8d9d2aba3b99,https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf,,原文未标注开放许可,完成,4,3,"F1（整页预览，PDF 第 3 页）：读者可以比较原始图像与定长双曲向量的转换路径以及检索结果的生成方式
+F3（整页预览，PDF 第 8 页）：读者可以比较各种特征变体的检索表现与二十条返回结果的关联
+F4（整页预览，PDF 第 12 页）：读者可以比较左侧查询图和右侧二十张返回病例的类别对应关系","https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf#page=3
+https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf#page=8
+https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf#page=12",正式网站页面与图片均通过核验
+DOI,10.1038/s41698-026-01784-5,云端一次调用跑完整批切片分析，能做到什么、卡在哪里,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/doi-a73aa73dfc12691963fb8ff8,https://www.nature.com/articles/s41698-026-01784-5_reference.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,6,3,"F3（整页预览，PDF 第 4 页）：读者可在乳腺癌切片区域比较肿瘤概率与淋巴细胞聚集热图，并核对炎症细胞和肿瘤上皮细胞的位置
+F4（整页预览，PDF 第 5 页）：读者可在乳腺癌与结直肠癌队列比较分子与临床评分对应的最强关联影像特征及条形方向
+F5（整页预览，PDF 第 8 页）：读者可在同一批乳腺癌切片上比较 PanNuke 细胞头与 Xenium 监督细胞头的 TIL 比例是否一致","https://www.nature.com/articles/s41698-026-01784-5_reference.pdf#page=4
+https://www.nature.com/articles/s41698-026-01784-5_reference.pdf#page=5
+https://www.nature.com/articles/s41698-026-01784-5_reference.pdf#page=8",正式网站页面与图片均通过核验
 DOI,10.1109/access.2026.3676985,怎样让生物医学答案的每一句都能核对到原文,页内显示论文图片,3,3,0,0,0,,https://cell-ai-research.pages.dev/explainers/doi-0b8473496a6d49b0651a6445,https://arxiv.org/pdf/2604.08549,2604.08549v1,https://creativecommons.org/licenses/by-sa/4.0/,完成,3,3,"F1（独立插图）：查看检索、生成、核验三部分的连接关系，以及 PubMed 编号如何把摘要证据关联到答案中的句子
 F3（独立插图）：查看答案句子按核验标签着色后，鼠标悬停显示的归属类别、PubMed 链接与摘要中最相近的句子
 F2（独立插图）：比较判别模型在支持、矛盾、无证据三类标签上的误判分布，查看哪一类最容易被认错","https://arxiv.org/html/2604.08549v1#S2.F1
 https://arxiv.org/html/2604.08549v1#S5.F3
 https://arxiv.org/html/2604.08549v1#S4.F2",正式网站页面与图片均通过核验
+DOI,10.1117/12.3086163,为什么标注要放在最后一帧，SAM2 才能算准囊肿生长,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/doi-777849a95bb1e9fe516707d5,https://arxiv.org/pdf/2509.11063,2509.11063v1,原文未标注开放许可,完成,5,3,"F4（整页预览，PDF 第 6 页）：比较同一延时视频的原始明场帧与追踪掩膜，观察不同颜色是否持续对应同一囊肿。
+F3（整页预览，PDF 第 4 页）：比较单个囊肿跨时点的面积与圆度示意，再看初末时点怎样界定群体指标所需对象。
+F2（整页预览，PDF 第 3 页）：比较界面中模型配置、进度日志、视频画布与分析模块的位置，看清视频交互到报告生成的模块安排。","https://arxiv.org/pdf/2509.11063v1#page=6
+https://arxiv.org/pdf/2509.11063v1#page=4
+https://arxiv.org/pdf/2509.11063v1#page=3",正式网站页面与图片均通过核验
 DOI,10.21203/rs.3.rs-8197080/v1,无标记相位图像上，怎样同时判定细胞活率并预测运动,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/doi-f5e27514ccb83cee166da909,https://www.researchsquare.com/article/rs-8197080/latest.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,5,3,"F1（整页预览，PDF 第 5 页）：比较SLIM相位成像、原始细胞相位图与干质量热图，看自注意力UNet到运动预测的连接。
 F4（整页预览，PDF 第 10 页）：比较六个细胞的实际位置曲线与Transformer预测曲线，看运动轨迹在随时间变化时的贴合程度。
 F5（整页预览，PDF 第 11 页）：比较各时间步热图中实际位置与预测位置的欧氏距离分布，看误差分布在不同时间步的变化。","https://www.researchsquare.com/article/rs-8197080/latest.pdf#page=5
@@ -240,6 +431,16 @@ F1（整页预览，PDF 第 2 页）：比较流程中分割、标点、贴合�
 F3（整页预览，PDF 第 4 页）：比较同一模板贴合后的主动脉网格，观察主动脉根、升主动脉、主动脉弓与降主动脉的单元形状","https://arxiv.org/pdf/2509.12596v2#page=6
 https://arxiv.org/pdf/2509.12596v2#page=2
 https://arxiv.org/pdf/2509.12596v2#page=4",正式网站页面与图片均通过核验
+arXiv,2604.00243v1,同一个模块调用 21 次，小模型追平十倍大的基础模型,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2604.00243v1,https://arxiv.org/abs/2604.00243v1,2604.00243v1,原文未标注开放许可,完成,6,3,"F4（整页预览，PDF 第 3 页）：比较不同参数规模模型的F1与Dice，看UCell变体和基线在域内测试上的差别。
+F3（整页预览，PDF 第 2 页）：比较不同模态输入图像、人工标签与UCell预测，看细胞边界和形状对应程度。
+F7（整页预览，PDF 第 6 页）：比较适配前后的F1与实例Dice，看不同少样本管道在ucell-768重复试验中的稳定性。","https://arxiv.org/pdf/2604.00243v1#page=3
+https://arxiv.org/pdf/2604.00243v1#page=2
+https://arxiv.org/pdf/2604.00243v1#page=6",正式网站页面与图片均通过核验
+arXiv,2607.00802v1,H 通道先验加轻量卷积，细胞核检测分类接近大模型,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2607.00802v1,https://arxiv.org/abs/2607.00802v1,2607.00802v1,原文未标注开放许可,完成,5,3,"F4（整页预览，PDF 第 9 页）：比较各流程在不同数据集上的检测、分割与质量指标，以及按扫描仪、细胞类型和放大倍数分组的表现
+F2（整页预览，PDF 第 6 页）：比较核先验图与苏木精曙红分离通道拼成四路输入后，网络怎样一次前向同时给出细胞核位置与类型
+F1（整页预览，PDF 第 2 页）：比较不同组织与染色下同一细胞核的外观变化，以及苏木精与曙红分离通道呈现的细胞核形态差异","https://arxiv.org/pdf/2607.00802v1#page=9
+https://arxiv.org/pdf/2607.00802v1#page=6
+https://arxiv.org/pdf/2607.00802v1#page=2",正式网站页面与图片均通过核验
 arXiv,2607.08379v2,调好的 HOG 只差 0.03 分，速度快 300 倍,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2607.08379,https://arxiv.org/abs/2607.08379,2607.08379v2,https://creativecommons.org/licenses/by/4.0/,完成,5,3,"F6（整页预览，PDF 第 17 页）：比较各方法每张裁剪的耗时与平均判别力，看冻结深度特征与调好HOG在速度上的取舍
 F4（整页预览，PDF 第 15 页）：比较不同骨干网络各层的判别力走势，看分层网络是否在低中层达到峰值后下降
 F5（整页预览，PDF 第 16 页）：比较HOG在不同单元大小和有符号、无符号梯度下的判别力，看哪种设置更稳定","https://arxiv.org/pdf/2607.08379v2#page=17
@@ -255,16 +456,46 @@ F5（整页预览，PDF 第 12 页）：关注位置型与能量储存型原纤�
 F2（整页预览，PDF 第 7 页）：关注分子拉伸后肽键螺距角分布，及模拟 rho 算出的虚线相对均值线的位置。","https://arxiv.org/pdf/2608.18898v1#page=10
 https://arxiv.org/pdf/2608.18898v1#page=12
 https://arxiv.org/pdf/2608.18898v1#page=7",正式网站页面与图片均通过核验
+arXiv,2609.28590v1,逐级放大时算熵，不确定就交给人，内部集自动定诊零漏诊,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2609.28590,https://arxiv.org/abs/2609.28590,2609.28590v1,原文未标注开放许可,完成,5,3,"F1（整页预览，PDF 第 3 页）：读者比较 TAM-Chain 各个状态的转移条件，以及动态早停如何伴随香农熵变化。
+F3（整页预览，PDF 第 14 页）：读者比较安全阈值下 TAM-Chain 各个吸收状态的流量分布，查看不确定状态的流向。
+F2（整页预览，PDF 第 13 页）：读者比较内部集、外部集的归一化混淆矩阵，观察自动定诊以及转诊对应的类别分布。","https://arxiv.org/pdf/2609.28590v1#page=3
+https://arxiv.org/pdf/2609.28590v1#page=14
+https://arxiv.org/pdf/2609.28590v1#page=13",正式网站页面与图片均通过核验
 arXiv,2609.30050v1,MATLAB 工具箱把安全证明扩到权重误差、视频与图网络,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2609.30050,https://arxiv.org/abs/2609.30050,2609.30050v1,https://creativecommons.org/licenses/by/4.0/,完成,3,3,"F2（整页预览，PDF 第 8 页）：比较不同扰动幅度下 MNIST 多层感知机单层权重扰动证得安全的图像比例与单张平均耗时
 F1（整页预览，PDF 第 3 页）：比较验证流程中计算引擎与分析器的分工，以及可靠与概率两种可达性分析如何接入同一流程
 F3（整页预览，PDF 第 9 页）：比较三种图架构在不同节点特征扰动下证得电压幅值节点的比例与单图平均验证耗时","https://arxiv.org/pdf/2609.30050v1#page=8
 https://arxiv.org/pdf/2609.30050v1#page=3
 https://arxiv.org/pdf/2609.30050v1#page=9",正式网站页面与图片均通过核验
+arXiv,2610.12703v1,CNN 看得散、ViT 看得细，Mamba 位置对上却强弱对不上,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2610.12703v1,https://arxiv.org/abs/2610.12703v1,2610.12703v1,原文未标注开放许可,完成,3,3,"F3（整页预览，PDF 第 20 页）：比较各归因方法与架构在保真度指标上的数值，观察同一指标下不同方法的高低顺序
+F2（整页预览，PDF 第 18 页）：比较冻结主干与未冻结主干的归因热图，观察高亮位置和覆盖范围随训练设置怎样变化
+F1（整页预览，PDF 第 10 页）：比较三组样例图的画面题材与尺度，观察鸟类、胸部影像和人脸图像在取景范围上的差别","https://arxiv.org/pdf/2610.12703v1#page=20
+https://arxiv.org/pdf/2610.12703v1#page=18
+https://arxiv.org/pdf/2610.12703v1#page=10",正式网站页面与图片均通过核验
 arXiv,2610.24023v1,把参考词表冻结在训练之外，让切片向它靠拢,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2610.24023v1,https://arxiv.org/abs/2610.24023v1,2610.24023v1,https://creativecommons.org/licenses/by/4.0/,完成,3,3,"F1（整页预览，PDF 第 3 页）：比较固定参考词表与切片原型激活的对齐路径，看图块特征经过图卷积之后怎样进入分类。
 F2（整页预览，PDF 第 8 页）：比较图块原型映射是否连成区域，查看视觉词典中的原型形态和三种类别占比。
 F3（整页预览，PDF 第 9 页）：比较参考形态原型的图块映射与驱动诊断分类的区域特征对应哪些组织位置。","https://arxiv.org/pdf/2610.24023v1#page=3
 https://arxiv.org/pdf/2610.24023v1#page=8
 https://arxiv.org/pdf/2610.24023v1#page=9",正式网站页面与图片均通过核验
+arXiv,2610.36487v1,双域融合把 STEM 增强 PSNR 推到 32.74 dB,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2610.36487v1,https://arxiv.org/abs/2610.36487v1,2610.36487v1,原文未标注开放许可,完成,6,3,"F2（整页预览，PDF 第 4 页）：比较原始图像以及频域滤波结果，观察周期原子斑点在FFT以及IFFT处理中的去噪作用
+F4（整页预览，PDF 第 5 页）：比较合成框架中的干净图像生成、噪声校准以及噪声生成，观察带噪图像对应的组成环节
+F5（整页预览，PDF 第 6 页）：比较真实噪声输入中的点噪声以及扫描噪声，关注两类参数变化对应的数据数量限制","https://arxiv.org/pdf/2610.36487v1#page=4
+https://arxiv.org/pdf/2610.36487v1#page=5
+https://arxiv.org/pdf/2610.36487v1#page=6",正式网站页面与图片均通过核验
+arXiv,2611.16907v1,模型自己标出没把握的切片，复核先看这些,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2611.16907v1,https://arxiv.org/abs/2611.16907v1,2611.16907v1,原文未标注开放许可,完成,4,3,"F2（整页预览，PDF 第 15 页）：比较转诊前后模型与病理医生的TPS一致性，观察自动报告切片与转诊切片的分布
+F5（整页预览，PDF 第 19 页）：比较模型不确定度与病理医生分歧，观察随转诊比例变化时两者如何对应
+F4（整页预览，PDF 第 18 页）：比较检测、密度与融合分支在不同TPS区间的误差，看清哪种分支在哪些范围更可靠","https://arxiv.org/pdf/2611.16907v1#page=15
+https://arxiv.org/pdf/2611.16907v1#page=19
+https://arxiv.org/pdf/2611.16907v1#page=18",正式网站页面与图片均通过核验
+arXiv,2611.22482v1,小波分频与轻量解码将分割参数减半并改善边界,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2611.22482v1,https://arxiv.org/abs/2611.22482v1,2611.22482v1,原文未标注开放许可,完成,5,3,"F3（整页预览，PDF 第 9 页）：比较小波分解后的各频率子带如何经过多尺度深度卷积处理，观察边界信息的保留方式
+F1（整页预览，PDF 第 2 页）：比较纯卷积、纯Transformer与混合三类分割架构的组织方式，辨认本文方法所属类别
+F4（整页预览，PDF 第 19 页）：比较Synapse与ACDC数据集上不同方法的分割结果，关注器官边界的贴合程度","https://arxiv.org/pdf/2611.22482v1#page=9
+https://arxiv.org/pdf/2611.22482v1#page=2
+https://arxiv.org/pdf/2611.22482v1#page=19",正式网站页面与图片均通过核验
+arXiv,2611.34798v1,按空间位置给同类参考细胞加权，读出细胞内的表达变化,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2611.34798v1,https://arxiv.org/abs/2611.34798v1,2611.34798v1,原文未标注开放许可,完成,6,3,"F1（整页预览，PDF 第 3 页）：比较 SCATTER 如何由空间计数、坐标与参考细胞经邻近点位加权构建类型表达谱并分回计数
+F2（整页预览，PDF 第 5 页）：对照各方法的预测与成像目标，观察同类细胞内基因表达的空间恢复情况
+F3（整页预览，PDF 第 7 页）：比较推断表达随邻近恶性细胞比例的变化，以及高低邻域间基质与巨噬细胞的表达差异","https://arxiv.org/pdf/2611.34798v1#page=3
+https://arxiv.org/pdf/2611.34798v1#page=5
+https://arxiv.org/pdf/2611.34798v1#page=7",正式网站页面与图片均通过核验
 arXiv,2612.13337v1,三个教师合成一个 CT 表征模型，少用海量预训练数据,页内显示论文图片,3,0,3,0,0,,https://cell-ai-research.pages.dev/explainers/2612.13337,https://arxiv.org/abs/2612.13337,2612.13337v1,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,5,3,"F1（整页预览，PDF 第 2 页）：比较学生编码器如何把多分辨率切片对接到三个冻结教师，以及掩码预测分支与预训练语料的构成
 F2（整页预览，PDF 第 4 页）：比较不同解剖部位嵌入在投影图中的分布，并对照问答示例中两个模型的回答与多项分类结果
 F5（整页预览，PDF 第 12 页）：比较视觉问答、二维分类、分割以及三维分类与生存预测四种流程里冻结编码器特征的接入方式","https://arxiv.org/pdf/2612.13337v1#page=2
@@ -275,12 +506,24 @@ F3（整页预览，PDF 第 14 页）：比较带填充二维卷积的融合与�
 F4（整页预览，PDF 第 15 页）：比较单精度批量一维前向 FFT 相对 numpy.fft.fft 双精度参考的误差，判断不同后端是否给出相近误差。","https://arxiv.org/pdf/2612.21127v1#page=13
 https://arxiv.org/pdf/2612.21127v1#page=14
 https://arxiv.org/pdf/2612.21127v1#page=15",正式网站页面与图片均通过核验
+DOI,10.1007/978-3-032-39382-1_15,把病理基础模型特征接入全切片检索，能够提升什么？,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-666f7bab551b0e20ff3412a3,https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0062.pdf,,原文未标注开放许可,完成,4,2,"F1（整页预览，PDF 第 9 页）：比较各类组织在全切片检索中换用不同视觉描述符后的表现
+F3（整页预览，PDF 第 12 页）：比较查询图块与检索到的相似图块，观察归一化汉明距离怎样排序","https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0062.pdf#page=9
+https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0062.pdf#page=12",正式网站页面与图片均通过核验
 DOI,10.1038/s41746-026-03122-2,病理基础模型做全切片检索，优势究竟有多大？,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-f874ab3e56b4aac3cf4c36b4,https://www.nature.com/articles/s41746-026-03122-2_reference.pdf,,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,4,2,"F1（整页预览，PDF 第 3 页）：比较十种检索流程的 Top-1 与 Top-3 均值柱形以及器官散点，留意显著性标记。
 F3（整页预览，PDF 第 8 页）：根据散点位置查看病例数量以及 F1 的关系，留意阈值分区之外存在的表现差异。","https://www.nature.com/articles/s41746-026-03122-2_reference.pdf#page=3
 https://www.nature.com/articles/s41746-026-03122-2_reference.pdf#page=8",正式网站页面与图片均通过核验
 DOI,10.1088/1758-5090/ae4893,怎样自动追踪并测量水凝胶里的细胞球,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-4dcfd14b05704943ce54f34a,https://pure.rug.nl/ws/files/1507726844/Decarli_2026_Biofabrication_18_025009.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,5,2,"F2（整页预览，PDF 第 8 页）：比较球体检测、移动追踪、突起方向与合并方向的路径，辨认自动流程的整合方式。
 F4（整页预览，PDF 第 12 页）：比较迁移中形状往复变化与无明显迁移时形状改变的轮廓，并查看同步形态参数。","https://pure.rug.nl/ws/files/1507726844/Decarli_2026_Biofabrication_18_025009.pdf#page=8
 https://pure.rug.nl/ws/files/1507726844/Decarli_2026_Biofabrication_18_025009.pdf#page=12",正式网站页面与图片均通过核验
+DOI,10.1109/isbi61048.2026.11515532,不写代码，类器官图像怎样从检测走到预测,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-a64f43bd17efe7d69c884fdb,https://arxiv.org/pdf/2511.01549,2511.01549v1,原文未标注开放许可,完成,3,2,"F1（整页预览，PDF 第 2 页）：比较预训练检测、人工编辑、跨帧编号、SAM掩膜以及特征计算怎样串成同一条图像分析流程。
+F2（整页预览，PDF 第 3 页）：比较用户圈定区域中的类器官检测框、分割掩膜以及分析工具选项是否对应同一个分析对象。","https://arxiv.org/pdf/2511.01549v1#page=2
+https://arxiv.org/pdf/2511.01549v1#page=3",正式网站页面与图片均通过核验
+DOI,10.1145/3807503.3819448,细胞形态轨迹交给大模型解释，怎么核验它有没有讲错？,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-f2182d6f32c531b100b22bd8,https://arxiv.org/pdf/2607.19415,2607.19415v1,原文未标注开放许可,完成,2,2,"F1（整页预览，PDF 第 2 页）：留意评价环节排在流程何处，比较解释生成以及证据校验怎样围绕形态轨迹衔接。
+F4（整页预览，PDF 第 8 页）：留意不同时段标签分布，比较同一轨迹相邻标记是否连续变化。","https://arxiv.org/pdf/2607.19415v1#page=2
+https://arxiv.org/pdf/2607.19415v1#page=8",正式网站页面与图片均通过核验
+DOI,10.1631/bdm.2500119,POST 怎样在复杂明场图像中分辨每个类器官,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-0fc7e7a10a19c39d431ea01f,https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119,,原文未标注开放许可,完成,3,2,"F2（整页预览，PDF 第 4 页）：观察明场图像如何经自动提示生成器产生提示，再由掩码解码器给出各个类器官的分割边界
+F3（整页预览，PDF 第 5 页）：对照POST与多种分割方法在不同数据集上的预测掩码和真实掩码的吻合程度","https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119#page=4
+https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119#page=5",正式网站页面与图片均通过核验
 DOI,10.21203/rs.3.rs-10463153/v1,把生物医学问题写成 Cypher，靠图谱结构描述还是靠检索例句？,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-6c8f767ce5a8821b9a63084e,https://www.researchsquare.com/article/rs-10463153/latest.pdf,,https://creativecommons.org/licenses/by/4.0/,完成,2,2,"F2（整页预览，PDF 第 12 页）：比较两种模型之间不同类别检索例句造成的效果差别，判断提示词写法带来的执行准确率变化
 F1（整页预览，PDF 第 9 页）：比较结构描述、检索例句和执行结果逐条加入提示词之后，流水线怎样生成疾病表型查询的 Cypher","https://www.researchsquare.com/article/rs-10463153/latest.pdf#page=12
 https://www.researchsquare.com/article/rs-10463153/latest.pdf#page=9",正式网站页面与图片均通过核验
@@ -293,6 +536,12 @@ https://kinetik.umm.ac.id/index.php/kinetik/article/download/2639/124124505#page
 DOI,10.3390/data11060132,怎样把类器官显微图像变成可比较的形态证据,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-21b5b9406519e97e72b4e295,https://www.mdpi.com/2306-5729/11/6/132/pdf,,https://creativecommons.org/licenses/by/4.0/,完成,3,2,"F4（整页预览，PDF 第 8 页）：读者应该比较对照组以及DSS处理类器官的面积、周长以及圆度数值，重点观察圆度分布形状。
 F3（整页预览，PDF 第 6 页）：读者应该比较健康组以及DSS处理组在连续时间的显微图像以及对应分割结果。","https://www.mdpi.com/2306-5729/11/6/132/pdf#page=8
 https://www.mdpi.com/2306-5729/11/6/132/pdf#page=6",正式网站页面与图片均通过核验
+DOI,10.5281/zenodo.22838404,划痕图像怎样自动量化闭合，人工修正又能补救什么？,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/doi-710039ba3fc77f33487a8e1f,https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content,,原文未标注开放许可,完成,5,2,"F3（整页预览，PDF 第 5 页）：比较自动分割掩码与人工调整边界对面积和闭合率计算的呈现方式。
+F5（整页预览，PDF 第 6 页）：比较单图评测、批量图像评测和界面模拟评测呈现的 CORA 性能信息与适用范围。","https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content#page=5
+https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content#page=6",正式网站页面与图片均通过核验
+arXiv,2512.17080v2,筛出高可用的合成医学图，真实图像分类 AUC 最高相对提升 54.6%,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2512.17080,https://arxiv.org/abs/2512.17080,2512.17080v2,原文未标注开放许可,完成,6,2,"F1（整页预览，PDF 第 3 页）：比较四路感知特征给出的真实图平均画像与合成图特征的方向关系怎样形成单张评分
+F12（整页预览，PDF 第 13 页）：比较真实灰度数据训练后，面对 IUS 很高档与其余合成灰度子集时分类表现的变化","https://arxiv.org/pdf/2512.17080v2#page=3
+https://arxiv.org/pdf/2512.17080v2#page=13",正式网站页面与图片均通过核验
 arXiv,2605.02520v1,五种生物医学检索策略同场比较，重排相关文段占比最高，稠密基线只差 0.005,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2605.02520v1,https://arxiv.org/abs/2605.02520v1,2605.02520v1,https://creativecommons.org/licenses/by/4.0/,完成,4,2,"F2（整页预览，PDF 第 8 页）：比较四项评价指标合成综合得分时的等权方式，看清重排与稠密检索综合分数的差距
 F3（整页预览，PDF 第 9 页）：比较各检索策略相对稠密基线的逐指标提升，观察重排在相关文段占比上的增量","https://arxiv.org/pdf/2605.02520v1#page=8
 https://arxiv.org/pdf/2605.02520v1#page=9",正式网站页面与图片均通过核验
@@ -302,9 +551,18 @@ https://arxiv.org/pdf/2607.07651v1#page=8",正式网站页面与图片均通过�
 arXiv,2609.03186v1,十例勾画加先验图与四轮选例，胃癌靶区 DSC 到 0.87,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2609.03186v1,https://arxiv.org/abs/2609.03186v1,2609.03186v1,https://creativecommons.org/licenses/by/4.0/,完成,4,2,"F4（整页预览，PDF 第 12 页）：比较专家勾画、先验图与各阶段预测围绕十二指肠虚线等标志的覆盖差别。
 F1（整页预览，PDF 第 9 页）：比较有无解剖先验的初始预测在食管、胃和十二指肠轮廓上的贴合程度。","https://arxiv.org/pdf/2609.03186v1#page=12
 https://arxiv.org/pdf/2609.03186v1#page=9",正式网站页面与图片均通过核验
+arXiv,2609.20815v1,内镜影像、病理与胚系基因按患者串成一份公开数据集,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2609.20815v1,https://arxiv.org/abs/2609.20815v1,2609.20815v1,https://creativecommons.org/licenses/by/4.0/,完成,3,2,"F2（整页预览，PDF 第 5 页）：比较每个病例的人口学、主诉家族史、解剖特征、病理分级和胚系基因字段怎样排进同一行
+F1（整页预览，PDF 第 4 页）：比较各幅内镜图像文件名如何同时写明成像方式、解剖位置、病理与胚系基因标注","https://arxiv.org/pdf/2609.20815v1#page=5
+https://arxiv.org/pdf/2609.20815v1#page=4",正式网站页面与图片均通过核验
 arXiv,2609.26920v1,训练时借病理切片当老师，只用 CT 也能分出高低级别,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2609.26920,https://arxiv.org/abs/2609.26920,2609.26920v1,https://creativecommons.org/licenses/by/4.0/,完成,2,2,"F2（整页预览，PDF 第 10 页）：读者沿架构图比较切片和 CT 的训练通路，看清模型怎样用跨模态和模态内约束让 CT 学到分级线索
 F1（整页预览，PDF 第 9 页）：读者比较原始 CT 和分割后的肿瘤区域，理解模型怎样从完整容积中提取用于分级学习的部分","https://arxiv.org/pdf/2609.26920v1#page=10
 https://arxiv.org/pdf/2609.26920v1#page=9",正式网站页面与图片均通过核验
+arXiv,2609.28520v1,只测与任务有关的状态，证据不足就弃权，2000 次确认零误接受,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2609.28520,https://arxiv.org/abs/2609.28520,2609.28520v1,原文未标注开放许可,完成,2,2,"F1（整页预览，PDF 第 5 页）：比较冻结控制策略在物理交互与模型计算上的分布，观察证据触发切换相对阈值方案怎样改变两者权衡
+F2（整页预览，PDF 第 6 页）：比较前八层评分壳替换回退库后候选与验证计算保留比例，观察物理交互变化并核对分数图逐状态一致性","https://arxiv.org/pdf/2609.28520v1#page=5
+https://arxiv.org/pdf/2609.28520v1#page=6",正式网站页面与图片均通过核验
+arXiv,2609.40083v2,挑组织的这一步，决定了模型把什么当成伪影,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2609.40083,https://arxiv.org/abs/2609.40083,2609.40083v2,原文未标注开放许可,完成,3,2,"F2（整页预览，PDF 第 14 页）：沿原池、去墨水、熵检测、逐片均衡这条路径比较假阳性变化，并对照各折曲线与合并曲线
+F3（整页预览，PDF 第 16 页）：比较三种组织检测建成的训练池在清亮空隙占比与留出切片假阳性上的对应关系","https://arxiv.org/pdf/2609.40083v2#page=14
+https://arxiv.org/pdf/2609.40083v2#page=16",正式网站页面与图片均通过核验
 arXiv,2610.17615v1,把信号打散成噪声，网络就只剩背景可学,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2610.17615v1,https://arxiv.org/abs/2610.17615v1,2610.17615v1,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,2,2,"F1（整页预览，PDF 第 4 页）：比较像素换成局部邻居前后，信号散成噪声、背景保留，以及B2B减背景结果与参照是否一致
 F2（整页预览，PDF 第 6 页）：比较B2B用于受激拉曼、中红外光热以及荧光成像时，弱信号与宽背景分离后的空间形态","https://arxiv.org/pdf/2610.17615v1#page=4
 https://arxiv.org/pdf/2610.17615v1#page=6",正式网站页面与图片均通过核验
@@ -314,6 +572,15 @@ https://arxiv.org/pdf/2610.22413v1#page=2",正式网站页面与图片均通过�
 arXiv,2610.22617v1,智能体接管筛选流水线，五例重分析多出 3.8% 至 39.2% 的可用细胞,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2610.22617v1,https://arxiv.org/abs/2610.22617v1,2610.22617v1,https://creativecommons.org/licenses/by/4.0/,完成,5,2,"F1（整页预览，PDF 第 2 页）：比较智能体判断、脚本步骤与研究者评审三层控制的分工，看缺陷如何转成上游问题并带回新版本
 F4（整页预览，PDF 第 7 页）：比较各模块共同循环里脚本判定状态与记录读写，看已知故障如何恢复、其余故障如何停下来交评审","https://arxiv.org/pdf/2610.22617v1#page=2
 https://arxiv.org/pdf/2610.22617v1#page=7",正式网站页面与图片均通过核验
+arXiv,2610.25977v1,温度缩放校准置信度后，66.2% 的硅藻样本可自动鉴定,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2610.25977,https://arxiv.org/abs/2610.25977,2610.25977v1,原文未标注开放许可,完成,3,2,"F2（整页预览，PDF 第 10 页）：比较温度缩放前后的过度自信程度，以及不同阈值下自动处理比例与选择性宏平均 F1 的权衡
+F1（整页预览，PDF 第 7 页）：比较各类硅藻的图像数量分布，观察少数主导种与长尾稀有类的样本规模差异","https://arxiv.org/pdf/2610.25977v1#page=10
+https://arxiv.org/pdf/2610.25977v1#page=7",正式网站页面与图片均通过核验
+arXiv,2611.02726v1,先学病灶响应再取边界框，跨数据集 AUC 从 52.1 升到 95.0,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2611.02726v1,https://arxiv.org/abs/2611.02726v1,2611.02726v1,原文未标注开放许可,完成,4,2,"F1（整页预览，PDF 第 3 页）：查看残差编码、注意力门控以及多尺度上下文模块怎样组成检测流程，病灶概率图如何转成边界框。
+F5（整页预览，PDF 第 7 页）：比较四个数据集样本里真值标注、YOLOv7、YOLOv11 以及本框架定位框的重合位置。","https://arxiv.org/pdf/2611.02726v1#page=3
+https://arxiv.org/pdf/2611.02726v1#page=7",正式网站页面与图片均通过核验
+arXiv,2611.40601v1,三个原型各自取回一份证据，CTransPath 特征下 AUC 到 95.19%,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2611.40601,https://arxiv.org/abs/2611.40601,2611.40601v1,原文未标注开放许可,完成,3,2,"F1（整页预览，PDF 第 3 页）：比较注意力证据路径与三个原型按相似度查询图块的路径，看两类证据怎样并行汇入分类
+F3（整页预览，PDF 第 6 页）：比较ABMIL与PEAR-MIL注意力及三个原型路径取回的图块，看哪些边框与肿瘤标注重叠","https://arxiv.org/pdf/2611.40601v1#page=3
+https://arxiv.org/pdf/2611.40601v1#page=6",正式网站页面与图片均通过核验
 arXiv,2612.12060v1,跨波长蒸馏让单波长显微成像继承多波长收益,页内显示论文图片,2,0,2,0,0,,https://cell-ai-research.pages.dev/explainers/2612.12060v1,https://arxiv.org/abs/2612.12060v1,2612.12060v1,https://creativecommons.org/licenses/by-sa/4.0/,完成,3,2,"F7（整页预览，PDF 第 13 页）：比较 DAPI 基线、全波长教师、CrossWave 学生与标准 H&E，关注细胞核形态和组织结构变化。
 F6（整页预览，PDF 第 11 页）：在虚拟染色任务中比较 MAF 的 DAPI 与融合 SpGr+SpOr 输入，理解教师可用输入和学生保留波长的关系。","https://arxiv.org/pdf/2612.12060v1#page=13
 https://arxiv.org/pdf/2612.12060v1#page=11",正式网站页面与图片均通过核验
@@ -324,15 +591,23 @@ DOI,10.1016/j.knosys.2026.117518,语料逐级扩大之后，哪些检索配置�
 DOI,10.1016/j.ymeth.2026.04.015,三维肿瘤球图像如何得到可比较的单细胞结论,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/doi-f24525bf1aa6ee7c6d2a5690,https://boa.unimib.it/retrieve/9e78b43f-fd66-47d2-a12d-57945436f7bd/Barbieri%20et%20al-2026-Methods-VoR.pdf,,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,4,1,F3（整页预览，PDF 第 5 页）：查看有色包埋层怎样为冷冻切片定位肿瘤球提供参考,https://boa.unimib.it/retrieve/9e78b43f-fd66-47d2-a12d-57945436f7bd/Barbieri%20et%20al-2026-Methods-VoR.pdf#page=5,正式网站页面与图片均通过核验
 DOI,10.1038/s41598-026-79487-x,成像与光疗装进同一台设备，细胞还能留在原来那块区域吗,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/doi-c7aefc8686cd4ac3473e6314,https://www.nature.com/articles/s41598-026-79487-x_reference.pdf,,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,6,1,F4（整页预览，PDF 第 9 页）：比较分辨率靶的不同线对与光源输出图，核对视野覆盖和照明稳定性。,https://www.nature.com/articles/s41598-026-79487-x_reference.pdf#page=9,正式网站页面与图片均通过核验
 DOI,10.1109/etaact69135.2026.11541950,领域适配的稠密检索，在生物医学长答案问答里比零样本重排序更有效吗,页内显示论文图片,1,1,0,0,0,,https://cell-ai-research.pages.dev/explainers/doi-0729aed16b31f5dabf052004,https://arxiv.org/pdf/2510.01612,2510.01612v3,https://creativecommons.org/licenses/by/4.0/,完成,1,1,F1（独立插图）：读者可比较图中查询到答案的各环节，观察 BioBERT 与 FAISS 检索的上下文怎样经重排序筛选，再交给微调 T5 生成长答案。,https://arxiv.org/html/2510.01612v3#S3.F1,正式网站页面与图片均通过核验
+DOI,10.18653/2026.findings-emnlp.399,知识图谱什么时候才该改写文字判断？,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/doi-f70d51eb8cc615f5aa49b1fb,https://aclanthology.org/2026.findings-emnlp.399.pdf,,原文未标注开放许可,完成,4,1,F4（整页预览，PDF 第 22 页）：比较不同混合权重与图谱分数校准状态下支持比例和判定翻转率的变化。,https://aclanthology.org/2026.findings-emnlp.399.pdf#page=22,正式网站页面与图片均通过核验
+DOI,10.68788/conferencearticle_6b2117d3e28935.53923901,机器学习数细胞平均每张只差 4%，为什么抽查出的可疑照片不能直接删掉？,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/doi-065bb1e75e2d4ecfc5bd5faf,https://ibp-ran.editorum.ru/en/nauka/publications/conference_article/6af738aa664f1d985b01e6e2/error-control-for-machine-learning-cell-counting-in-cell-culture-monitoring/pdf,,原文未标注开放许可,完成,1,1,F1（整页预览，PDF 第 2 页）：比较排除四十七张照片后平均细胞数相对原来平均值的百分比移动，关注剔除对细胞计数结果的影响,https://ibp-ran.editorum.ru/en/nauka/publications/conference_article/6af738aa664f1d985b01e6e2/error-control-for-machine-learning-cell-counting-in-cell-culture-monitoring/pdf#page=2,正式网站页面与图片均通过核验
+arXiv,2510.15042v3,短句成对训练，让三维 CT 编码器听懂零样本提问,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2510.15042,https://arxiv.org/abs/2510.15042,2510.15042v3,原文未标注开放许可,完成,2,1,F3（整页预览，PDF 第 12 页）：比较不同 COLIPRI 视觉编码器生成报告的异常存在陈述，以及相对基线的准确性差异。,https://arxiv.org/pdf/2510.15042v3#page=12,正式网站页面与图片均通过核验
 arXiv,2601.20709v1,把文献摆成地图，智能体只回答你圈出的部分,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2601.20709v1,https://arxiv.org/abs/2601.20709v1,2601.20709v1,https://creativecommons.org/licenses/by/4.0/,完成,1,1,F1（整页预览，PDF 第 2 页）：读者可比较同一批文献投影后的语义聚类和按年份过滤时的主题变化,https://arxiv.org/pdf/2601.20709v1#page=2,正式网站页面与图片均通过核验
 arXiv,2605.15383v1,没有一种表征在全部设置里超过经典方法,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2605.15383v1,https://arxiv.org/abs/2605.15383v1,2605.15383v1,https://creativecommons.org/licenses/by/4.0/,完成,4,1,F4（整页预览，PDF 第 8 页）：读者可以比较各方法在重复检索里，收紧候选孔位限制后召回排名如何变化。,https://arxiv.org/pdf/2605.15383v1#page=8,正式网站页面与图片均通过核验
 arXiv,2606.23487v2,冻结主干加自缩放约束，换模态后遗忘降到 0.011,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2606.23487,https://arxiv.org/abs/2606.23487,2606.23487v2,https://creativecommons.org/licenses/by/4.0/,完成,1,1,F1（整页预览，PDF 第 4 页）：查看共享低秩旁路接在冻结主干何处，并比较锚点连接的是同一编码器开启与关闭旁路的两种状态,https://arxiv.org/pdf/2606.23487v2#page=4,正式网站页面与图片均通过核验
 arXiv,2606.28465v1,条件分类 98.6%，留出一种药之后余弦相似度只剩 0.30,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2606.28465v1,https://arxiv.org/abs/2606.28465v1,2606.28465v1,https://creativecommons.org/licenses/by/4.0/,完成,2,1,F1（整页预览，PDF 第 3 页）：理清流程中荧光图像经过嵌入进入稳定性、邻域与预测三个模块的顺序,https://arxiv.org/pdf/2606.28465v1#page=3,正式网站页面与图片均通过核验
+arXiv,2607.24702v1,细胞类型、空间域与关键基因在一次采样里同时得出,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2607.24702v1,https://arxiv.org/abs/2607.24702v1,2607.24702v1,原文未标注开放许可,完成,2,1,F2（整页预览，PDF 第 14 页）：比较 MVC 与 mPFC 上五种方法在空间域聚类和细胞类型聚类中的 ARI 数值差异。,https://arxiv.org/pdf/2607.24702v1#page=14,正式网站页面与图片均通过核验
 arXiv,2608.09989v2,用压缩后的文件大小量出视网膜结构变化，误差约半个分贝,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2608.09989,https://arxiv.org/abs/2608.09989,2608.09989v2,https://creativecommons.org/licenses/by-nc-sa/4.0/,完成,2,1,F2（整页预览，PDF 第 11 页）：比较按第一压缩向量排序的视神经头图像，观察左右眼怎样构成主要差异及轨迹是否平稳,https://arxiv.org/pdf/2608.09989v2#page=11,正式网站页面与图片均通过核验
+arXiv,2608.14330v1,把表达压成 20 个程序，采样几乎与基因数无关,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2608.14330,https://arxiv.org/abs/2608.14330,2608.14330v1,原文未标注开放许可,完成,2,1,F1（整页预览，PDF 第 8 页）：比较各基因面板下基因空间与程序空间模型每张切片相关系数的分布情况,https://arxiv.org/pdf/2608.14330v1#page=8,正式网站页面与图片均通过核验
 arXiv,2609.01228v6,速率估算给的是宏观常数，机制参数要另找办法,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2609.01228,https://arxiv.org/abs/2609.01228,2609.01228v6,https://creativecommons.org/licenses/by-nc-sa/4.0/,完成,2,1,F1（整页预览，PDF 第 12 页）：比较三种情形中受体三态转换与激活状态切换，观察弛豫如何塌缩为单指数,https://arxiv.org/pdf/2609.01228v6#page=12,正式网站页面与图片均通过核验
 arXiv,2609.10001v2,先判定错误能否修好，再决定是否请临床医生,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2609.10001,https://arxiv.org/abs/2609.10001,2609.10001v2,https://creativecommons.org/licenses/by/4.0/,完成,3,1,F1（整页预览，PDF 第 4 页）：比较小支持集保留改进、可修性判定与交互更新各阶段的位置，关注判定放在交互之前的逻辑依据,https://arxiv.org/pdf/2609.10001v2#page=4,正式网站页面与图片均通过核验
 arXiv,2609.16448v1,六个节点去中心化训练，判别能力与 FedAvg 打平,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2609.16448v1,https://arxiv.org/abs/2609.16448v1,2609.16448v1,https://creativecommons.org/licenses/by/4.0/,完成,4,1,F4（整页预览，PDF 第 13 页）：比较各轮验证指标以及节点预测分歧，查看环式 gossip 的参数漂移、余弦相似度以及概率分散分别如何变化。,https://arxiv.org/pdf/2609.16448v1#page=13,正式网站页面与图片均通过核验
 arXiv,2609.27217v1,优化器自己关掉七层全局混合，推理算力降到五分之一,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2609.27217,https://arxiv.org/abs/2609.27217,2609.27217v1,https://creativecommons.org/licenses/by-nc-nd/4.0/,完成,6,1,F5（整页预览，PDF 第 10 页）：比较 LA 数据中幸存阶段与七个归零阶段的谱参数变化，以及收敛时低通响应与残差高频能量的差异。,https://arxiv.org/pdf/2609.27217v1#page=10,正式网站页面与图片均通过核验
+arXiv,2609.28508v1,每类多加 500 张合成 MRI，分类准确率停在 96%,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2609.28508,https://arxiv.org/abs/2609.28508,2609.28508v1,原文未标注开放许可,完成,3,1,F2（整页预览，PDF 第 3 页）：比较同一真实测试集上的混淆矩阵，观察各类误判怎样在类别之间移动。,https://arxiv.org/pdf/2609.28508v1#page=3,正式网站页面与图片均通过核验
+arXiv,2609.29527v1,按目标尺寸路由 Wasserstein 距离，恶性疟原虫召回从 0.629 升到 0.741,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2609.29527,https://arxiv.org/abs/2609.29527,2609.29527v1,原文未标注开放许可,完成,1,1,F1（整页预览，PDF 第 4 页）：比较三个新增模块在 CoSWA-YOLOv12 中的接入位置，以及尺寸门控把 Wasserstein 处理导向恶性疟原虫环状体的路径。,https://arxiv.org/pdf/2609.29527v1#page=4,正式网站页面与图片均通过核验
+arXiv,2610.26292v1,热图更贴近肿瘤，不能证明解释更忠实,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2610.26292,https://arxiv.org/abs/2610.26292,2610.26292v1,原文未标注开放许可,完成,1,1,F1（整页预览，PDF 第 8 页）：比较基线模型与 CGC 的热图贴近绿色肿瘤轮廓的程度，并留意水平翻转输入后的位置变化,https://arxiv.org/pdf/2610.26292v1#page=8,正式网站页面与图片均通过核验
 arXiv,2610.30104v2,排行榜把未见实验批次单独留出，现有模型在稀有化合物上仍接近随机,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2610.30104,https://arxiv.org/abs/2610.30104,2610.30104v2,https://creativecommons.org/licenses/by/4.0/,完成,1,1,F1（整页预览，PDF 第 1 页）：比较 BatchBench 的训练、验证以及私有测试采用的 JUMP-CP-2k 来源，判断排行榜条目能否针对未见数据生成来源评估。,https://arxiv.org/pdf/2610.30104v2#page=1,正式网站页面与图片均通过核验
 arXiv,2611.05145v1,按母源分开划分，宫颈细胞学基准的准确率下降 12.08 个百分点,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2611.05145v1,https://arxiv.org/abs/2611.05145v1,2611.05145v1,https://creativecommons.org/licenses/by/4.0/,完成,3,1,F2（整页预览，PDF 第 3 页）：比较裁剪划分与母源划分下各架构的准确率差，并看同源记忆和多样性分开后的变化,https://arxiv.org/pdf/2611.05145v1#page=3,正式网站页面与图片均通过核验
 arXiv,2611.41462v1,年龄构成的训练优势会随标注预算改变，选微调数据要一起看,页内显示论文图片,1,0,1,0,0,,https://cell-ai-research.pages.dev/explainers/2611.41462,https://arxiv.org/abs/2611.41462,2611.41462v1,https://creativecommons.org/licenses/by/4.0/,完成,1,1,F1（整页预览，PDF 第 3 页）：比较胸片与眼底图中不同年龄训练组成随正例预算变化的测试平均精度走势,https://arxiv.org/pdf/2611.41462v1#page=3,正式网站页面与图片均通过核验
@@ -342,280 +617,61 @@ DOI,10.64898/2026.10.12.758370,一句提问怎样变成统计检验过的显微�
 arXiv,2507.06185v2,18 篇预印本藏入白字指令，让 AI 评审只写正面意见,保留原稿,0,0,0,0,0,未取得可核实的图号、图注及对应位置,https://cell-ai-research.pages.dev/explainers/2507.06185,https://arxiv.org/abs/2507.06185,2507.06185v2,,完成,0,0,,,正式网站页面通过核验
 arXiv,2608.18095v1,触发器把注意力从语义词上拽走，木马模型因此留下可测的痕迹,保留原稿,0,0,0,0,0,未取得可核实的图号、图注及对应位置,https://cell-ai-research.pages.dev/explainers/2608.18095,https://arxiv.org/abs/2608.18095,2608.18095v1,,完成,0,0,,,正式网站页面通过核验
 arXiv,2610.38694v1,按格点坐标做注意力，重排内存不改预测,保留原稿,0,0,0,0,0,未取得可核实的图号、图注及对应位置,https://cell-ai-research.pages.dev/explainers/2610.38694v1,https://arxiv.org/abs/2610.38694v1,2610.38694v1,,完成,0,0,,,正式网站页面通过核验
-arXiv,2611.31451v1,同一个模型联合读 H&E 与空间蛋白组，可在两组肺癌患者中分开生存期,保留原稿,0,0,0,0,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2611.31451v1,https://arxiv.org/abs/2611.31451v1,2611.31451v1,,完成,5,0,,,正式网站页面通过核验
 arXiv,2611.40878v1,用帧间形变场引导卡尔曼预测，密集红细胞追踪准确度升至 55.3%,保留原稿,0,0,0,0,0,未取得可核实的图号、图注及对应位置,https://cell-ai-research.pages.dev/explainers/2611.40878v1,https://arxiv.org/abs/2611.40878v1,2611.40878v1,,完成,0,0,,,正式网站页面通过核验
-DOI,10.1002/aic.70285,scChat 如何让语言模型调用单细胞分析流程,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-48ff9837dea623b56f9798c1,https://pmc.ncbi.nlm.nih.gov/articles/PMC13061372/,,,完成,4,1,F4（正文引图）：比较各模型在细胞类型注释上的 hF1、精确率与召回率，关注 scChat 与 GPT-4o、SingleR 的差别,https://pmc.ncbi.nlm.nih.gov/articles/PMC13061372/,正式网站页面通过核验
-DOI,10.1002/aisy.70493,FluoAI：用材料自身荧光直接区分细胞死活,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-77ef305ec6a98dd60e8272e5,https://advanced.onlinelibrary.wiley.com/doi/full/10.1002/aisy.70493,,,完成,6,1,F7（正文引图）：比较GQD与荧光素条件下软件圈出的活细胞、失活细胞面积和人工标注。,https://advanced.onlinelibrary.wiley.com/doi/full/10.1002/aisy.70493,正式网站页面通过核验
-DOI,10.1088/2632-2153/ae9af2,层级图谱检索能让糖尿病文献问答更可靠吗,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-b0681e39bff88aeeb9625007,https://iopscience.iop.org/article/10.1088/2632-2153/ae9af2,,,完成,6,1,F2（正文引图）：查看查询处理、分层索引遍历、过滤和回答生成之间的先后衔接。,https://iopscience.iop.org/article/10.1088/2632-2153/ae9af2,正式网站页面通过核验
-DOI,10.1109/access.2026.3692455,数据有限时，怎样为干细胞克隆质量分级挑选卷积网络,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-b3bb7b579286638054140da5,https://ieeexplore.ieee.org/document/11516133,,,完成,6,1,F10（正文引图）：比较增强前后类别混淆以及热区位置，留意模型关注背景边缘以及细胞克隆区域的差别。,https://ieeexplore.ieee.org/document/11516133,正式网站页面通过核验
-DOI,10.1145/3809986.3810023,低对比明场类器官图像里，MsOrgDet 借助什么识别小目标,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-d59eb82ec9136a2c1b021233,https://dl.acm.org/doi/10.1145/3809986.3810023,,,完成,3,1,F4（正文引图）：比较完整模型与各类方法在肠道、肺部、胃部数据上的表现，关注小目标识别的变化方向,https://dl.acm.org/doi/10.1145/3809986.3810023,正式网站页面通过核验
-DOI,10.63313/jcsft.9101,贴合细胞怎么分得开、数得准：PM-CResUnet 的轻量多约束方案,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-25deef4671c03b5c175921b4,https://doi.org/10.63313/jcsft.9101,,,完成,4,1,F1（正文引图）：比较轻量骨干编码与解码分支中 PyConv 的位置和通道分配，理解多尺度细胞应对方式。,https://doi.org/10.63313/jcsft.9101,正式网站页面通过核验
-DOI,10.64898/2026.06.05.727888,用 CiliAI 自动分割纤毛亚区并定量荧光，结果能和手动分析对上吗？,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-516c26f4b950d0acdc102efc,https://www.biorxiv.org/content/10.64898/2026.06.05.727888v1.full,,,完成,5,1,F5（正文引图）：针对 Rpgrip1l+/+、Rpgrip1l−/− 细胞的 Cep290 免疫染色代表图，对照手动定量、自动定量的变化方向。,https://www.biorxiv.org/content/10.64898/2026.06.05.727888v1.full,正式网站页面通过核验
-DOI,10.64898/2026.06.06.730617,Cytomove 怎样把划痕测量的数字连回那张图,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-2bcadb2f94d98b7321850fd9,https://www.biorxiv.org/content/10.64898/2026.06.06.730617v1.full,,,完成,6,1,F5（正文引图）：对照CSMA、WHST与Cytomove在同一帧序列上的创面面积轨迹，看三者下降方向是否一致。,https://www.biorxiv.org/content/10.64898/2026.06.06.730617v1.full,正式网站页面通过核验
-DOI,10.64898/2026.06.17.732700,把生物问题交给 BioBrain，定量显微分析怎样变得可追溯？,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-2b2bd76e0a1777709573e8fd,https://europepmc.org/article/PPR/PPR1257392,,,完成,4,1,F1（正文引图）：比较记录里的分析流程，留意选定工具、参数数值和每项参数的来源怎样支撑结果。,https://europepmc.org/article/PPR/PPR1257392,正式网站页面通过核验
-DOI,10.64898/2026.09.20.752837,一份配对切片怎样做出可复用的细胞分割与转录归属流程,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-7fc57c9bead953dfceff4523,https://www.biorxiv.org/content/10.64898/2026.09.20.752837v2.full,,,完成,3,1,F3（正文引图）：比较 MCseg 覆盖参考细胞的情况与掩膜空隙，关注独立切片上的细胞归属。,https://www.biorxiv.org/content/10.64898/2026.09.20.752837v2.full,正式网站页面通过核验
-DOI,10.64898/2026.10.01.755964,AI 能在人工误差范围内量化克隆形成实验,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-9c7184000adbae58253baf6b,https://www.biorxiv.org/content/10.64898/2026.10.01.755964v1.full,,,完成,6,1,F4（正文引图）：读者可比较未照射BxPC-3孔的均匀细胞团与高线性能量传递碳离子照射后的不规则形态。,https://www.biorxiv.org/content/10.64898/2026.10.01.755964v1.full,正式网站页面通过核验
-DOI,10.64898/2026.10.15.759485,简单局部规则能否复现伤口闭合曲线,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-d340c1113c184ff08b816f58,https://www.biorxiv.org/content/10.64898/2026.10.15.759485v1.full,,,完成,1,1,F2（正文引图）：比较高斯高通滤波前后划痕帧的边界伪影，以及局部标准差纹理变化,https://www.biorxiv.org/content/10.64898/2026.10.15.759485v1.full,正式网站页面通过核验
-arXiv,2604.23799v1,借荧光边界做监督，H&E 切片也能分出整个细胞,正文图号及原文入口,0,0,0,0,1,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2604.23799v1,https://arxiv.org/abs/2604.23799v1,2604.23799v1,,完成,5,1,F1（正文引图）：比较维生素P三种变体怎样利用配对染色、合成表征和单一编码器处理切片。,https://arxiv.org/pdf/2604.23799v1,正式网站页面通过核验
-arXiv,2607.12586v4,在损失函数里加一项平均曲率，肝脏分割的 HD95 降到 1.3053 毫米,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2607.12586,https://arxiv.org/abs/2607.12586,2607.12586v4,,完成,6,1,F4（正文引图）：比较U-Net下原图、真实掩膜与各损失的肝脏CT分割轮廓，留意边缘锯齿和内部空洞是否减少,https://arxiv.org/pdf/2607.12586v4,正式网站页面通过核验
-arXiv,2608.08402v1,让 VLM 挑选复原专家，光纤束内窥镜分辨 0.75 倍芯径的结构,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2608.08402,https://arxiv.org/abs/2608.08402,2608.08402v1,,完成,6,1,F1（正文引图）：比较光纤束内窥镜的跨波段荧光成像与智能体引导的专家混合复原流程各自的作用,https://arxiv.org/pdf/2608.08402v1,正式网站页面通过核验
-arXiv,2608.30835v1,机制能复现，比较结论仍在误差之内,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2608.30835,https://arxiv.org/abs/2608.30835,2608.30835v1,,完成,5,1,F3（正文引图）：比较各个方法之间的像素级F1配对差值及其百分位区间覆盖范围,https://arxiv.org/pdf/2608.30835v1,正式网站页面通过核验
-arXiv,2609.09863v1,预训练与蒸馏决定无标签单细胞分类精度，架构家族的差距不到半个百分点,正文图号及原文入口,0,0,0,0,1,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.09863v1,https://arxiv.org/abs/2609.09863v1,2609.09863v1,,完成,2,1,F1（正文引图）：比较 EfficientNet-B5、ViT-S/8、EVA-02 等预训练主干的准确率和宏平均 F1，看各架构家族的相对位置,https://arxiv.org/pdf/2609.09863v1,正式网站页面通过核验
-arXiv,2610.13637v1,把生物学先验与模型特征加权融合，弱标注细胞图像精确率提高 6.8%,正文图号及原文入口,0,0,0,0,1,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2610.13637v1,https://arxiv.org/abs/2610.13637v1,2610.13637v1,,完成,1,1,F1（正文引图）：沿流水线观察细胞核切分、自监督特征学习与加权融合三个模块如何依次连接成分类过程,https://arxiv.org/pdf/2610.13637v1,正式网站页面通过核验
-DOI,10.1007/978-3-032-29909-3_34,把病理图像压成 32 维双曲向量，检索为什么会更准,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-071a2160845b8d9d2aba3b99,https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf,,,完成,4,3,"F1（原文定位链接，PDF 第 3 页）：读者可以比较原始图像与定长双曲向量的转换路径以及检索结果的生成方式
-F3（原文定位链接，PDF 第 8 页）：读者可以比较各种特征变体的检索表现与二十条返回结果的关联
-F4（原文定位链接，PDF 第 12 页）：读者可以比较左侧查询图和右侧二十张返回病例的类别对应关系","https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf#page=3
-https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf#page=8
-https://iccs-meeting.org/archive/iccs2026/papers/167870455.pdf#page=12",正式网站页面通过核验
-DOI,10.1007/978-3-032-39382-1_15,把病理基础模型特征接入全切片检索，能够提升什么？,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-666f7bab551b0e20ff3412a3,https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0062.pdf,,,完成,4,2,"F1（原文定位链接，PDF 第 9 页）：比较各类组织在全切片检索中换用不同视觉描述符后的表现
-F3（原文定位链接，PDF 第 12 页）：比较查询图块与检索到的相似图块，观察归一化汉明距离怎样排序","https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0062.pdf#page=9
-https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0062.pdf#page=12",正式网站页面通过核验
-DOI,10.1007/978-3-032-39518-4_41,如何用深度学习自动统计胶质母细胞瘤球体中的脂滴,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-674160d9f6065fb43fad95a8,https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf,,,完成,6,3,"F8（原文定位链接，PDF 第 10 页）：沿U-Net-DC分割流程看荧光图像怎样变成计数报告，核对输入输出和中间处理。
-F1（原文定位链接，PDF 第 4 页）：看U-Net-dc怎样处理荧光图像中的脂滴，关注膨胀卷积在分割网络里的位置。
-F2（原文定位链接，PDF 第 5 页）：比较胶质母细胞瘤球体中的脂滴分布，理解荧光图像里为何需要自动分割。","https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=10
-https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=4
-https://icpr2026orgteam.github.io/WSpapers/pdfs/paper_0180.pdf#page=5",正式网站页面通过核验
-DOI,10.1007/s00285-026-02476-1,只有底视照片，怎样分辨肿瘤球长大还是塌陷,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-30d57b8d8de48c0e10dd5771,https://hal.science/hal-05449367v1/document,,,完成,6,3,"F3（原文定位链接，PDF 第 11 页）：比较四种观测条件下肿瘤球参数估计值、目标值分布，判断缺少第三轴信息时估计结果的误差变化
-F1（原文定位链接，PDF 第 9 页）：比较三种情形下肿瘤球三个轴随时间的变化，观察底视面积增大时高度轴如何改变
-F7（原文定位链接，PDF 第 17 页）：比较控制情形中肿瘤球在多个时刻的三维形态和灰度切片，辨认黑色高增殖区域与白色低增殖区域的分布","https://hal.science/hal-05449367v1/document#page=11
-https://hal.science/hal-05449367v1/document#page=9
-https://hal.science/hal-05449367v1/document#page=17",正式网站页面通过核验
-DOI,10.1016/j.patcog.2026.113135,病理切片检索系统怎样在不断学习新数据中记住旧病例,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-1b6cbc202e0d551e937046d7,https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf,,,完成,6,3,"F2（原文定位链接，PDF 第 4 页）：梳理LCBHIR整体框架，比较双层核心集采样与距离一致性排练分别接入哪些环节。
-F7（原文定位链接，PDF 第 26 页）：查看跨子类型的逐任务性能走向，比较顺序微调与本文方法在新增任务后的起伏。
-F5（原文定位链接，PDF 第 20 页）：对比不同采样策略的特征分布，观察双层核心集采样与iCaRL的特征形态差异。","https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=4
-https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=26
-https://zhengyushan.github.io/pdf/article_zhu_pr_2026.pdf#page=20",正式网站页面通过核验
-DOI,10.1038/s41698-026-01784-5,云端一次调用跑完整批切片分析，能做到什么、卡在哪里,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-a73aa73dfc12691963fb8ff8,https://www.nature.com/articles/s41698-026-01784-5_reference.pdf,,,完成,6,3,"F1（原文定位链接，PDF 第 2 页）：读者可比较云端切片读取、组织区域生成、图块分类与单细胞预测在流程中的先后与衔接
-F3（原文定位链接，PDF 第 4 页）：读者可在乳腺癌切片区域比较肿瘤概率与淋巴细胞聚集热图，并核对炎症细胞和肿瘤上皮细胞的位置
-F4（原文定位链接，PDF 第 5 页）：读者可在乳腺癌与结直肠癌队列比较分子与临床评分对应的最强关联影像特征及条形方向","https://www.nature.com/articles/s41698-026-01784-5_reference.pdf#page=2
-https://www.nature.com/articles/s41698-026-01784-5_reference.pdf#page=4
-https://www.nature.com/articles/s41698-026-01784-5_reference.pdf#page=5",正式网站页面通过核验
-DOI,10.1109/isbi61048.2026.11515532,不写代码，类器官图像怎样从检测走到预测,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-a64f43bd17efe7d69c884fdb,https://arxiv.org/pdf/2511.01549,2511.01549v1,,完成,3,3,"F1（原文定位链接）：比较预训练检测、人工编辑、跨帧编号、SAM掩膜以及特征计算怎样串成同一条图像分析流程。
-F3（原文定位链接）：比较类器官分化阶段标注中的壁厚、芽长以及尺寸、圆度随时间变化是否指向相同阶段差异。
-F2（原文定位链接）：比较用户圈定区域中的类器官检测框、分割掩膜以及分析工具选项是否对应同一个分析对象。","https://arxiv.org/html/2511.01549v1#S0.F1
-https://arxiv.org/html/2511.01549v1#S3.F3
-https://arxiv.org/html/2511.01549v1#S3.F2",正式网站页面通过核验
-DOI,10.1117/12.3086163,为什么标注要放在最后一帧，SAM2 才能算准囊肿生长,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-777849a95bb1e9fe516707d5,https://arxiv.org/pdf/2509.11063,2509.11063v1,,完成,5,3,"F1（原文定位链接）：比较单帧框选提示与全视频实例掩膜的关系，再看分割结果怎样汇入定量图表和报告。
-F4（原文定位链接）：比较同一延时视频的原始明场帧与追踪掩膜，观察不同颜色是否持续对应同一囊肿。
-F5（原文定位链接）：比较PKD突变体囊肿面积、圆度随时间的变化，并观察面积编码如何对应轨迹与散点。","https://arxiv.org/html/2509.11063v1#S1.F1
-https://arxiv.org/html/2509.11063v1#S4.F4
-https://arxiv.org/html/2509.11063v1#S4.F5",正式网站页面通过核验
-DOI,10.1145/3807503.3819448,细胞形态轨迹交给大模型解释，怎么核验它有没有讲错？,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-f2182d6f32c531b100b22bd8,https://arxiv.org/pdf/2607.19415,2607.19415v1,,完成,2,2,"F1（原文定位链接）：留意评价环节排在流程何处，比较解释生成以及证据校验怎样围绕形态轨迹衔接。
-F4（原文定位链接）：留意不同时段标签分布，比较同一轨迹相邻标记是否连续变化。","https://arxiv.org/html/2607.19415v1#S1.F1
-https://arxiv.org/html/2607.19415v1#S4.F4",正式网站页面通过核验
-DOI,10.1631/bdm.2500119,POST 怎样在复杂明场图像中分辨每个类器官,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-0fc7e7a10a19c39d431ea01f,https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119,,,完成,3,3,"F2（原文定位链接，PDF 第 4 页）：观察明场图像如何经自动提示生成器产生提示，再由掩码解码器给出各个类器官的分割边界
-F3（原文定位链接，PDF 第 5 页）：对照POST与多种分割方法在不同数据集上的预测掩码和真实掩码的吻合程度
-F4（原文定位链接，PDF 第 6 页）：查看类器官出现重叠遮挡、离焦、尺寸不均或拥挤等情形时POST的分割表现","https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119#page=4
-https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119#page=5
-https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500119#page=6",正式网站页面通过核验
-DOI,10.1631/bdm.2500438,明场图像能不能直接分辨有活性与无活性类器官,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-01aca5b77a45ead91736045c,https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438,,,完成,6,3,"F5（原文定位链接，PDF 第 7 页）：比较四种模型在不同天数对有活性与无活性类器官的分割相对误差，观察哪些预测贴近真值标注。
-F1（原文定位链接，PDF 第 3 页）：顺着编码器与解码器的结构，观察明场图像提取多尺度特征后怎样变成类器官掩膜图像。
-F6（原文定位链接，PDF 第 8 页）：比较自建数据与多种公开数据上类器官的真值和预测，留意公开数据只包含有活性标注。","https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=7
-https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=3
-https://jzus.zju.edu.cn/opentxt.php?doi=10.1631/bdm.2500438#page=8",正式网站页面通过核验
-DOI,10.18653/2026.findings-emnlp.399,知识图谱什么时候才该改写文字判断？,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-f70d51eb8cc615f5aa49b1fb,https://aclanthology.org/2026.findings-emnlp.399.pdf,,,完成,4,2,"F1（原文定位链接，PDF 第 1 页）：比较文字蕴含高而图谱合理性低的原子陈述在门控前后的支持判定变化。
-F4（原文定位链接，PDF 第 22 页）：比较不同混合权重与图谱分数校准状态下支持比例和判定翻转率的变化。","https://aclanthology.org/2026.findings-emnlp.399.pdf#page=1
-https://aclanthology.org/2026.findings-emnlp.399.pdf#page=22",正式网站页面通过核验
-DOI,10.18653/v1/2026.bionlp-1.50,证据互相冲突时，生物医学问答该有多确定、又在何时放弃作答,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-7cf317fb7910fdc3c6144b97,https://aclanthology.org/2026.bionlp-1.50.pdf,,,完成,6,3,"F4（原文定位链接，PDF 第 8 页）：比较冲突感知弃答分数相对只用置信度，在最难两组条件各覆盖率下挑选答案的准确率提升。
-F2（原文定位链接，PDF 第 4 页）：比较同一实例怎样变成无上下文、只有正确、只有错误和两种先后顺序的冲突条件，以及共用的打分环节。
-F3（原文定位链接，PDF 第 7 页）：比较只用置信度挑选答案相对全部作答，在最难两组条件下随覆盖率变化带来怎样的准确率改变。","https://aclanthology.org/2026.bionlp-1.50.pdf#page=8
-https://aclanthology.org/2026.bionlp-1.50.pdf#page=4
-https://aclanthology.org/2026.bionlp-1.50.pdf#page=7",正式网站页面通过核验
-DOI,10.21203/rs.3.rs-11555250/v1,形态相似、解释通顺，为什么还不算机制？,直达原图或 PDF 页码,0,0,0,1,0,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/doi-258cda20587264aa5ae20576,https://www.researchsquare.com/article/rs-11555250/latest.pdf,,,完成,2,1,F1（原文定位链接，PDF 第 6 页）：读者能够比较 JUMP 来源追踪、板级分析、检索验证与人工复核分别承担哪类证据。,https://www.researchsquare.com/article/rs-11555250/latest.pdf#page=6,正式网站页面通过核验
-DOI,10.31098/jhbs.v4i2.4402,模型结构保持不变，只提升数据质量，细胞分割的重叠度为什么能提升 15.1%？,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-295be154de33ba93159ac8dc,https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278,,,完成,6,3,"F4（原文定位链接，PDF 第 12 页）：比较局部对比度增强与全变分去噪前后，相差图像中细胞轮廓与噪声的区分
-F8（原文定位链接，PDF 第 15 页）：查看混淆矩阵里各个类别的判定分布，分辨错分主要集中在哪些类别
-F7（原文定位链接，PDF 第 14 页）：顺着分块分割流程，看清原图如何转成细胞掩膜以及中间经过的处理环节","https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=12
-https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=15
-https://journals.researchsynergypress.com/index.php/jhbs/article/download/4402/2278#page=14",正式网站页面通过核验
-DOI,10.5281/zenodo.22838404,划痕图像怎样自动量化闭合，人工修正又能补救什么？,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-710039ba3fc77f33487a8e1f,https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content,,,完成,5,3,"F1（原文定位链接，PDF 第 2 页）：比较 CORA 从输入扫描、多时间点对齐到掩码核验和数据文件导出的流程环节。
-F2（原文定位链接，PDF 第 4 页）：比较文件名解析得到的时间点分组、重复文件过滤和分割前的分组核验方式。
-F3（原文定位链接，PDF 第 5 页）：比较自动分割掩码与人工调整边界对面积和闭合率计算的呈现方式。","https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content#page=2
-https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content#page=4
-https://zenodo.org/api/records/22838405/files/378%20-%20CORA%20An%20Open-Source%20Desktop%20Application%20for%20Automated%20Wound%20Healing%20Quantification%20and%20Software%20Performance%20Benchmarking.pdf/content#page=5",正式网站页面通过核验
-DOI,10.5566/ias.3993,亮度不均的划痕图，怎样得到可重复的细胞迁移边界？,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-e41c93c65f0ebbd572cdc289,https://ias-iss.org/ojs/IAS/article/download/3993/1272,,,完成,6,3,"F1（原文定位链接，PDF 第 3 页）：比较整幅划痕图从输入到边界输出的处理流程，核对算法如何安排检测以及形态学修正环节。
-F7（原文定位链接，PDF 第 8 页）：比较各个时刻原始划痕图以及对应自动分割结果，观察红线标出的边界随时间推移怎样改变空隙形状。
-F8（原文定位链接，PDF 第 9 页）：比较同一 MCF-7 图像系列中经过人工调参的工具分割结果，核对照明不均情形下窄划痕边界是否仍然能够识别。","https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=3
-https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=8
-https://ias-iss.org/ojs/IAS/article/download/3993/1272#page=9",正式网站页面通过核验
-DOI,10.64898/2026.07.06.736807,小模型能独立注释单细胞吗？把模型放进完整工作流才见分晓,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-95729c5c3cdcc3325d808c89,https://www.biorxiv.org/content/10.64898/2026.07.06.736807v1.full,,,完成,5,3,"F2（原文定位链接）：比较两种模型在CellPilot与无框架基线下的分层一致性，观察工作流对模型差距的影响
+DOI,10.1002/aic.70285,scChat 如何让语言模型调用单细胞分析流程,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-48ff9837dea623b56f9798c1,https://pmc.ncbi.nlm.nih.gov/articles/PMC13061372/,,,完成,4,1,F4（正文引图）：比较各模型在细胞类型注释上的 hF1、精确率与召回率，关注 scChat 与 GPT-4o、SingleR 的差别,https://pmc.ncbi.nlm.nih.gov/articles/PMC13061372/,正式网站页面通过核验
+DOI,10.1002/aisy.70493,FluoAI：用材料自身荧光直接区分细胞死活,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-77ef305ec6a98dd60e8272e5,https://advanced.onlinelibrary.wiley.com/doi/full/10.1002/aisy.70493,,,完成,6,1,F7（正文引图）：比较GQD与荧光素条件下软件圈出的活细胞、失活细胞面积和人工标注。,https://advanced.onlinelibrary.wiley.com/doi/full/10.1002/aisy.70493,正式网站页面通过核验
+DOI,10.1088/2632-2153/ae9af2,层级图谱检索能让糖尿病文献问答更可靠吗,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-b0681e39bff88aeeb9625007,https://iopscience.iop.org/article/10.1088/2632-2153/ae9af2,,,完成,6,1,F2（正文引图）：查看查询处理、分层索引遍历、过滤和回答生成之间的先后衔接。,https://iopscience.iop.org/article/10.1088/2632-2153/ae9af2,正式网站页面通过核验
+DOI,10.1109/access.2026.3692455,数据有限时，怎样为干细胞克隆质量分级挑选卷积网络,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-b3bb7b579286638054140da5,https://ieeexplore.ieee.org/document/11516133,,,完成,6,1,F10（正文引图）：比较增强前后类别混淆以及热区位置，留意模型关注背景边缘以及细胞克隆区域的差别。,https://ieeexplore.ieee.org/document/11516133,正式网站页面通过核验
+DOI,10.1145/3809986.3810023,低对比明场类器官图像里，MsOrgDet 借助什么识别小目标,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-d59eb82ec9136a2c1b021233,https://dl.acm.org/doi/10.1145/3809986.3810023,,,完成,3,1,F4（正文引图）：比较完整模型与各类方法在肠道、肺部、胃部数据上的表现，关注小目标识别的变化方向,https://dl.acm.org/doi/10.1145/3809986.3810023,正式网站页面通过核验
+DOI,10.63313/jcsft.9101,贴合细胞怎么分得开、数得准：PM-CResUnet 的轻量多约束方案,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-25deef4671c03b5c175921b4,https://doi.org/10.63313/jcsft.9101,,,完成,4,1,F1（正文引图）：比较轻量骨干编码与解码分支中 PyConv 的位置和通道分配，理解多尺度细胞应对方式。,https://doi.org/10.63313/jcsft.9101,正式网站页面通过核验
+DOI,10.64898/2026.06.05.727888,用 CiliAI 自动分割纤毛亚区并定量荧光，结果能和手动分析对上吗？,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-516c26f4b950d0acdc102efc,https://www.biorxiv.org/content/10.64898/2026.06.05.727888v1.full,,,完成,5,1,F5（正文引图）：针对 Rpgrip1l+/+、Rpgrip1l−/− 细胞的 Cep290 免疫染色代表图，对照手动定量、自动定量的变化方向。,https://www.biorxiv.org/content/10.64898/2026.06.05.727888v1.full,正式网站页面通过核验
+DOI,10.64898/2026.06.06.730617,Cytomove 怎样把划痕测量的数字连回那张图,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-2bcadb2f94d98b7321850fd9,https://www.biorxiv.org/content/10.64898/2026.06.06.730617v1.full,,,完成,6,1,F5（正文引图）：对照CSMA、WHST与Cytomove在同一帧序列上的创面面积轨迹，看三者下降方向是否一致。,https://www.biorxiv.org/content/10.64898/2026.06.06.730617v1.full,正式网站页面通过核验
+DOI,10.64898/2026.06.17.732700,把生物问题交给 BioBrain，定量显微分析怎样变得可追溯？,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-2b2bd76e0a1777709573e8fd,https://europepmc.org/article/PPR/PPR1257392,,,完成,4,1,F1（正文引图）：比较记录里的分析流程，留意选定工具、参数数值和每项参数的来源怎样支撑结果。,https://europepmc.org/article/PPR/PPR1257392,正式网站页面通过核验
+DOI,10.64898/2026.09.20.752837,一份配对切片怎样做出可复用的细胞分割与转录归属流程,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-7fc57c9bead953dfceff4523,https://www.biorxiv.org/content/10.64898/2026.09.20.752837v2.full,,,完成,3,1,F3（正文引图）：比较 MCseg 覆盖参考细胞的情况与掩膜空隙，关注独立切片上的细胞归属。,https://www.biorxiv.org/content/10.64898/2026.09.20.752837v2.full,正式网站页面通过核验
+DOI,10.64898/2026.10.01.755964,AI 能在人工误差范围内量化克隆形成实验,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-9c7184000adbae58253baf6b,https://www.biorxiv.org/content/10.64898/2026.10.01.755964v1.full,,,完成,6,1,F4（正文引图）：读者可比较未照射BxPC-3孔的均匀细胞团与高线性能量传递碳离子照射后的不规则形态。,https://www.biorxiv.org/content/10.64898/2026.10.01.755964v1.full,正式网站页面通过核验
+DOI,10.64898/2026.10.15.759485,简单局部规则能否复现伤口闭合曲线,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-d340c1113c184ff08b816f58,https://www.biorxiv.org/content/10.64898/2026.10.15.759485v1.full,,,完成,1,1,F2（正文引图）：比较高斯高通滤波前后划痕帧的边界伪影，以及局部标准差纹理变化,https://www.biorxiv.org/content/10.64898/2026.10.15.759485v1.full,正式网站页面通过核验
+arXiv,2604.23799v1,借荧光边界做监督，H&E 切片也能分出整个细胞,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2604.23799v1,https://arxiv.org/abs/2604.23799v1,2604.23799v1,,完成,5,1,F1（正文引图）：比较维生素P三种变体怎样利用配对染色、合成表征和单一编码器处理切片。,https://arxiv.org/pdf/2604.23799v1,正式网站页面通过核验
+arXiv,2607.12586v4,在损失函数里加一项平均曲率，肝脏分割的 HD95 降到 1.3053 毫米,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2607.12586,https://arxiv.org/abs/2607.12586,2607.12586v4,,完成,6,1,F4（正文引图）：比较U-Net下原图、真实掩膜与各损失的肝脏CT分割轮廓，留意边缘锯齿和内部空洞是否减少,https://arxiv.org/pdf/2607.12586v4,正式网站页面通过核验
+arXiv,2608.08402v1,让 VLM 挑选复原专家，光纤束内窥镜分辨 0.75 倍芯径的结构,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2608.08402,https://arxiv.org/abs/2608.08402,2608.08402v1,,完成,6,1,F1（正文引图）：比较光纤束内窥镜的跨波段荧光成像与智能体引导的专家混合复原流程各自的作用,https://arxiv.org/pdf/2608.08402v1,正式网站页面通过核验
+arXiv,2608.30835v1,机制能复现，比较结论仍在误差之内,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2608.30835,https://arxiv.org/abs/2608.30835,2608.30835v1,,完成,5,1,F3（正文引图）：比较各个方法之间的像素级F1配对差值及其百分位区间覆盖范围,https://arxiv.org/pdf/2608.30835v1,正式网站页面通过核验
+arXiv,2609.09863v1,预训练与蒸馏决定无标签单细胞分类精度，架构家族的差距不到半个百分点,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2609.09863v1,https://arxiv.org/abs/2609.09863v1,2609.09863v1,,完成,2,1,F1（正文引图）：比较 EfficientNet-B5、ViT-S/8、EVA-02 等预训练主干的准确率和宏平均 F1，看各架构家族的相对位置,https://arxiv.org/pdf/2609.09863v1,正式网站页面通过核验
+arXiv,2610.13637v1,把生物学先验与模型特征加权融合，弱标注细胞图像精确率提高 6.8%,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2610.13637v1,https://arxiv.org/abs/2610.13637v1,2610.13637v1,,完成,1,1,F1（正文引图）：沿流水线观察细胞核切分、自监督特征学习与加权融合三个模块如何依次连接成分类过程,https://arxiv.org/pdf/2610.13637v1,正式网站页面通过核验
+arXiv,2611.31451v1,同一个模型联合读 H&E 与空间蛋白组，可在两组肺癌患者中分开生存期,正文图号及原文入口,0,0,0,0,1,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2611.31451v1,https://arxiv.org/abs/2611.31451v1,2611.31451v1,,完成,5,1,F6（正文引图）：比较 VirTues-M2 风险特征在发现队列与独立验证队列中对肺癌患者组织分层的结果,https://arxiv.org/pdf/2611.31451v1,正式网站页面通过核验
+DOI,10.21203/rs.3.rs-11555250/v1,形态相似、解释通顺，为什么还不算机制？,直达原图或 PDF 页码,0,0,0,1,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-258cda20587264aa5ae20576,https://www.researchsquare.com/article/rs-11555250/latest.pdf,,,完成,2,1,F1（原文定位链接，PDF 第 6 页）：读者能够比较 JUMP 来源追踪、板级分析、检索验证与人工复核分别承担哪类证据。,https://www.researchsquare.com/article/rs-11555250/latest.pdf#page=6,正式网站页面通过核验
+DOI,10.64898/2026.07.06.736807,小模型能独立注释单细胞吗？把模型放进完整工作流才见分晓,直达原图或 PDF 页码,0,0,0,3,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-95729c5c3cdcc3325d808c89,https://www.biorxiv.org/content/10.64898/2026.07.06.736807v1.full,,,完成,5,3,"F2（原文定位链接）：比较两种模型在CellPilot与无框架基线下的分层一致性，观察工作流对模型差距的影响
 F3（原文定位链接）：比较多种注释方法在各组织中的表现分布和部分匹配标签相似度，查看CellPilot所处位置
 F4（原文定位链接）：查看总体、注释粒度、簇大小和组织的分层结果，重点比较小簇与大簇的完全匹配比例","https://www.biorxiv.org/content/10.64898/2026.07.06.736807v1.full#F2
 https://www.biorxiv.org/content/10.64898/2026.07.06.736807v1.full#F3
 https://www.biorxiv.org/content/10.64898/2026.07.06.736807v1.full#F4",正式网站页面通过核验
-DOI,10.64898/2026.08.25.746907,三维荧光细胞分割怎样跨样本保持可靠？,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-0c5a347a8609431e30129cb9,https://www.biorxiv.org/content/10.64898/2026.08.25.746907v1.full,,,完成,3,3,"F2（原文定位链接）：比较FOCUS-3D整体架构中查询初始化和去噪训练对三维体数据转为实例掩膜的作用。
+DOI,10.64898/2026.08.25.746907,三维荧光细胞分割怎样跨样本保持可靠？,直达原图或 PDF 页码,0,0,0,3,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-0c5a347a8609431e30129cb9,https://www.biorxiv.org/content/10.64898/2026.08.25.746907v1.full,,,完成,3,3,"F2（原文定位链接）：比较FOCUS-3D整体架构中查询初始化和去噪训练对三维体数据转为实例掩膜的作用。
 F5（原文定位链接）：比较核通道和膜通道分割结果怎样对应，以及脊索亚区和周围细胞的形态差异。
 F1（原文定位链接）：比较FOCUS-3D预训练、银标准标注生成以及金标准微调涵盖的三维细胞数据来源。","https://www.biorxiv.org/content/10.64898/2026.08.25.746907v1.full#F2
 https://www.biorxiv.org/content/10.64898/2026.08.25.746907v1.full#F5
 https://www.biorxiv.org/content/10.64898/2026.08.25.746907v1.full#F1",正式网站页面通过核验
-DOI,10.64898/2026.10.29.762637,PhenoMe：怎样把显微图像表示连回可核对的证据,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-e4303fc7eb0d8eecdc888a4e,https://www.biorxiv.org/content/10.64898/2026.10.29.762637v1.full,,,完成,6,3,"F1（原文定位链接）：读者可比较预训练模型嵌入与形态、强度、纹理和元数据怎样合并成统一表示，支持降维与聚类。
+DOI,10.64898/2026.10.29.762637,PhenoMe：怎样把显微图像表示连回可核对的证据,直达原图或 PDF 页码,0,0,0,3,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-e4303fc7eb0d8eecdc888a4e,https://www.biorxiv.org/content/10.64898/2026.10.29.762637v1.full,,,完成,6,3,"F1（原文定位链接）：读者可比较预训练模型嵌入与形态、强度、纹理和元数据怎样合并成统一表示，支持降维与聚类。
 F4（原文定位链接）：读者可比较按作用机制着色的化合物投影，观察微管解聚剂内各化合物分布与坐标和通道测量的关联。
 F3（原文定位链接）：读者可比较不同基础模型对同类显微图像的嵌入投影，观察细胞类型在表示空间中的分组情况。","https://www.biorxiv.org/content/10.64898/2026.10.29.762637v1.full#F1
 https://www.biorxiv.org/content/10.64898/2026.10.29.762637v1.full#F4
 https://www.biorxiv.org/content/10.64898/2026.10.29.762637v1.full#F3",正式网站页面通过核验
-DOI,10.64898/2026.11.04.764279,明场类器官图像怎样变成可追踪的形态证据？,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-501a77ffbb1f32dce587b36a,https://www.biorxiv.org/content/10.64898/2026.11.04.764279v1.full,,,完成,6,3,"F1（原文定位链接）：比较明场图像按时间窗与孔板选定分割方法后，如何输出掩膜及明暗子区域供形态追踪
+DOI,10.64898/2026.11.04.764279,明场类器官图像怎样变成可追踪的形态证据？,直达原图或 PDF 页码,0,0,0,3,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-501a77ffbb1f32dce587b36a,https://www.biorxiv.org/content/10.64898/2026.11.04.764279v1.full,,,完成,6,3,"F1（原文定位链接）：比较明场图像按时间窗与孔板选定分割方法后，如何输出掩膜及明暗子区域供形态追踪
 F2（原文定位链接）：比较各类分割方法在两组测试集上的重叠度与检出表现，判断掩膜与类器官的贴合程度
 F3（原文定位链接）：比较四种克隆类器官随时间变化的面积轨迹与拟合生长率，观察跨实验室的形态差异","https://www.biorxiv.org/content/10.64898/2026.11.04.764279v1.full#F1
 https://www.biorxiv.org/content/10.64898/2026.11.04.764279v1.full#F2
 https://www.biorxiv.org/content/10.64898/2026.11.04.764279v1.full#F3",正式网站页面通过核验
-DOI,10.64898/2026.11.05.764509,预先确定类型，随后划分边界：SSAF-T 的细胞级空间转录组研读,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-71c3a807b7cb99d33cd0c44a,https://www.biorxiv.org/content/10.64898/2026.11.05.764509v1.full,,,完成,4,3,"F1（原文定位链接）：比较六步流程中表达向量场怎样经过组织掩膜取样、聚类标注，最后约束细胞边界的生成
+DOI,10.64898/2026.11.05.764509,预先确定类型，随后划分边界：SSAF-T 的细胞级空间转录组研读,直达原图或 PDF 页码,0,0,0,3,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/doi-71c3a807b7cb99d33cd0c44a,https://www.biorxiv.org/content/10.64898/2026.11.05.764509v1.full,,,完成,4,3,"F1（原文定位链接）：比较六步流程中表达向量场怎样经过组织掩膜取样、聚类标注，最后约束细胞边界的生成
 F3（原文定位链接）：比较SSAF-T与已发表分析在同一肾、肝切片上的细胞类型图，再看标记基因表达场和叠加在DAPI图像上的细胞边界
 F2（原文定位链接）：比较SSAF-T与已发表分析重建的小肠、脑组织类型图，看上皮细胞类型是否沿隐窝到绒毛依次出现","https://www.biorxiv.org/content/10.64898/2026.11.05.764509v1.full#F1
 https://www.biorxiv.org/content/10.64898/2026.11.05.764509v1.full#F3
 https://www.biorxiv.org/content/10.64898/2026.11.05.764509v1.full#F2",正式网站页面通过核验
-DOI,10.68788/conferencearticle_6b2117d3e28935.53923901,机器学习数细胞平均每张只差 4%，为什么抽查出的可疑照片不能直接删掉？,直达原图或 PDF 页码,0,0,0,1,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/doi-065bb1e75e2d4ecfc5bd5faf,https://ibp-ran.editorum.ru/en/nauka/publications/conference_article/6af738aa664f1d985b01e6e2/error-control-for-machine-learning-cell-counting-in-cell-culture-monitoring/pdf,,,完成,1,1,F1（原文定位链接，PDF 第 2 页）：比较排除四十七张照片后平均细胞数相对原来平均值的百分比移动，关注剔除对细胞计数结果的影响,https://ibp-ran.editorum.ru/en/nauka/publications/conference_article/6af738aa664f1d985b01e6e2/error-control-for-machine-learning-cell-counting-in-cell-culture-monitoring/pdf#page=2,正式网站页面通过核验
-arXiv,2510.15042v3,短句成对训练，让三维 CT 编码器听懂零样本提问,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2510.15042,https://arxiv.org/abs/2510.15042,2510.15042v3,,完成,2,2,"F2（原文定位链接）：比较图文对比预训练、相反句损失、报告生成以及掩码重建所构成的不同模型版本。
-F3（原文定位链接，PDF 第 12 页）：比较不同 COLIPRI 视觉编码器生成报告的异常存在陈述，以及相对基线的准确性差异。","https://arxiv.org/html/2510.15042v3#S1.F2
-https://arxiv.org/pdf/2510.15042v3#page=12",正式网站页面通过核验
-arXiv,2512.17080v2,筛出高可用的合成医学图，真实图像分类 AUC 最高相对提升 54.6%,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2512.17080,https://arxiv.org/abs/2512.17080,2512.17080v2,,完成,6,2,"F1（原文定位链接，PDF 第 3 页）：比较四路感知特征给出的真实图平均画像与合成图特征的方向关系怎样形成单张评分
-F12（原文定位链接，PDF 第 13 页）：比较真实灰度数据训练后，面对 IUS 很高档与其余合成灰度子集时分类表现的变化","https://arxiv.org/pdf/2512.17080v2#page=3
-https://arxiv.org/pdf/2512.17080v2#page=13",正式网站页面通过核验
-arXiv,2601.06209v2,池里缺陷越稀少，主动学习比随机省下的标注越多,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2601.06209,https://arxiv.org/abs/2601.06209,2601.06209v2,,完成,6,3,"F4（原文定位链接，PDF 第 13 页）：比较各主动学习策略相对随机采样的缺陷类 F1 差值，观察未标注池与测试分布变动时的变化。
-F1（原文定位链接，PDF 第 6 页）：比较产线采集分布、存储筛选后的图池分布以及主动学习循环中训练和选图的流向。
-F3（原文定位链接，PDF 第 10 页）：比较原始整图切成小块后健康与缺陷集合的配比方式，以及两种测试分布的设置。","https://arxiv.org/pdf/2601.06209v2#page=13
-https://arxiv.org/pdf/2601.06209v2#page=6
-https://arxiv.org/pdf/2601.06209v2#page=10",正式网站页面通过核验
-arXiv,2604.00243v1,同一个模块调用 21 次，小模型追平十倍大的基础模型,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2604.00243v1,https://arxiv.org/abs/2604.00243v1,2604.00243v1,,完成,6,3,"F1（原文定位链接，PDF 第 1 页）：比较嵌入模块生成的特征与核心模块反复处理后的输出，看头部模块怎样给出梯度场。
-F4（原文定位链接，PDF 第 3 页）：比较不同参数规模模型的F1与Dice，看UCell变体和基线在域内测试上的差别。
-F3（原文定位链接，PDF 第 2 页）：比较不同模态输入图像、人工标签与UCell预测，看细胞边界和形状对应程度。","https://arxiv.org/pdf/2604.00243v1#page=1
-https://arxiv.org/pdf/2604.00243v1#page=3
-https://arxiv.org/pdf/2604.00243v1#page=2",正式网站页面通过核验
-arXiv,2605.30846v1,双粒度数点，把跨域计数误差压到 9.34,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2605.30846v1,https://arxiv.org/abs/2605.30846v1,2605.30846v1,,完成,6,3,"F1（原文定位链接）：比较两路计数器在区域点与像素点上的分工，以及按置信度合成点集的方式。
-F2（原文定位链接）：比较区域预测点与区域内最近像素预测点的配对规则，以及保留较高置信预测的依据。
-F5（原文定位链接）：比较两路预测点在互补融合中的重叠、抑制和保留，关注最终点集覆盖了哪些目标。","https://arxiv.org/html/2605.30846v1#S2.F1
-https://arxiv.org/html/2605.30846v1#S3.F2
-https://arxiv.org/html/2605.30846v1#A2.F5",正式网站页面通过核验
-arXiv,2607.00802v1,H 通道先验加轻量卷积，细胞核检测分类接近大模型,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2607.00802v1,https://arxiv.org/abs/2607.00802v1,2607.00802v1,,完成,5,3,"F4（原文定位链接，PDF 第 9 页）：比较各流程在不同数据集上的检测、分割与质量指标，以及按扫描仪、细胞类型和放大倍数分组的表现
-F2（原文定位链接，PDF 第 6 页）：比较核先验图与苏木精曙红分离通道拼成四路输入后，网络怎样一次前向同时给出细胞核位置与类型
-F1（原文定位链接，PDF 第 2 页）：比较不同组织与染色下同一细胞核的外观变化，以及苏木精与曙红分离通道呈现的细胞核形态差异","https://arxiv.org/pdf/2607.00802v1#page=9
-https://arxiv.org/pdf/2607.00802v1#page=6
-https://arxiv.org/pdf/2607.00802v1#page=2",正式网站页面通过核验
-arXiv,2607.21190v1,把生成的超分辨图放回共聚焦光路，频率分布更接近真实 STED,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2607.21190v1,https://arxiv.org/abs/2607.21190v1,2607.21190v1,,完成,5,3,"F1（原文定位链接，PDF 第 7 页）：对照 TOM20 标记细胞的共聚焦图与 STED 图，观察点扩散函数轮廓与带物理损失的网络怎样还原输入
-F5（原文定位链接，PDF 第 15 页）：比较无参考质量指标与频率分布同 STED 的吻合程度，看清生成图在频域上靠近实测的位置
-F3（原文定位链接，PDF 第 13 页）：并排观察共聚焦输入、生成图与实测 STED 图，比较生成纹理的细节更接近哪一边","https://arxiv.org/pdf/2607.21190v1#page=7
-https://arxiv.org/pdf/2607.21190v1#page=15
-https://arxiv.org/pdf/2607.21190v1#page=13",正式网站页面通过核验
-arXiv,2607.24702v1,细胞类型、空间域与关键基因在一次采样里同时得出,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2607.24702v1,https://arxiv.org/abs/2607.24702v1,2607.24702v1,,完成,2,2,"F2（原文定位链接，PDF 第 14 页）：比较 MVC 与 mPFC 上五种方法在空间域聚类和细胞类型聚类中的 ARI 数值差异。
-F1（原文定位链接）：比较模拟中细胞点在不同空间域的分布，理解细胞类型和空间域标签怎样共同设定。","https://arxiv.org/pdf/2607.24702v1#page=14
-https://arxiv.org/html/2607.24702v1#S2.F1",正式网站页面通过核验
-arXiv,2607.28628v2,两个网络给搜索排序，箭图对偶的寻路从穷举变成有方向的搜索,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2607.28628,https://arxiv.org/abs/2607.28628,2607.28628v2,,完成,6,3,"F5（原文定位链接，PDF 第 15 页）：比较箭图 QA 到 QB 的候选对偶路径，观察最短路径怎样定义两者的对偶距离。
-F6（原文定位链接，PDF 第 16 页）：分别比较 DGNN 估计剩余对偶步数以及 AGNN 预测下一步变为哪个节点的网络结构。
-F8（原文定位链接，PDF 第 20 页）：比较 DGNN 对不同节点数箭图的距离估计误差，观察误差随规模如何变化。","https://arxiv.org/pdf/2607.28628v2#page=15
-https://arxiv.org/pdf/2607.28628v2#page=16
-https://arxiv.org/pdf/2607.28628v2#page=20",正式网站页面通过核验
-arXiv,2608.00893v1,三步分裂把扩散搬进频域，光照不匀下的分割更快更稳,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2608.00893v1,https://arxiv.org/abs/2608.00893v1,2608.00893v1,,完成,6,3,"F5（原文定位链接）：比较局部化参数变化时，血管分支能否保持连续，背景起伏是否混入分割。
-F6（原文定位链接）：比较局部化参数变化时，手稿文字提取的完整程度，噪声引起的波动响应。
-F2（原文定位链接）：比较保真参数变化时，血管分支保留程度，局部信息主导的平滑范围。","https://arxiv.org/html/2608.00893v1#S6.F5
-https://arxiv.org/html/2608.00893v1#S6.F6
-https://arxiv.org/html/2608.00893v1#S6.F2",正式网站页面通过核验
-arXiv,2608.10846v1,整张切片与专家选视野，谁更好取决于任务的信息结构,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2608.10846v1,https://arxiv.org/abs/2608.10846v1,2608.10846v1,,完成,6,3,"F3（原文定位链接，PDF 第 7 页）：比较不同粗看判别力下，预算变化时整张切片与专家选视野的优势区间和分界。
-F6（原文定位链接，PDF 第 12 页）：比较背景异质性从低到高时，整张切片与专家选视野的优势区间怎样移动。
-F10（原文定位链接，PDF 第 16 页）：比较病灶从单点扩成不同边长方块时，受影响单元数量怎样变化。","https://arxiv.org/pdf/2608.10846v1#page=7
-https://arxiv.org/pdf/2608.10846v1#page=12
-https://arxiv.org/pdf/2608.10846v1#page=16",正式网站页面通过核验
-arXiv,2608.11954v1,不估计未知的采集变换，也能对显微图像做因果推断,直达原图或 PDF 页码,0,0,0,1,0,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2608.11954v1,https://arxiv.org/abs/2608.11954v1,2608.11954v1,,完成,1,1,F1（原文定位链接）：比较精确商与矩配准等方法随效应强度变化的拒绝比例，观察采集变换下的检验表现,https://arxiv.org/html/2608.11954v1#S8.F1,正式网站页面通过核验
-arXiv,2608.14330v1,把表达压成 20 个程序，采样几乎与基因数无关,直达原图或 PDF 页码,0,0,0,1,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2608.14330,https://arxiv.org/abs/2608.14330,2608.14330v1,,完成,2,1,F1（原文定位链接，PDF 第 8 页）：比较各基因面板下基因空间与程序空间模型每张切片相关系数的分布情况,https://arxiv.org/pdf/2608.14330v1#page=8,正式网站页面通过核验
-arXiv,2608.15537v1,先低通再缩小，边界误差降到 12.89 像素,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2608.15537,https://arxiv.org/abs/2608.15537,2608.15537v1,,完成,6,3,"F1（原文定位链接，PDF 第 3 页）：比较各方法在病灶边界误差与参数量上的取舍，看先低通再缩小的设计如何压低轮廓误差。
-F3（原文定位链接，PDF 第 6 页）：看边界感知模块如何先低通再缩小，理解高频轮廓信号怎样避开降采样产生的伪影。
-F5（原文定位链接，PDF 第 10 页）：比较不同边界难度下解码深度的变化，看框架怎样按病灶轮廓复杂程度分配计算。","https://arxiv.org/pdf/2608.15537v1#page=3
-https://arxiv.org/pdf/2608.15537v1#page=6
-https://arxiv.org/pdf/2608.15537v1#page=10",正式网站页面通过核验
-arXiv,2608.18731v1,十例标注就够：LoRA 微调 MedSAM3 追上专用分割工具,直达原图或 PDF 页码,0,0,0,2,0,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2608.18731,https://arxiv.org/abs/2608.18731,2608.18731v1,,完成,2,2,"F2（原文定位链接，PDF 第 7 页）：读者应比较十例标注下 MedSAM3+LoRA 与 nnU-Net 增加标注后，在五个腹部器官 CT、MRI 上的 Dice 曲线。
+arXiv,2608.11954v1,不估计未知的采集变换，也能对显微图像做因果推断,直达原图或 PDF 页码,0,0,0,1,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2608.11954v1,https://arxiv.org/abs/2608.11954v1,2608.11954v1,,完成,1,1,F1（原文定位链接）：比较精确商与矩配准等方法随效应强度变化的拒绝比例，观察采集变换下的检验表现,https://arxiv.org/html/2608.11954v1#S8.F1,正式网站页面通过核验
+arXiv,2608.18731v1,十例标注就够：LoRA 微调 MedSAM3 追上专用分割工具,直达原图或 PDF 页码,0,0,0,2,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2608.18731,https://arxiv.org/abs/2608.18731,2608.18731v1,,完成,2,2,"F2（原文定位链接，PDF 第 7 页）：读者应比较十例标注下 MedSAM3+LoRA 与 nnU-Net 增加标注后，在五个腹部器官 CT、MRI 上的 Dice 曲线。
 F1（原文定位链接，PDF 第 6 页）：读者比较肾脏 CT、MRI 上不同 LoRA 秩参数的效果，以及十例标注下三个器官和两种模态的训练曲线是否收敛。","https://arxiv.org/pdf/2608.18731v1#page=7
 https://arxiv.org/pdf/2608.18731v1#page=6",正式网站页面通过核验
-arXiv,2608.29800v1,同一条虚假发现，署上放射科医师就改写答案,直达原图或 PDF 页码,0,0,0,2,0,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2608.29800,https://arxiv.org/abs/2608.29800,2608.29800v1,,完成,2,2,"F2（原文定位链接）：比较各层级智能体在工具与文本送达下的改答比例，并查看自助法百分位区间标示的范围
+arXiv,2608.29800v1,同一条虚假发现，署上放射科医师就改写答案,直达原图或 PDF 页码,0,0,0,2,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2608.29800,https://arxiv.org/abs/2608.29800,2608.29800v1,,完成,2,2,"F2（原文定位链接）：比较各层级智能体在工具与文本送达下的改答比例，并查看自助法百分位区间标示的范围
 F1（原文定位链接）：比较同一条虚假发现经智能体自选工具调用与直接文字推送两条路径，如何进入作答流程","https://arxiv.org/html/2608.29800v1#S4.F2
 https://arxiv.org/html/2608.29800v1#S2.F1",正式网站页面通过核验
-arXiv,2609.10988v1,低对比度胸片先做局部指数增强，再用 52 个统计量配成对 MARS 分类,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.10988,https://arxiv.org/abs/2609.10988,2609.10988v1,,完成,6,3,"F1（原文定位链接，PDF 第 5 页）：读者可比较 EPIFF-MARS 各阶段的输入、输出与连接，核对指数增强、极坐标、分形统计和投票的顺序。
-F2（原文定位链接，PDF 第 8 页）：读者可比较增强前后胸片的局部灰度差，核对指数变换怎样突出病灶与周围组织。
-F3（原文定位链接，PDF 第 10 页）：读者可比较极坐标图与 Mandelbrot、Julia 图形，核对方向摊开和纹理统计的对应关系。","https://arxiv.org/pdf/2609.10988v1#page=5
-https://arxiv.org/pdf/2609.10988v1#page=8
-https://arxiv.org/pdf/2609.10988v1#page=10",正式网站页面通过核验
-arXiv,2609.20815v1,内镜影像、病理与胚系基因按患者串成一份公开数据集,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.20815v1,https://arxiv.org/abs/2609.20815v1,2609.20815v1,,完成,3,3,"F3（原文定位链接，PDF 第 6 页）：比较FAP、PJS、JPS、GNS四种综合征如何把内镜影像、病理和胚系基因汇入同一病例
-F2（原文定位链接，PDF 第 5 页）：比较每个病例的人口学、主诉家族史、解剖特征、病理分级和胚系基因字段怎样排进同一行
-F1（原文定位链接，PDF 第 4 页）：比较各幅内镜图像文件名如何同时写明成像方式、解剖位置、病理与胚系基因标注","https://arxiv.org/pdf/2609.20815v1#page=6
-https://arxiv.org/pdf/2609.20815v1#page=5
-https://arxiv.org/pdf/2609.20815v1#page=4",正式网站页面通过核验
-arXiv,2609.24524v1,四模态超声融合，术前 MVI 预测 AUC 到 0.8953,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.24524v1,https://arxiv.org/abs/2609.24524v1,2609.24524v1,,完成,5,3,"F2（原文定位链接，PDF 第 31 页）：对照四种输入的独立编码路径，以及造影视频作为参照的统一表征。
-F3（原文定位链接，PDF 第 32 页）：比较五次交叉验证中全模态模型ROC曲线的相对位置与重合程度。
-F4（原文定位链接，PDF 第 33 页）：比较校准曲线的贴合度、决策曲线的获益范围和混淆矩阵的误判分布。","https://arxiv.org/pdf/2609.24524v1#page=31
-https://arxiv.org/pdf/2609.24524v1#page=32
-https://arxiv.org/pdf/2609.24524v1#page=33",正式网站页面通过核验
-arXiv,2609.25684v1,把迭代反演挪到训练阶段，扫描时每帧 0.27 毫秒出相位,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.25684v1,https://arxiv.org/abs/2609.25684v1,2609.25684v1,,完成,4,3,"F1（原文定位链接，PDF 第 29 页）：比较聚焦电子探针扫描与像素探测器记录的四维衍射数据，理解单帧衍射图对应的相位块生成流程。
-F3（原文定位链接，PDF 第 32 页）：比较WS₂同一视场中的HAADF、ePIE参考、AI推断与不确定性，关注正常晶格以及重叠区域。
-F4（原文定位链接，PDF 第 34 页）：比较HEA-NP的0—40纳米离焦相位重建，检查未微调模型针对探针变化的适应情况。","https://arxiv.org/pdf/2609.25684v1#page=29
-https://arxiv.org/pdf/2609.25684v1#page=32
-https://arxiv.org/pdf/2609.25684v1#page=34",正式网站页面通过核验
-arXiv,2609.28508v1,每类多加 500 张合成 MRI，分类准确率停在 96%,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.28508,https://arxiv.org/abs/2609.28508,2609.28508v1,,完成,3,2,"F2（原文定位链接，PDF 第 3 页）：比较同一真实测试集上的混淆矩阵，观察各类误判怎样在类别之间移动。
-F1（原文定位链接，PDF 第 2 页）：比较逐类 DCGAN 训练与固定测试集的流程，看清两组分类器的唯一改动位置。","https://arxiv.org/pdf/2609.28508v1#page=3
-https://arxiv.org/pdf/2609.28508v1#page=2",正式网站页面通过核验
-arXiv,2609.28520v1,只测与任务有关的状态，证据不足就弃权，2000 次确认零误接受,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.28520,https://arxiv.org/abs/2609.28520,2609.28520v1,,完成,2,2,"F1（原文定位链接，PDF 第 5 页）：比较冻结控制策略在物理交互与模型计算上的分布，观察证据触发切换相对阈值方案怎样改变两者权衡
-F2（原文定位链接，PDF 第 6 页）：比较前八层评分壳替换回退库后候选与验证计算保留比例，观察物理交互变化并核对分数图逐状态一致性","https://arxiv.org/pdf/2609.28520v1#page=5
-https://arxiv.org/pdf/2609.28520v1#page=6",正式网站页面通过核验
-arXiv,2609.28590v1,逐级放大时算熵，不确定就交给人，内部集自动定诊零漏诊,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.28590,https://arxiv.org/abs/2609.28590,2609.28590v1,,完成,5,3,"F1（原文定位链接，PDF 第 3 页）：读者比较 TAM-Chain 各个状态的转移条件，以及动态早停如何伴随香农熵变化。
-F3（原文定位链接，PDF 第 14 页）：读者比较安全阈值下 TAM-Chain 各个吸收状态的流量分布，查看不确定状态的流向。
-F2（原文定位链接，PDF 第 13 页）：读者比较内部集、外部集的归一化混淆矩阵，观察自动定诊以及转诊对应的类别分布。","https://arxiv.org/pdf/2609.28590v1#page=3
-https://arxiv.org/pdf/2609.28590v1#page=14
-https://arxiv.org/pdf/2609.28590v1#page=13",正式网站页面通过核验
-arXiv,2609.29527v1,按目标尺寸路由 Wasserstein 距离，恶性疟原虫召回从 0.629 升到 0.741,直达原图或 PDF 页码,0,0,0,1,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.29527,https://arxiv.org/abs/2609.29527,2609.29527v1,,完成,1,1,F1（原文定位链接）：比较三个新增模块在 CoSWA-YOLOv12 中的接入位置，以及尺寸门控把 Wasserstein 处理导向恶性疟原虫环状体的路径。,https://arxiv.org/html/2609.29527v1#S3.F1,正式网站页面通过核验
-arXiv,2609.40083v2,挑组织的这一步，决定了模型把什么当成伪影,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2609.40083,https://arxiv.org/abs/2609.40083,2609.40083v2,,完成,3,3,"F2（原文定位链接，PDF 第 14 页）：沿原池、去墨水、熵检测、逐片均衡这条路径比较假阳性变化，并对照各折曲线与合并曲线
-F1（原文定位链接，PDF 第 13 页）：比较同一张肺部切片上饱和度与熵两种检测保留的组织，留意大片空白区域在两者中的差别
-F3（原文定位链接，PDF 第 16 页）：比较三种组织检测建成的训练池在清亮空隙占比与留出切片假阳性上的对应关系","https://arxiv.org/pdf/2609.40083v2#page=14
-https://arxiv.org/pdf/2609.40083v2#page=13
-https://arxiv.org/pdf/2609.40083v2#page=16",正式网站页面通过核验
-arXiv,2610.12703v1,CNN 看得散、ViT 看得细，Mamba 位置对上却强弱对不上,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2610.12703v1,https://arxiv.org/abs/2610.12703v1,2610.12703v1,,完成,3,3,"F3（原文定位链接）：比较各归因方法与架构在保真度指标上的数值，观察同一指标下不同方法的高低顺序
-F2（原文定位链接）：比较冻结主干与未冻结主干的归因热图，观察高亮位置和覆盖范围随训练设置怎样变化
-F1（原文定位链接）：比较三组样例图的画面题材与尺度，观察鸟类、胸部影像和人脸图像在取景范围上的差别","https://arxiv.org/html/2610.12703v1#S6.F3
-https://arxiv.org/html/2610.12703v1#S6.F2
-https://arxiv.org/html/2610.12703v1#S4.F1",正式网站页面通过核验
-arXiv,2610.25977v1,温度缩放校准置信度后，66.2% 的硅藻样本可自动鉴定,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2610.25977,https://arxiv.org/abs/2610.25977,2610.25977v1,,完成,3,2,"F2（原文定位链接，PDF 第 10 页）：比较温度缩放前后的过度自信程度，以及不同阈值下自动处理比例与选择性宏平均 F1 的权衡
-F1（原文定位链接，PDF 第 7 页）：比较各类硅藻的图像数量分布，观察少数主导种与长尾稀有类的样本规模差异","https://arxiv.org/pdf/2610.25977v1#page=10
-https://arxiv.org/pdf/2610.25977v1#page=7",正式网站页面通过核验
-arXiv,2610.26292v1,热图更贴近肿瘤，不能证明解释更忠实,直达原图或 PDF 页码,0,0,0,1,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2610.26292,https://arxiv.org/abs/2610.26292,2610.26292v1,,完成,1,1,F1（原文定位链接，PDF 第 8 页）：比较基线模型与 CGC 的热图贴近绿色肿瘤轮廓的程度，并留意水平翻转输入后的位置变化,https://arxiv.org/pdf/2610.26292v1#page=8,正式网站页面通过核验
-arXiv,2610.36487v1,双域融合把 STEM 增强 PSNR 推到 32.74 dB,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2610.36487v1,https://arxiv.org/abs/2610.36487v1,2610.36487v1,,完成,6,3,"F1（原文定位链接，PDF 第 1 页）：查看不同增强方法针对三种STEM数据集的PSNR分布，分辨HAADF以及BF成像模式的差异
-F2（原文定位链接，PDF 第 4 页）：比较原始图像以及频域滤波结果，观察周期原子斑点在FFT以及IFFT处理中的去噪作用
-F4（原文定位链接，PDF 第 5 页）：比较合成框架中的干净图像生成、噪声校准以及噪声生成，观察带噪图像对应的组成环节","https://arxiv.org/pdf/2610.36487v1#page=1
-https://arxiv.org/pdf/2610.36487v1#page=4
-https://arxiv.org/pdf/2610.36487v1#page=5",正式网站页面通过核验
-arXiv,2611.02726v1,先学病灶响应再取边界框，跨数据集 AUC 从 52.1 升到 95.0,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.02726v1,https://arxiv.org/abs/2611.02726v1,2611.02726v1,,完成,4,3,"F1（原文定位链接，PDF 第 3 页）：查看残差编码、注意力门控以及多尺度上下文模块怎样组成检测流程，病灶概率图如何转成边界框。
-F5（原文定位链接，PDF 第 7 页）：比较四个数据集样本里真值标注、YOLOv7、YOLOv11 以及本框架定位框的重合位置。
-F4（原文定位链接，PDF 第 4 页）：查看并行空洞卷积在多种感受野提取特征后，如何在最终 1×1 卷积前逐项相加。","https://arxiv.org/pdf/2611.02726v1#page=3
-https://arxiv.org/pdf/2611.02726v1#page=7
-https://arxiv.org/pdf/2611.02726v1#page=4",正式网站页面通过核验
-arXiv,2611.16907v1,模型自己标出没把握的切片，复核先看这些,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.16907v1,https://arxiv.org/abs/2611.16907v1,2611.16907v1,,完成,4,3,"F2（原文定位链接，PDF 第 15 页）：比较转诊前后模型与病理医生的TPS一致性，观察自动报告切片与转诊切片的分布
-F5（原文定位链接，PDF 第 19 页）：比较模型不确定度与病理医生分歧，观察随转诊比例变化时两者如何对应
-F4（原文定位链接，PDF 第 18 页）：比较检测、密度与融合分支在不同TPS区间的误差，看清哪种分支在哪些范围更可靠","https://arxiv.org/pdf/2611.16907v1#page=15
-https://arxiv.org/pdf/2611.16907v1#page=19
-https://arxiv.org/pdf/2611.16907v1#page=18",正式网站页面通过核验
-arXiv,2611.22482v1,小波分频与轻量解码将分割参数减半并改善边界,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.22482v1,https://arxiv.org/abs/2611.22482v1,2611.22482v1,,完成,5,3,"F3（原文定位链接，PDF 第 9 页）：比较小波分解后的各频率子带如何经过多尺度深度卷积处理，观察边界信息的保留方式
-F1（原文定位链接，PDF 第 2 页）：比较纯卷积、纯Transformer与混合三类分割架构的组织方式，辨认本文方法所属类别
-F4（原文定位链接，PDF 第 19 页）：比较Synapse与ACDC数据集上不同方法的分割结果，关注器官边界的贴合程度","https://arxiv.org/pdf/2611.22482v1#page=9
-https://arxiv.org/pdf/2611.22482v1#page=2
-https://arxiv.org/pdf/2611.22482v1#page=19",正式网站页面通过核验
-arXiv,2611.29348v1,颜色归一化改善图像外观，跨数据集检测差别仍由数据集主导,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.29348v1,https://arxiv.org/abs/2611.29348v1,2611.29348v1,,完成,4,3,"F1（原文定位链接，PDF 第 2 页）：比较四张苏木精伊红切片经过 Macenko、CycleGAN 和 StainNet 处理后颜色、组织形态、细胞核结构以及背景的差别
-F3（原文定位链接，PDF 第 8 页）：查看七个数据集上归一化图像相对原图的细胞核颜色差异以及结构相似度等图像指标
-F2（原文定位链接，PDF 第 5 页）：查看原始切片和归一化结果在细胞核像素、背景区域以及组织区域的伪影上的评估安排","https://arxiv.org/pdf/2611.29348v1#page=2
-https://arxiv.org/pdf/2611.29348v1#page=8
-https://arxiv.org/pdf/2611.29348v1#page=5",正式网站页面通过核验
-arXiv,2611.29479v1,先深度去噪再分支路增强并融合，保住锂电池中子图像的微观边界,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.29479v1,https://arxiv.org/abs/2611.29479v1,2611.29479v1,,完成,5,3,"F3（原文定位链接，PDF 第 6 页）：比较改进网络中去噪、增强与融合模块的连接顺序及信息传递
-F4（原文定位链接，PDF 第 9 页）：比较不同去噪算法在真实锂电池中子图像上对电极与隔膜边界的保留和噪声抑制
-F5（原文定位链接，PDF 第 10 页）：比较合成退化中子图像与原始参考图像及本文复原结果的噪声残留和边界清晰度","https://arxiv.org/pdf/2611.29479v1#page=6
-https://arxiv.org/pdf/2611.29479v1#page=9
-https://arxiv.org/pdf/2611.29479v1#page=10",正式网站页面通过核验
-arXiv,2611.34798v1,按空间位置给同类参考细胞加权，读出细胞内的表达变化,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.34798v1,https://arxiv.org/abs/2611.34798v1,2611.34798v1,,完成,6,3,"F1（原文定位链接，PDF 第 3 页）：比较 SCATTER 如何由空间计数、坐标与参考细胞经邻近点位加权构建类型表达谱并分回计数
-F2（原文定位链接，PDF 第 5 页）：对照各方法的预测与成像目标，观察同类细胞内基因表达的空间恢复情况
-F3（原文定位链接，PDF 第 7 页）：比较推断表达随邻近恶性细胞比例的变化，以及高低邻域间基质与巨噬细胞的表达差异","https://arxiv.org/pdf/2611.34798v1#page=3
-https://arxiv.org/pdf/2611.34798v1#page=5
-https://arxiv.org/pdf/2611.34798v1#page=7",正式网站页面通过核验
-arXiv,2611.40601v1,三个原型各自取回一份证据，CTransPath 特征下 AUC 到 95.19%,直达原图或 PDF 页码,0,0,0,2,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2611.40601,https://arxiv.org/abs/2611.40601,2611.40601v1,,完成,3,2,"F1（原文定位链接，PDF 第 3 页）：比较注意力证据路径与三个原型按相似度查询图块的路径，看两类证据怎样并行汇入分类
-F3（原文定位链接，PDF 第 6 页）：比较ABMIL与PEAR-MIL注意力及三个原型路径取回的图块，看哪些边框与肿瘤标注重叠","https://arxiv.org/pdf/2611.40601v1#page=3
-https://arxiv.org/pdf/2611.40601v1#page=6",正式网站页面通过核验
-arXiv,2612.01018v1,大模型比对三种工具输出，不一致的细胞学图像升级专家复核,直达原图或 PDF 页码,0,0,0,3,0,尚未确认该版本插图的转载许可,https://cell-ai-research.pages.dev/explainers/2612.01018v1,https://arxiv.org/abs/2612.01018v1,2612.01018v1,,完成,6,3,"F1（原文定位链接，PDF 第 4 页）：比较三个工具的文字输出怎样进入大模型，模型如何判断分类结果和所见描述是否一致
-F6（原文定位链接，PDF 第 15 页）：比较分类错误案例与一致性判定，留意错误分类是否伴随所见描述和标签不一致
-F5（原文定位链接，PDF 第 14 页）：比较一致案例中良恶性分类、亚型分类和所见描述，检查三者说法能否互相支持","https://arxiv.org/pdf/2612.01018v1#page=4
-https://arxiv.org/pdf/2612.01018v1#page=15
-https://arxiv.org/pdf/2612.01018v1#page=14",正式网站页面通过核验
-arXiv,2612.13360v1,环境记录助手照见门诊文书里的隐形工作，十八周八千八百一十八次问诊里多位医生缩小使用或停用,直达原图或 PDF 页码,0,0,0,1,0,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2612.13360,https://arxiv.org/abs/2612.13360,2612.13360v1,,完成,1,1,F1（原文定位链接，PDF 第 8 页）：比较空白门诊记录的系统写入部分与必须从医院主列表选取的诊断、医嘱栏目，留意右下方麦克风控件,https://arxiv.org/pdf/2612.13360v1#page=8,正式网站页面通过核验
-arXiv,2612.22134v1,从猪肾到人肾：肾小管分割怎样多出假对象,直达原图或 PDF 页码,0,0,0,3,0,尚无可完整转载且与图注对应的图片,https://cell-ai-research.pages.dev/explainers/2612.22134v1,https://arxiv.org/abs/2612.22134v1,2612.22134v1,,完成,6,3,"F5（原文定位链接，PDF 第 17 页）：比较人肾PAS图中nnU-Net与LoRA SAM-3输出在间质假对象和标注小管边界上的差别。
+arXiv,2612.13360v1,环境记录助手照见门诊文书里的隐形工作，十八周八千八百一十八次问诊里多位医生缩小使用或停用,直达原图或 PDF 页码,0,0,0,1,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2612.13360,https://arxiv.org/abs/2612.13360,2612.13360v1,,完成,1,1,F1（原文定位链接，PDF 第 8 页）：比较空白门诊记录的系统写入部分与必须从医院主列表选取的诊断、医嘱栏目，留意右下方麦克风控件,https://arxiv.org/pdf/2612.13360v1#page=8,正式网站页面通过核验
+arXiv,2612.22134v1,从猪肾到人肾：肾小管分割怎样多出假对象,直达原图或 PDF 页码,0,0,0,3,0,图号、版本或说明未能通过核查,https://cell-ai-research.pages.dev/explainers/2612.22134v1,https://arxiv.org/abs/2612.22134v1,2612.22134v1,,完成,6,3,"F5（原文定位链接，PDF 第 17 页）：比较人肾PAS图中nnU-Net与LoRA SAM-3输出在间质假对象和标注小管边界上的差别。
 F6（原文定位链接，PDF 第 19 页）：比较人肾活检图中nnU-Net与LoRA SAM-3的像素重叠和实例识别，关注对象层面的差距。
 F7（原文定位链接，PDF 第 21 页）：比较nnU-Net与LoRA SAM-3在人肾图中的部分重叠、零重叠假对象和面积筛选后的计数变化。","https://arxiv.org/pdf/2612.22134v1#page=17
 https://arxiv.org/pdf/2612.22134v1#page=19
