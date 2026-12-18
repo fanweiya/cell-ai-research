@@ -265,5 +265,10 @@ def build(papers: list[dict] | None = None, arxiv_html_status: dict[str, bool] |
 if __name__ == "__main__":
     if sys.argv[1:] == ["--fulltext"]:
         sys.stdout.write(with_fulltext_link(sys.stdin.read(), cached_availability()))
+    elif len(sys.argv) == 4 and sys.argv[1] == '--fulltext' and sys.argv[3] in ('--site', '--standalone'):
+        from tools.paper_plates import annotate
+
+        page = annotate(sys.stdin.read(), ROOT, sys.argv[2], standalone=sys.argv[3] == '--standalone')
+        sys.stdout.write(with_fulltext_link(page, cached_availability()))
     else:
         sys.exit(build())

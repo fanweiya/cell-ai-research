@@ -28,7 +28,8 @@ export function prepareReading(source, root, standalone) {
 }
 
 function enableLesson() {
-  for (const image of document.querySelectorAll('figure[data-original] img')) {
+  for (const image of document.querySelectorAll('figure[data-original] img, aside[data-paper-preview] img')) {
+    const label = image.closest('[data-preview-kind="page"]') ? '高清图页' : '高清原图';
     const trigger = image.closest('a') ?? document.createElement('button');
     if (trigger.tagName === 'BUTTON') {
       trigger.type = 'button';
@@ -36,15 +37,15 @@ function enableLesson() {
       trigger.append(image);
     }
     trigger.className = 'original-zoom';
-    trigger.title = '查看高清原图';
+    trigger.title = `查看${label}`;
     trigger.setAttribute('aria-haspopup', 'dialog');
-    trigger.setAttribute('aria-label', `查看高清原图：${image.alt}`);
+    trigger.setAttribute('aria-label', `查看${label}：${image.alt}`);
     trigger.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const viewer = document.createElement('dialog');
       viewer.className = 'original-view';
-      viewer.setAttribute('aria-label', '高清原图');
+      viewer.setAttribute('aria-label', label);
       const bar = document.createElement('form');
       bar.method = 'dialog';
       const close = document.createElement('button');
@@ -163,6 +164,11 @@ export async function verifyReading(file, root, standalone) {
     await page.goto(pathToFileURL(file).href);
     await page.evaluate(async () => {
       await Promise.all(Array.from(document.images, img => img.decode()));
+      const images = document.querySelectorAll('figure[data-original] img, aside[data-paper-preview] img');
+      const controls = document.querySelectorAll('figure[data-original] .original-zoom, aside[data-paper-preview] .original-zoom');
+      if (images.length !== controls.length || Array.from(images).some((img, i) => img.closest('.original-zoom') !== controls[i])) {
+        throw new Error('论文图片与放大入口不匹配');
+      }
       if (document.querySelector('[data-tex]:not(:has(math))')) throw new Error('数学公式没有正常显示');
       if (!document.querySelector('figure[data-compare] .compare-controls button')) throw new Error('实验对照缺少按钮');
       if (!document.querySelector('.replay-controls button')) throw new Error('案例回放缺少按钮');
@@ -174,7 +180,7 @@ export async function verifyReading(file, root, standalone) {
     });
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: 880 });
-      for (const zoom of await page.locator('figure[data-original] .original-zoom').all()) {
+      for (const zoom of await page.locator('figure[data-original] .original-zoom, aside[data-paper-preview] .original-zoom').all()) {
         await zoom.click();
         const viewer = page.locator('dialog.original-view[open]');
         const full = viewer.locator('img');

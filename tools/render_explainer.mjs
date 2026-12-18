@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,8 @@ const [source, option, output, mode] = process.argv.slice(2);
 if (!source || option !== '-o' || !output || process.argv.length > 6 || (mode && mode !== '--standalone') || resolve(source) === resolve(output)) {
   throw new Error('用法：node tools/render_explainer.mjs <源文件> -o <成品文件> [--standalone]');
 }
-const reading = prepareReading(await readFile(source, 'utf8'), root, mode === '--standalone');
+const raw = await readFile(source, 'utf8');
+const reading = prepareReading(raw, root, mode === '--standalone');
 const result = renderPage(prepareDiagrams(reading.source), { root, models: false });
 if (!result.kit) throw new Error('✗ 页面缺少 data-ve-kit');
 for (const warning of result.warnings) console.log(`⚠ ${warning}`);
@@ -31,7 +32,8 @@ if (result.errors.length) {
     const html = prepareRenderedHtml(result.html);
     const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
     delete env.PYTHONPATH;
-    const page = execFileSync(env.CELL_AI_PYTHON || 'python3', ['-m', 'tools.build_explainer_index', '--fulltext'], {
+    const args = ['-m', 'tools.build_explainer_index', '--fulltext', createHash('sha256').update(raw).digest('hex'), mode ?? '--site'];
+    const page = execFileSync(env.CELL_AI_PYTHON || 'python3', args, {
       cwd: root, env, input: reading.hybrid ? finishReading(html) : html, maxBuffer: 64 * 1024 * 1024,
     });
     await writeFile(draft, page, { flag: 'wx' });

@@ -14,7 +14,7 @@ from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools import nature_figures  # noqa: E402
+from tools import nature_figures, pmc_figures  # noqa: E402
 from tools.publications import page_key, publication_links  # noqa: E402
 
 STORE = ROOT / 'data' / 'explainers' / 'evidence'
@@ -129,7 +129,8 @@ def header_key(doc, *, rendered=False) -> str:
 
 
 def publication_entries(pid: str, proof: dict, *, fetch=False) -> dict:
-    figures = nature_figures.load(pid, proof, STORE, ROOT / 'data' / 'figures' / 'originals', fetch=fetch)
+    provider = pmc_figures if pmc_figures.article_id(proof) else nature_figures
+    figures = provider.load(pid, proof, STORE, ROOT / 'data' / 'figures' / 'originals', fetch=fetch)
     return {**proof['entries'], **figures}
 
 

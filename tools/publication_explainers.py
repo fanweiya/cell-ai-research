@@ -53,7 +53,7 @@ def inventory(papers):
     for key, paper in papers.items():
         page = agent.B.EXPLAINERS / f'{key}.html'
         if page.is_file() and key in manifest['entries'] and key not in manifest['failures']:
-            state = 'done'
+            state = 'needs_figures' if key.startswith('doi-') and agent.F.needs_figure_repair(key, page) else 'done'
         elif not key.startswith('doi-'):
             state = 'arxiv_pending'
         elif (paper_evidence.STORE / f'{key}.json').is_file():
@@ -243,6 +243,10 @@ def run(args):
         if STATUS.exists():
             print('最近一次调度', agent.B.load_json(STATUS)['counts'])
         print('按成品与原文核对', len(states), counts(states))
+        pages = [agent.B.EXPLAINERS / f'{key}.html' for key, row in states.items()
+                 if row['status'] in ('done', 'needs_figures')]
+        missing = sum(not agent.F.has_figure_section(page.read_text(encoding='utf-8')) for page in pages)
+        print(f'应用论文成品 {len(pages)} 篇，未嵌入论文图片 {missing} 篇')
         return 0
     if args.expect and len(states) != args.expect:
         raise ValueError(f'题录数量不符：{len(states)}')

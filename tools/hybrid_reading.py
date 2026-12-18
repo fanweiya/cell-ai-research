@@ -10,6 +10,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 from tools import paper_evidence as evidence
+from tools.add_paper_figures import minimum_originals
 
 NUMBER = re.compile(r'[-+−]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*%?')
 METRIC = re.compile(
@@ -166,7 +167,7 @@ def source_label(key):
 def add_figures(doc, pid, entries, standalone):
     figures = doc.select('figure[data-original]')
     available = {k for k, v in entries.items() if 'image' in v}
-    minimum = min(len(available), 4 if pid.startswith('doi-') else 1)
+    minimum = minimum_originals(pid, len(available))
     require(len({f['data-original'] for f in figures}) == len(figures), '同一张论文原图只能引用一次')
     require(len(figures) >= minimum, f'请在相关论点旁引用至少 {minimum} 张不同的可用原图')
     for fig in figures:

@@ -17149,5 +17149,494 @@
     "confidence": 0.76,
     "version": 3,
     "generated_at": "2026-12-16T10:07:13.454548"
+  },
+  "2612.23905v1": {
+    "summary": "该仓库是一个基于 SR-CACO-2 数据集的显微镜超分辨率与经典图像恢复先验（Wiener、Richardson–Lucy、BM3D/NLM）结合 SRCNN、EDSR、RCAN、DRLN、SRGAN 的研究性实现，包含模型定义、训练/评估脚本、工具模块和大量结果图像。从文件结构与可见源码看，它已有可用的 PyTorch 实现骨架与训练/推理流程，但 README 所宣称的完整实验、数据路径、配置和复现条件在远程静态证据中无法充分验证；因此可判定为 implementation，但不是已证明可开箱复现的研究代码。",
+    "repository_kind": "implementation",
+    "architecture": "整体是 PyTorch 驱动的单/多通道超分辨率研究框架：模型层提供 SRCNN、带可学习/固定 PSF 的 SRCNN 变体、带 RL/Wiener 后处理的 EDSR 变体、RCAN、DRLN 和 SRGAN 生成器/判别器；数据层读取 CSV 索引并生成 lr/hr 批次，训练/验证/测试流程在 utils/train_model.py 中按 model_type（pre/post）处理输入，经模型前向、像素损失、PSNR/SSIM 评估和日志/检查点保存；经典恢复先验通过 utils/preprocessing.py 的 wiener_filter、richardson_lucy_deconv、apply_bm3d、apply_nlm 等函数或模型内置 Wiener/RL 层注入。main.ipynb 展示了从 CSV、PSF 构造、配置命名空间、模型选择、训练/验证到可视化的典型流程，但未展示完整执行结果。",
+    "call_chain": "main.ipynb（或 train.py 入口）→ utils/dataset.get_dataloader 读取 data/caco2/caco2/caco2_patches.csv 并生成 lr/hr 批次 → utils/preprocessing 经典恢复或模型内置 Wiener/RL 层 → models/select_model.get_model 按 model_name/arch 实例化 SRCNN、EDSR、RCAN、DRLN、SRGAN → utils/train_model.train/validate/test 执行前向、损失、混合精度、指标与日志 → utils/visualizations 与 utils/image_assessment/image_quality_assessment 做可视化/PSNR/SSIM；train.py 中另有被注释的 GAN 训练骨架和 validate 辅助函数。",
+    "core_modules": [
+      {
+        "name": "models/select_model.py",
+        "role": "按模型名称和 arch 选择/实例化模型，并处理 RCAN 的 EMA 包装",
+        "evidence": "models/select_model.py:get_model"
+      },
+      {
+        "name": "models/model_srcnn.py",
+        "role": "SRCNN 基础模型、可学习 PSF 变体和 RL 变体",
+        "evidence": "models/model_srcnn.py:SRCNN, SRCNNwithPSF, SRCNNwithRL"
+      },
+      {
+        "name": "models/model_edsr.py",
+        "role": "EDSR 基础模型及 EDSRwithRL/EDSRwithWiener 变体，含 WienerFilterLayer 与 RLDeconvLayer",
+        "evidence": "models/model_edsr.py:EDSR, EDSRwithRL, EDSRwithWiener, WienerFilterLayer, RLDeconvLayer"
+      },
+      {
+        "name": "models/model_rcan.py",
+        "role": "RCAN 超分辨率模型及通道注意力/残差组/上采样块",
+        "evidence": "models/model_rcan.py:RCAN, rcan_x2/x3/x4/x8"
+      },
+      {
+        "name": "models/model_drln.py",
+        "role": "DRLN 密集残差拉普拉斯注意网络",
+        "evidence": "models/model_drln.py:DRLN, ResidualBlock, LaplacianAttentionLayer"
+      },
+      {
+        "name": "models/model_srgan.py",
+        "role": "SRGAN 生成器与判别器及 build_srgan",
+        "evidence": "models/model_srgan.py:Generator, Discriminator, build_srgan"
+      },
+      {
+        "name": "utils/train_model.py",
+        "role": "训练、验证、测试循环，支持 pre/post 模型类型、混合精度和 PSNR/SSIM 评估",
+        "evidence": "utils/train_model.py:train, validate, test"
+      },
+      {
+        "name": "utils/dataset.py",
+        "role": "数据加载/批次生成（具体实现未在摘录中完整展示）",
+        "evidence": "utils/dataset.py:get_dataloader"
+      },
+      {
+        "name": "utils/preprocessing.py",
+        "role": "经典 Wiener、Richardson–Lucy、BM3D、NLM 等预处理/恢复函数（具体实现未在摘录中完整展示）",
+        "evidence": "utils/preprocessing.py:wiener_filter, richardson_lucy_deconv, apply_bm3d, apply_nlm"
+      },
+      {
+        "name": "utils/image_assessment.py / utils/image_quality_assessment.py",
+        "role": "PSNR/SSIM 指标与评估工具（具体实现未在摘录中完整展示）",
+        "evidence": "utils/image_assessment.py:psnr, ssim; utils/image_quality_assessment.py:PSNR, SSIM"
+      },
+      {
+        "name": "train.py",
+        "role": "顶层训练入口/辅助定义，含被注释的 GAN 训练流程和 validate 辅助函数",
+        "evidence": "train.py:define_optimizer, validate"
+      },
+      {
+        "name": "main.ipynb",
+        "role": "研究型交互式流程：数据读取、PSF/先验配置、模型配置、训练/评估与可视化",
+        "evidence": "main.ipynb:cells 含 pd.read_csv、SimpleNamespace 配置、get_model、train/validate 调用"
+      }
+    ],
+    "dependencies": [
+      "Python/PyTorch（源码大量使用 torch、torch.nn、torch.optim、torch.cuda/amp、torch.fft）",
+      "numpy、scipy（源码使用 scipy.ndimage.gaussian_filter、scipy.signal.windows.gaussian）",
+      "pandas、matplotlib、tqdm、torchvision（main.ipynb 与 train.py 引用）",
+      "可能依赖 bm3d 等外部库（main.ipynb 调用 apply_bm3d，但具体实现/依赖未在摘录中完整展示）",
+      "数据要求：data/caco2/caco2/caco2_patches.csv 及对应 lr/hr 图像/目录；README 或 notebook 中出现的本地数据路径未在远程证据中确认存在",
+      "GPU/混合精度：代码默认使用 CUDA/amp，但可回退 CPU；具体硬件与显存需求无法确认"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径应为：准备 Python 环境与 PyTorch 等依赖、放置 data/caco2/caco2/caco2_patches.csv 及对应图像、确认 utils/dataset.py 能解析该 CSV 与 lr/hr 路径、运行 main.ipynb 或 train.py 配置对应 model_name/arch/upscale_factor/device/batch_size。但当前证据不能确认数据文件、完整配置、依赖版本、检查点是否可用；train.py 的 GAN 训练主体被注释，SRGAN 构建函数存在未定义变量 upscale_factor 的疑点，且多个关键工具函数实现未在摘录中展示，因此不能视为可直接复现。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "models/model_srgan.py 的 build_srgan 引用未定义变量 upscale_factor，调用时可能引发 NameError；且 Generator 固定输入 3 通道，与仓库单通道显微镜数据可能不匹配。",
+        "evidence": [
+          "models/model_srgan.py:build_srgan",
+          "models/model_srgan.py:Generator"
+        ],
+        "impact": "SRGAN 构建/训练可能直接失败或无法处理单通道输入；影响该分支的可用性。",
+        "confidence": 0.9
+      },
+      {
+        "severity": "high",
+        "finding": "train.py 中完整 GAN 训练循环被注释，仅保留 define_optimizer 和 validate 辅助函数；若以 train.py 作为 SRGAN 训练入口，缺少可执行的主训练流程。",
+        "evidence": [
+          "train.py:train_model（注释）",
+          "train.py:validate"
+        ],
+        "impact": "SRGAN/对抗训练无法通过 train.py 直接复现；需使用其他入口或补充代码。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "medium",
+        "finding": "models/select_model.py 对 RCAN 返回元组 (sr_model, ema_sr_model)，而对其他模型返回单模型；调用方需区分返回类型，否则可能导致解包/设备/EMA 逻辑不一致。",
+        "evidence": [
+          "models/select_model.py:get_model",
+          "models/select_model.py:rcan 分支"
+        ],
+        "impact": "统一模型加载/训练接口可能在 RCAN 分支出现调用错误或行为差异。",
+        "confidence": 0.75
+      },
+      {
+        "severity": "medium",
+        "finding": "models/model_edsr.py 中 EDSRBase.forward_backbone 使用 in-place 操作 x.sub_(self.mean...).mul_(255.)，且 EDSR._forward_impl 也使用 x.sub_(self.mean).mul_(255.)；若输入张量被复用或需要梯度/原始值，可能造成意外修改。",
+        "evidence": [
+          "models/model_edsr.py:EDSRBase.forward_backbone",
+          "models/model_edsr.py:EDSR._forward_impl"
+        ],
+        "impact": "输入张量被原地修改，可能影响数据重用、调试或混合精度/脚本化行为；具体运行影响需执行确认。",
+        "confidence": 0.7
+      },
+      {
+        "severity": "medium",
+        "finding": "models/model_edsr.py 的 WienerFilterLayer 使用 F.pad(psf, pad) 且 pad 计算为 (0, W - kernel_size, 0, H - kernel_size)；当输入尺寸小于核尺寸或与核尺寸关系不符时，填充可能为负/无效，导致 Wiener 滤波失败或形状错误。",
+        "evidence": [
+          "models/model_edsr.py:WienerFilterLayer.forward"
+        ],
+        "impact": "EDSRwithWiener 在小图像或特定尺寸下可能报错或产生非预期滤波；需结合实际输入尺寸确认。",
+        "confidence": 0.65
+      },
+      {
+        "severity": "low",
+        "finding": "main.ipynb 中多个配置使用 device=torch.device(\"cuda\", 0) 或 CUDA 判断，若无 GPU 会失败；部分实验配置使用 rl_iters=12，而模型默认/其他配置使用 5，需明确实验差异。",
+        "evidence": [
+          "main.ipynb:edsr_config",
+          "main.ipynb:srcnn_config"
+        ],
+        "impact": "无 GPU 环境无法按 notebook 直接运行；不同 rl_iters 可能导致结果不可直接比较。",
+        "confidence": 0.8
+      }
+    ],
+    "static_limitations": [
+      "未执行任何代码，无法确认训练/推理是否成功、损失是否收敛、PSNR/SSIM 是否合理或论文结果是否可复现。",
+      "远程读取存在 SSL 错误，部分文件（如 LICENSE、utils/logger.py、utils/dataset.py、utils/trad_tech.py、utils/preprocessing.py、utils/visualizations.py、utils/image_assessment.py、utils/image_quality_assessment.py）的完整内容未能可靠获取；因此这些模块的具体实现、依赖和边界条件可能未被完整审查。",
+      "main.ipynb 证据被大量省略，无法确认全部单元格、输出、配置完整性及是否实际运行过。",
+      "无法确认数据文件 data/caco2/caco2/caco2_patches.csv 及其图像是否存在、CSV 列名/路径是否与 utils/dataset.py 匹配。",
+      "无法确认依赖版本、GPU 兼容性、混合精度行为、检查点格式与加载逻辑。",
+      "无法确认 BM3D/NLM 等外部库的安装要求和实际调用参数是否与数据范围/归一化匹配。"
+    ],
+    "confidence": 0.72,
+    "version": 3,
+    "generated_at": "2026-12-16T16:36:09.557969"
+  },
+  "2612.23156v1": {
+    "summary": "FRECKLE 是一个面向 H&E 切片基因表达预测的官方实现仓库，包含模型、特征提取、训练/评估/汇总脚本和初始化种子配置，代码量较小且结构清晰。从源码看，它是可运行的训练与推理实现（需外部数据、UNI2-h 权重和 GPU），但未见测试文件，静态证据不能证明运行成功或论文结果可复现。",
+    "repository_kind": "implementation",
+    "architecture": "数据流为：读取公开 benchmark 的 barcode/features/tissue_positions/counts_spcs_to_8n，按 8 折 KFold 划分 train/held；读取已由 extract_features.py 生成的 UNI2-h CLS 与四个 8×8 区域均值特征（1536 维），并计算 array_rc 坐标距离；Regions 将 CLS 与区域特征拼接为 1536 维 spot 表示，6 层 Context 做距离偏置的 8 头注意力与 FFN，随后 head 输出 250 基因预测。训练使用 MSE 作为主损失，并对训练 spot 的表达相关性构造目标，通过受限辅助梯度更新 reader 的两个 projection 权重；评估在 held-out 滑块上计算 MSE/MAE/GenePCC，汇总 8 折均值。",
+    "call_chain": "main.py（train/evaluate/summarize）→ engine/trainer.py（train/evaluate/summarize）→ utils/data_loader.py（load_bank/make_loaders）→ data.py（read_slide/load_features/fold_split）→ model/freckle.py（FRECKLE/Regions/Context/spatial_distances）→ engine/objective.py（relation_target/relation_loss/training_step/protected_gradients）→ 输出 selected.pt、predictions.npz、metrics.json；extract_features.py 独立生成 features 目录，scripts/run_benchmark.sh 循环调用 main.py。",
+    "core_modules": [
+      {
+        "name": "FRECKLE",
+        "role": "定义模型前向：Regions 编码、Context 注意力/FFN、head 预测，并返回 h0 供关系损失使用",
+        "evidence": "model/freckle.py:FRECKLE.forward"
+      },
+      {
+        "name": "Regions",
+        "role": "将 CLS 与四区域特征投影为 192 维 slot 组合，再展平为 1536 维输入；支持最后不满 64 行的分块",
+        "evidence": "model/freckle.py:Regions.forward"
+      },
+      {
+        "name": "Context",
+        "role": "8 头注意力，结合距离缩放、残差、LayerNorm、GELU FFN 与 dropout",
+        "evidence": "model/freckle.py:Context.forward"
+      },
+      {
+        "name": "spatial_distances",
+        "role": "计算 spot 坐标的成对欧氏距离",
+        "evidence": "model/freckle.py:spatial_distances"
+      },
+      {
+        "name": "data.py",
+        "role": "定义数据集目录/滑块数、读取 barcode/features/positions/目标、校验基因面板与 spot 一致性、生成稳定 spot ID、KFold 划分、校验特征 manifest 与 checksum",
+        "evidence": "data.py:read_slide/load_features/fold_split/slide_names"
+      },
+      {
+        "name": "extract_features.py",
+        "role": "使用固定 UNI2-h 权重提取 CLS 与四区域均值，校验权重 SHA-256、图像窗口、输出形状与 manifest，支持滑块子集与并发锁",
+        "evidence": "extract_features.py:encoder/extract/main"
+      },
+      {
+        "name": "engine/trainer.py",
+        "role": "单 fold 训练/恢复、held-out 选择、保存 selected.pt、评估并写 predictions/metrics，汇总 8 折",
+        "evidence": "engine/trainer.py:train/evaluate/summarize/benchmark"
+      },
+      {
+        "name": "engine/objective.py",
+        "role": "构造表达相关性目标、计算 KL 关系损失、受限辅助梯度更新、权重调度与单步训练",
+        "evidence": "engine/objective.py:relation_target/relation_loss/protected_gradients/training_step"
+      },
+      {
+        "name": "utils/data_loader.py",
+        "role": "加载 fold 的 bank、检查基因面板一致性、构造 train/held DataLoader 与随机状态信息",
+        "evidence": "utils/data_loader.py:load_bank/make_loaders"
+      },
+      {
+        "name": "utils/provenance.py",
+        "role": "计算源码身份并校验 checkpoint 兼容性，允许显式列出的布局迁移",
+        "evidence": "utils/provenance.py:source_identity/compatible_identity"
+      },
+      {
+        "name": "scripts/run_benchmark.sh",
+        "role": "按数据集/折循环训练或评估，并在评估后调用 summarize",
+        "evidence": "scripts/run_benchmark.sh:main logic"
+      }
+    ],
+    "dependencies": [
+      "Python 3.10、Linux、CUDA 兼容 NVIDIA GPU（README 参考 PyTorch 2.7.1/CUDA 11.8/A100 80GB）",
+      "torch==2.7.1+cu118、torchvision==0.22.1+cu118、numpy==2.2.5、scikit-learn==1.7.0、Pillow==11.3.0、timm==0.9.16、huggingface-hub==0.26.2、accelerate==1.8.1",
+      "timm 模型 vit_giant_patch14_224（UNI2-h 架构参数）",
+      "公开 benchmark 数据（stnet/her2st/skin，含 barcodes、features、tissue_positions、counts_spcs_to_8n、wsi jpg）",
+      "授权获取的 UNI2-h pytorch_model.bin，需匹配文档化 SHA-256",
+      "Bash 环境用于 scripts/run_benchmark.sh"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径：按 README 安装依赖并准备数据/UNI2-h 权重；运行 extract_features.py 生成 features；对单 fold 运行 main.py train，再 evaluate 指定 selected.pt；完整基准可用 scripts/run_benchmark.sh train/evaluate 后 summarize。源码包含完整训练/评估/特征提取路径，但 README 引用的外部数据与受限 UNI2-h 权重是主要阻碍；未执行代码，无法确认环境、数据格式、checkpoint 兼容迁移和数值结果。",
+    "issues": [
+      {
+        "severity": "high",
+        "finding": "extract_features.py 硬编码 UNI2-h 权重 SHA-256，并在加载前校验；若权重文件与文档化 revision 不一致会直接失败。",
+        "evidence": [
+          "extract_features.py:WEIGHTS_SHA256",
+          "extract_features.py:encoder"
+        ],
+        "impact": "复现时需精确匹配授权权重；权重来源或哈希不符会阻断特征提取。",
+        "confidence": 0.99
+      },
+      {
+        "severity": "high",
+        "finding": "FRECKLE 初始化通过手动重放随机数生成顺序并只保留部分模块，依赖 configs/initialization.json 的种子；若初始化顺序或模块注册顺序变化，可能导致与训练时不一致。",
+        "evidence": [
+          "model/freckle.py:FRECKLE.__init__",
+          "model/freckle.py:Regions.__init__",
+          "configs/initialization.json"
+        ],
+        "impact": "影响可复现性与 checkpoint 兼容性；源码显示有意设计，但未执行验证。",
+        "confidence": 0.75
+      },
+      {
+        "severity": "low",
+        "finding": "data.py 的 read_slide 要求 barcode、features、tissue_positions 与 counts_spcs_to_8n 的 spot 记录严格一致，并强制 250 基因面板；数据格式偏差会导致加载失败。",
+        "evidence": [
+          "data.py:read_slide",
+          "data.py:load_features"
+        ],
+        "impact": "对非标准 benchmark 导出不够灵活；需数据与代码格式完全匹配。",
+        "confidence": 0.95
+      }
+    ],
+    "static_limitations": [
+      "仅远程静态检查，未克隆、未执行代码，无法确认训练/评估/特征提取能否实际运行。",
+      "未验证 README 所称的 24 折、72 个未四舍五入折分数、逐元素预测匹配或 A100 复现结果。",
+      "engine/trainer.py 的 train 函数部分代码在摘录中省略，无法确认完整恢复、选择与保存流程。",
+      "未检查外部 benchmark 数据实际格式、UNI2-h 权重可用性、GPU 兼容性与显存需求。",
+      "未评估模型在其他数据/设备/批次大小下的行为，也未进行性能或显存测量。"
+    ],
+    "confidence": 0.88,
+    "version": 3,
+    "generated_at": "2026-12-16T16:36:26.537506"
+  },
+  "2612.23222v1": {
+    "summary": "MinuNet 是基于 nnU-Net v2 的 3D 医学图像分割网络研究分支，使用深度可分离倒瓶颈块和跨步 stem 降低体积图像处理成本，配套自定义规划器（联合选择目标间距与 stem 步幅）和 AdamW 训练器。仓库包含 249 个代码文件、完整架构实现、规划器、训练器变体、数据集转换脚本和单元测试，属于完整实现。项目曾以 MobileUNet 命名，当前通过迁移工具完成重命名。",
+    "repository_kind": "implementation",
+    "architecture": "MinuNet 在 nnU-Net v2 框架上叠加自定义网络架构和规划逻辑。核心架构位于 nnunetv2/network_architecture/ 目录，包含 minunet.py（主网络）、moe.py（混合专家模块）、uib.py（倒瓶颈块）、nd.py（N维操作）、common.py（公共组件）和 types.py（类型定义）。规划器 minunet_planner.py 继承 nnU-Net 规划器体系，联合决定目标间距和 stem 步幅以处理各向异性。训练器 nnUNetTrainerAdamW 提供线性 warmup + 余弦衰减调度。数据管线使用共享内存批量增强器（SharedBatchAugmenter）实现 CPU 到 GPU 的高效传输，并通过 fast_cpu.py 替换 batchgeneratorsv2 的 CPU 变换为数值等价的快速实现。推理沿用 nnU-Net 滑动窗口预测和测试时增强。",
+    "call_chain": "CLI 入口（uv run train/predict/benchmark）→ run_training.py 加载 plans 和配置 → MinuNetPlanner 生成 MinuNetPlans.json（含 spacing、stem strides、patch_size_multiplier、channels）→ 标准 nnU-Net 预处理 → SharedBatchAugmenter 数据加载与增强 → nnUNetTrainerAdamW 构建 MinuNet 网络并训练 → 滑动窗口推理 → export_prediction 输出分割结果",
+    "core_modules": [
+      {
+        "name": "MinuNet 网络架构",
+        "role": "深度可分离倒瓶颈块 + 跨步 stem 的 3D 分割网络，支持静态和动态卷积变体",
+        "evidence": "nnunetv2/network_architecture/minunet.py"
+      },
+      {
+        "name": "混合专家模块",
+        "role": "MoE 层和路由机制，用于消融实验",
+        "evidence": "nnunetv2/network_architecture/moe.py"
+      },
+      {
+        "name": "倒瓶颈块",
+        "role": "UIB（Unified Inverted Bottleneck）基本构建单元",
+        "evidence": "nnunetv2/network_architecture/uib.py"
+      },
+      {
+        "name": "MinuNet 规划器",
+        "role": "联合选择目标间距与 stem 步幅，生成含预设配置的 plans",
+        "evidence": "nnunetv2/experiment_planning/experiment_planners/minunet_planner.py"
+      },
+      {
+        "name": "AdamW 训练器",
+        "role": "线性 warmup + 余弦衰减学习率调度的训练变体",
+        "evidence": "nnunetv2/training/nnUNetTrainer/variants/optimizer/nnUNetTrainerAdamW.py"
+      },
+      {
+        "name": "共享内存批量增强器",
+        "role": "通过共享内存池实现多进程数据增强到 GPU 的零拷贝传输",
+        "evidence": "nnunetv2/training/dataloading/shared_batch_augmenter.py:SharedBatchAugmenter"
+      },
+      {
+        "name": "快速 CPU 变换替换",
+        "role": "将 batchgeneratorsv2 的模糊和区域转换替换为数值等价的快速实现",
+        "evidence": "nnunetv2/training/data_augmentation/custom_transforms/fast_cpu.py:replace_cpu_transforms"
+      },
+      {
+        "name": "迁移工具",
+        "role": "将旧 MobileUNet 命名（plans、目录、checkpoint 内嵌名称）迁移为 MinuNet",
+        "evidence": "nnunetv2/run/migrate_minunet.py:main"
+      },
+      {
+        "name": "百分位指纹提取器",
+        "role": "提取 spacing_percentiles 字段供 MinuNetPlanner 使用",
+        "evidence": "nnunetv2/experiment_planning/dataset_fingerprint/percentile_fingerprint_extractor.py"
+      }
+    ],
+    "dependencies": [
+      "Python 3.12",
+      "PyTorch（CUDA 13.0 wheels）",
+      "batchgenerators / batchgeneratorsv2（数据增强）",
+      "nibabel（NIfTI 读写）",
+      "numpy",
+      "uv 包管理器",
+      "NVIDIA GPU（训练和 benchmark 需要）",
+      "nnU-Net v2 框架（继承的预处理、推理、规划基础设施）"
+    ],
+    "reproduction_readiness": "needs_fixes",
+    "reproduction_notes": "最短路径：uv sync --extra dev → 设置 nnUNet_raw/preprocessed/results 环境变量 → extract_fingerprint -fpe PercentileFingerprintExtractor → plan_experiment -pl MinuNetPlanner → preprocess → train -tr nnUNetTrainerAdamW。阻碍：(1) CUDA 13.0 要求极新，多数现有环境不满足；(2) 需要 uv 而非传统 pip/conda 工作流；(3) 旧结果需先运行 migrate_minunet 迁移工具；(4) 论文实验使用 KiTSPlanner/AMOSPlanner/BraTSPlanner 等数据集特定规划器，需确认这些类在 minunet_planner.py 中是否完整实现。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "CI 工作流 run_tests_nnunet.yml 仅运行集成推理测试（run_nnunet_inference.py），未运行 README 中提到的 pytest 单元测试套件",
+        "evidence": [
+          ".github/workflows/run_tests_nnunet.yml:run_nnunet_inference.py",
+          "readme.md:uv run pytest nnunetv2/tests"
+        ],
+        "impact": "test_fast_data_pipeline.py、test_migrate_minunet.py 等关键单元测试不在 CI 中自动执行，回归风险由人工承担",
+        "confidence": 0.85
+      },
+      {
+        "severity": "low",
+        "finding": "迁移工具 test_migrate_minunet.py 中 fixture 引用 nnunetv2.network_architecture.mobile_unet.MobileUNet，但当前 tree 中无 mobile_unet.py 文件",
+        "evidence": [
+          "nnunetv2/tests/test_migrate_minunet.py:fixture_tree 中 plans 引用 mobile_unet.MobileUNet",
+          "tree 中 nnunetv2/network_architecture/ 无 mobile_unet.py"
+        ],
+        "impact": "迁移工具处理旧 checkpoint 时，若 plans 中 network_class_name 指向已删除的 mobile_unet 模块，加载旧 checkpoint 可能失败（除非迁移工具在加载前已重写 plans）",
+        "confidence": 0.7
+      }
+    ],
+    "static_limitations": [
+      "未执行代码，无法确认 MinuNet 前向传播的数值正确性",
+      "未查看 minunet.py 和 moe.py 源码内容，无法确认架构细节（通道数、层数、动态卷积实现）",
+      "未查看 minunet_planner.py 源码，无法确认 KiTSPlanner/AMOSPlanner/BraTSPlanner 是否完整实现",
+      "未执行测试，无法确认 test_fast_data_pipeline.py 中的数值等价性断言在当前依赖版本下是否通过",
+      "CUDA 13.0 兼容性无法静态验证",
+      "论文结果复现需要特定数据集和硬件，静态分析无法评估"
+    ],
+    "confidence": 0.72,
+    "version": 3,
+    "generated_at": "2026-12-16T16:36:34.063072"
+  },
+  "2612.26863v1": {
+    "summary": "COSDD 是一个面向显微/扫描成像中行（或列、Z轴）相关及信号依赖噪声的无监督去噪工具库，采用 Python 与 PyTorch Lightning 实现，支持 1D/2D/3D TIFF 数据。仓库包含完整的包配置（pyproject.toml）、数据管线、模型装配与训练/推理 CLI 入口（cosdd-train、cosdd-predict）、示例配置/Notebook 以及 pytest 单元测试，属于完整实现仓库（implementation）。核心模型类（Hub、LadderVAE、PixelCNN、SDecoder、UNet）的内部前向与损失计算文件未在本次源码摘录中展开，其内部数学细节仅通过装配代码、grep 片段与测试接口间接印证，无法完全静态核验。",
+    "repository_kind": "implementation",
+    "architecture": "系统以 PyTorch Lightning 的 Hub 为核心编排四个子网络（由 get_models 依据 YAML 配置与通道数构造）：LadderVAE（层级隐变量网络，根据 crop-size 与 number-layers 自动计算各层空间下采样开关 downsampling）、PixelCNN（自回归噪声解码器，支持高斯混合或离散化 Logistic 分布 DiscreteLogistic，依据 noise-direction 建模方向相关噪声，代码中硬编码 kernel_size=5、n_filters=64、n_layers=4）、SDecoder（信号解码器）以及可选的直推去噪器 UNet（当 train-parameters: use-direct-denoiser 为 true 时启用，使用 MSE 或 L1 损失）。数据流方面，ImageDirectory 解析轴语义（S/C/T/Z/Y/X），按会话目录惰性 memmap 读取（压缩 TIFF 回退为全量 imread）或预加载到内存，并在各数据目录缓存 mean_std.pt 与 raw_min_max.pt 统计量以进行全局归一化与离散值域边界计算；训练通过 WarmupAwareEarlyStopping 与多优化器调度器训练 Hub 并保存权重，推理支持整图或基于 TileDataset 与 edge_aware_weight 线性边缘融合的分块（tiled）预测。",
+    "call_chain": "训练链路：cosdd-train (src/cosdd/training.py:main) → 检查 CUDA 可用性并加载 YAML 配置（utils.get_defaults）→ resolve_data_directories 解析会话目录 → DataModule.setup('fit') 初始化 ImageDirectory/ImageDataset 并计算全局均值/方差及可选离散 min/max → get_models 构造 LadderVAE、PixelCNN、SDecoder、可选 UNet → 实例化 Hub 并通过 pl.Trainer(accelerator='gpu') 执行训练 → 保存 checkpoints/<model-name>/final_model.ckpt 与 training-config.yaml。推理链路：cosdd-predict (src/cosdd/prediction.py:main) → 逐文件加载 TIFF（utils.load_files）与可选百分位裁剪（clip_outliers）→ load_predict_model 恢复 Hub checkpoint → 若设置 patch-size 则在单卡 GPU 上调用 predict_tiled（TileDataset + edge_aware_weight 加权拼接），否则调用 predict（pl.Trainer）→ tifffile.imwrite 输出 32 位浮点 TIFF（photometric='minisblack'）。",
+    "core_modules": [
+      {
+        "name": "训练入口与早停回调",
+        "role": "解析训练 YAML 配置、强制校验 CUDA、构建 DataModule 与 Hub、运行 Lightning 训练并保存模型与配置",
+        "evidence": "src/cosdd/training.py:main, WarmupAwareEarlyStopping"
+      },
+      {
+        "name": "推理与分块拼接管线",
+        "role": "逐文件加载待去噪 TIFF、加载训练好的 Hub checkpoint、执行整图或重叠分块加权混合预测并写出结果",
+        "evidence": "src/cosdd/prediction.py:main, load_predict_model, TileDataset, edge_aware_weight, autocast_context"
+      },
+      {
+        "name": "数据模块与全局统计缓存",
+        "role": "解析数据目录与 glob、按目录缓存和汇总全局均值/标准差与整数值域、构建随机裁剪数据集与 DataLoader（Linux 内存模式使用 fork）",
+        "evidence": "src/cosdd/data.py:resolve_data_directories, DataModule, raw_mean_std, raw_min_max, global_mean_std"
+      },
+      {
+        "name": "多维 TIFF 惰性读取与轴解析",
+        "role": "从 TIFF 文件头读取形状、将存储轴映射为 [C, *spatial]、通过 memmap 或全量读取裁剪窗口并对不足裁剪尺寸的图像填充",
+        "evidence": "src/cosdd/images.py:ImageDirectory, parse_axes, read_tif_window"
+      },
+      {
+        "name": "模型装配工厂",
+        "role": "根据 crop-size 与 number-layers 计算下采样计划并实例化 LadderVAE、PixelCNN、SDecoder 及可选 UNet",
+        "evidence": "src/cosdd/models/get_models.py:get_models"
+      },
+      {
+        "name": "通用 1D/2D/3D 基础网络层",
+        "role": "通过维度字符串动态构造 1D/2D/3D 卷积、BatchNorm、门控层与残差重采样模块，并校验噪声方向参数",
+        "evidence": "src/cosdd/models/nn.py:Conv, GateLayer, ResidualBlock, ResBlockWithResampling"
+      },
+      {
+        "name": "配置默认化与图像辅助工具",
+        "role": "补全并校验训练/预测配置字典、提供传统 patchify/unpatchify、load_files、百分位与自相关计算",
+        "evidence": "src/cosdd/utils.py:get_defaults, patchify, unpatchify, load_files, autocorrelation"
+      },
+      {
+        "name": "核心模型与概率分布模块（部分细节未在摘录展开）",
+        "role": "Hub 封装 ELBO/KL（含 free bits 与学习率预热调度）、重构与直推预测接口；PixelCNN 对接 DiscreteLogistic 等分布",
+        "evidence": "tests/test_models.py:test_forward_backward, test_bounds_normalised_with_data_statistics; grep_results:src/cosdd/models/pixelcnn.py, unet.py, s_decoder.py"
+      }
+    ],
+    "dependencies": [
+      "Python >= 3.12（pyproject.toml）及 uv_build>=0.12.15,<0.13.0 构建后端",
+      "硬件/驱动要求：训练与推理 CLI 均强依赖 NVIDIA GPU 与 CUDA（torch.cuda.is_available() 与 accelerator='gpu'）",
+      "核心 Python 依赖（pyproject.toml）：torch>=2.14.1, torchvision>=0.29.1, pytorch-lightning>=2.6.6, tifffile>=2026.10.15, numpy, scipy/scikit-learn>=1.9.1, matplotlib>=3.11.2, tensorboard>=2.21.0, pyyaml, imageio>=2.16, joblib, tqdm, jupyterlab>=4.1.6",
+      "开发测试依赖：pytest（tests/test_*.py）",
+      "数据与工作目录要求：输入须为非空 .tif/.tiff 目录（按采集会话分目录），使用 discretised: true 时像素dtype必须为整型；运行目录需与 checkpoints/<model-name>/ 相对路径一致"
+    ],
+    "reproduction_readiness": "unknown",
+    "reproduction_notes": "最短复现路径为：在具备 CUDA GPU 与 Python>=3.12 的环境中安装项目（pip install . 或按 uv.lock 安装），下载示例数据（如 README 所述 Actin-Confocal TIFF）至本地目录，在 examples 目录下依次运行 `cosdd-train example-train-config.yaml` 与 `cosdd-predict example-predict-config.yaml`，或运行 `pytest` 执行单元测试。由于本次为纯静态远程审阅，未执行安装、测试或训练推理，且 pyproject.toml 中声明了极高版本下限（如 torch>=2.14.1、tifffile>=2026.10.15 等）且部分模型内部源码未在摘录中展开，实际环境兼容性与论文结果复现性目前无法确认。",
+    "issues": [
+      {
+        "severity": "medium",
+        "finding": "输入数据目录写入统计缓存且缺乏失效校验，在只读挂载或数据更新后会引发错误或脏缓存复用（confirmed）",
+        "evidence": [
+          "src/cosdd/data.py:raw_mean_std",
+          "src/cosdd/data.py:raw_min_max"
+        ],
+        "impact": "若训练数据目录位于只读文件系统（如共享存储集群），torch.save 写入 mean_std.pt / raw_min_max.pt 将报错；若同一目录下增删或修改了 TIFF 文件，已有缓存文件会被直接读取而不会重新计算统计量。",
+        "confidence": 0.92
+      },
+      {
+        "severity": "medium",
+        "finding": "异常退出时 training.py 的 finally 块仍无条件覆盖保存 final_model.ckpt 与 training-config.yaml（confirmed）",
+        "evidence": [
+          "src/cosdd/training.py:main"
+        ],
+        "impact": "当使用 continue-checkpoint 续训或在 trainer.fit 初始化阶段发生异常（非 KeyboardInterrupt）时，finally 块仍会执行 trainer.save_checkpoint 保存未完成或未开始训练的权重，可能覆盖同 model-name 下的已有 final_model.ckpt。",
+        "confidence": 0.85
+      },
+      {
+        "severity": "medium",
+        "finding": "pyproject.toml 声明了非常高的依赖最低版本下限（疑似导致常规环境依赖解析受阻）",
+        "evidence": [
+          "pyproject.toml:dependencies"
+        ],
+        "impact": "声明 torch>=2.14.1、torchvision>=0.29.1、pytorch-lightning>=2.6.6、tifffile>=2026.10.15 等下限，在尚未提供对应版本轮子或使用既有 CUDA PyTorch 环境的机器上直接执行 pip install . 疑似出现版本解析失败。",
+        "confidence": 0.78
+      },
+      {
+        "severity": "low",
+        "finding": "CLI 训练与推理均硬编码依赖 CUDA 与工作目录相对路径 checkpoints/（confirmed）",
+        "evidence": [
+          "src/cosdd/training.py:main",
+          "src/cosdd/prediction.py:load_predict_model",
+          "src/cosdd/prediction.py:main"
+        ],
+        "impact": "无 GPU 环境无法通过 CLI 运行小规模调试或 CPU 推理；若 cosdd-predict 与 cosdd-train 未在同一工作目录执行，将无法定位 checkpoints/<model-name>/final_model.ckpt。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "get_models 中 PixelCNN 超参数被硬编码，无法通过配置文件调整（confirmed）",
+        "evidence": [
+          "src/cosdd/models/get_models.py:get_models"
+        ],
+        "impact": "PixelCNN 的 kernel_size=5、n_filters=64、n_layers=4 固定写死，研究人员若需针对不同空间相关尺度调整自回归感受野或容量必须修改源码。",
+        "confidence": 0.95
+      },
+      {
+        "severity": "low",
+        "finding": "training.py 使用 yaml.FullLoader 加载外部配置文件（confirmed）",
+        "evidence": [
+          "src/cosdd/training.py:main"
+        ],
+        "impact": "相比 yaml.SafeLoader，FullLoader 在处理不可信来源的 YAML 配置文件时存在更高的反序列化风险。",
+        "confidence": 0.9
+      }
+    ],
+    "static_limitations": [
+      "未在本地运行代码或 pytest 测试套件，无法确认所有单元测试是否通过以及实际 GPU 显存占用与吞吐表现。",
+      "Hub、LadderVAE、PixelCNN、SDecoder、UNet 及 probability_density_functions.py 的完整实现未全部包含在本次源码摘录中，无法静态核验 ELBO 数学公式、自回归掩码方向正确性（x/y/z）及数值稳定性保护细节。",
+      "prediction.py 中 main 函数前半部分与 predict 函数、utils.py 中 get_defaults 完整键值集合存在分析摘录省略，配置项全量兼容性未完全逐行核对。",
+      "未核验 uv.lock 与外部 PyPI/PyTorch 仓库状态，无法确认论文指标在公开数据上的可复现性。"
+    ],
+    "confidence": 0.78,
+    "version": 3,
+    "generated_at": "2026-12-17T16:12:10.566521"
   }
 }

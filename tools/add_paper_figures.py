@@ -5,12 +5,14 @@
 
 from __future__ import annotations
 
+import argparse
 import html
 import json
 import os
 import re
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -156,11 +158,47 @@ def has_figure_section(page: str) -> bool:
     return bool(section and '<img src="../data/figures/previews/' in section[1])
 
 
+def minimum_originals(pid: str, available: int) -> int:
+    return min(available, 4 if pid.startswith('doi-') else 1)
+
+
+def missing_publication_figures(pid: str, text: str, folder: Path) -> bool:
+    catalog = folder.parent / 'explainers' / 'evidence' / 'figures' / f'{pid}.json'
+    doc = BeautifulSoup(text, 'html.parser')
+    figures = doc.select('figure[data-original]')
+    images = doc.select('img[src^="../data/figures/originals/"]')
+    if len(images) != len(figures):
+        return True
+    if not catalog.is_file():
+        return bool(figures)
+    available = json.loads(catalog.read_bytes())['figures']
+    keys = {fig['data-original'] for fig in figures}
+    if not available or len(keys) != len(figures) or not keys <= available.keys():
+        return True
+    if len(keys) < minimum_originals(pid, len(available)):
+        return True
+    for fig in figures:
+        key = fig['data-original']
+        item = available[key]
+        path = folder / 'originals' / f"{pid}-{key}{Path(item['image']).suffix}"
+        src = '../data/figures/originals/' + path.name
+        images = fig.select('img')
+        if len(images) != 1 or images[0].get('src') != src or images[0].parent.get('href') != src:
+            return True
+        if [link.get('href') for link in fig.select('small.figure-credit a')] != [item['url'], item['license']]:
+            return True
+        if path.is_symlink() or not path.is_file() or sha256(path.read_bytes()).hexdigest() != item['sha256']:
+            return True
+    return False
+
+
 def needs_figure_repair(pid: str, page: Path, figures_dir: Path | None = None) -> bool:
     """An existing HTML isn't finished when eligible original figures are still missing."""
     if not page.is_file():
         return False
     text = page.read_text(encoding='utf-8')
+    if pid.startswith('doi-'):
+        return missing_publication_figures(pid, text, figures_dir or FIGURES)
     if 'data-reading=' in text:
         if 'data-original=' not in text:
             return False
@@ -170,6 +208,9 @@ def needs_figure_repair(pid: str, page: Path, figures_dir: Path | None = None) -
 
 
 def insert_for(pid: str, timeout: float | None = None) -> bool:
+    # 出版物的图号、图注和引用位置由研读源稿决定，需与清单一起发布。
+    if pid.startswith('doi-'):
+        return False
     src = source_path(pid)
     if src is None:
         return False
@@ -246,16 +287,27 @@ def render(
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--audit', action='store_true', help='只读检查已发布页面，列出未嵌入论文图片的编号')
+    args = parser.parse_args()
     changed = 0
     thin: list[str] = []
+    incomplete: list[str] = []
     for page in sorted(EXPLAINERS.glob("*.html")):
-        if insert_for(page.stem):
+        if page.stem == 'index':
+            continue
+        if not args.audit and insert_for(page.stem):
             changed += 1
-        elif not pick(page.stem):
+        if needs_figure_repair(page.stem, page):
+            incomplete.append(page.stem)
+        if not has_figure_section(page.read_text(encoding='utf-8')):
             thin.append(page.stem)
-    print(f"补图 {changed} 篇，无可用原图 {len(thin)} 篇")
-    if thin[:12]:
-        print("跳过样例：" + "、".join(thin[:12]))
+    print(f"补图 {changed} 篇，未引用论文图片 {len(thin)} 篇，需要修复 {len(incomplete)} 篇")
+    if thin:
+        print('未引用论文图片：' + '、'.join(thin if args.audit else thin[:12]))
+    if incomplete:
+        print('需要核对原图与源稿：' + '、'.join(incomplete))
+        return 1
     return 0
 
 
