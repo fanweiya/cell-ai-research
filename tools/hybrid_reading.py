@@ -77,12 +77,48 @@ def element(doc, name, text=None, **attrs):
     return el
 
 
+TEX_SYNTAX = re.compile(r'\\[a-zA-Z]{2,}|[_^]\{')
+TEX_DELIMITERS = re.compile(r'\\[()\[\]]|\$\$|(?<!\\)\$[^$\n]+(?<!\\)\$')
+SUBSCRIPT = re.compile(
+    r'(?<![A-Za-z0-9_`.])([A-Za-zα-ωΑ-ΩỹÊ][\u0300-\u036f]*)_'
+    r'([A-Za-z0-9α-ωΑ-Ω]{1,2}|min|max|out|pred|exec|naive|near|inst|seg)(?![A-Za-z0-9_`])'
+)
+
+
+def format_subscripts(doc):
+    # 仅排印解说文字中的数学下标；代码、原文和公式内部按各自的规则处理。
+    for raw in doc.main.find_all(string=SUBSCRIPT):
+        if raw.parent.name not in ('p', 'strong', 'h3', 'figcaption') or raw.find_parent(['pre', 'code', 'a', 'svg', 'details']):
+            continue
+        if raw.find_parent(attrs={'data-tex': True}) or '://' in raw:
+            continue
+        parts = []
+        start = 0
+        for match in SUBSCRIPT.finditer(raw):
+            parts.extend([raw[start:match.end(1)], element(doc, 'sub', match[2])])
+            start = match.end()
+        if start < len(raw):
+            parts.append(raw[start:])
+        raw.replace_with(*parts)
+
+
+def result_text(doc, tag, text, **attrs):
+    # 只处理原表和引文的展示副本，保留核对用的原始文本。
+    el = element(doc, tag, **attrs)
+    for part in re.split(r'(\s+)', text):
+        if TEX_SYNTAX.search(part):
+            el.append(element(doc, 'span', part, **{'data-tex': ''}))
+        elif part:
+            el.append(part)
+    return el
+
+
 def add_table(doc, case, item):
     column = int(case.get('data-column', '0'))
     rows = [int(i) for i in case.get('data-rows', '').split()]
     headings, values = column_data(item.get('rows'), column, rows, case.get('data-metric'), case.get('data-dataset'))
     table = element(doc, 'table')
-    table.append(element(doc, 'caption', display_heading(' · '.join(headings))))
+    table.append(result_text(doc, 'caption', display_heading(' · '.join(headings))))
     head = element(doc, 'thead')
     line = element(doc, 'tr')
     for label in ('原表方法 / 条件', '报告值', '较上一行'):
@@ -92,7 +128,7 @@ def add_table(doc, case, item):
     body = element(doc, 'tbody')
     for i, (name, score, unit) in enumerate(values):
         line = element(doc, 'tr')
-        line.append(element(doc, 'th', name, scope='row'))
+        line.append(result_text(doc, 'th', name, scope='row'))
         line.append(element(doc, 'td', f'{score:f}{unit}'))
         diff = '—' if not i else f'{score - values[i - 1][1]:+f}' + (' 个百分点' if unit else '')
         line.append(element(doc, 'td', diff))
@@ -116,7 +152,7 @@ def add_comparison(doc, group, entries):
             quote = ' '.join(case['data-quote'].split())
             require(not case.has_attr('data-column') and not case.has_attr('data-rows'), '原文片段与表格行列须分开填写')
             require(len(quote) >= 8 and quote in item['text'], f'{key} 找不到声明的连续原文片段')
-            case.insert(0, element(doc, 'blockquote', quote))
+            case.insert(0, result_text(doc, 'blockquote', quote))
             identity = (key, quote)
         else:
             identity = add_table(doc, case, item)
@@ -259,7 +295,21 @@ def add_lesson(doc):
         frame['aria-label'] = '原创图解，可左右滚动查看'
 
 
+def validate_formulas(doc):
+    hint = '独立公式使用 <pre data-tex>，行内公式使用 <span data-tex>，只填写不含定界符的 LaTeX'
+    for node in doc.find_all(True):
+        require(not any(re.match(r'data-tex[^a-z]', attr) for attr in node.attrs), hint)
+        if node.has_attr('data-tex'):
+            require(node.name in ('pre', 'span') and node.get('data-tex') == '', hint)
+            require(not node.find(True) and node.get_text(strip=True) and not TEX_DELIMITERS.search(node.get_text()), hint)
+    for raw in doc.find_all(string=True):
+        if raw.find_parent(['code', 'samp', 'kbd']) or raw.find_parent(attrs={'data-tex': True}):
+            continue
+        require(not TEX_SYNTAX.search(raw) and not TEX_DELIMITERS.search(raw), f'{hint}：{raw.strip()[:70]}')
+
+
 def validate_document(doc):
+    validate_formulas(doc)
     require(doc.html and doc.html.get('data-reading') == evidence.PROFILE, '缺少 OpenPaper 图解标识')
     require(not doc.select_one('script,style,iframe,object,embed,base,img,ve-bars,[data-value],meta[http-equiv],link:not([data-ve-kit])'), '源稿含有不允许的外部资源、样式、脚本或自填实验值')
     for node in doc.find_all(True):
@@ -304,6 +354,7 @@ def compile_page(source: str, *, standalone=False) -> str:
     for group in doc.select('figure[data-compare]'):
         add_comparison(doc, group, entries)
     add_figures(doc, pid, entries, standalone)
+    format_subscripts(doc)
     add_references(doc, entries)
     add_lesson(doc)
     if standalone:

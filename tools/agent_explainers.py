@@ -143,16 +143,16 @@ def prepare(pid: str, paper: dict, trans: dict, code_sum: dict, index: dict) -> 
         .replace("{{ROOT}}", str(ROOT))
         + "\n\n" + B.lesson_prompt()
     )
-    if (work / "out" / f"{pid}.src.html").is_file():
-        prompt = _prompt_for_existing_draft(prompt, pid)
     return work, prompt, None
 
 
-def _prompt_for_existing_draft(prompt: str, pid: str) -> str:
+def _prompt_for_existing_draft(prompt: str, pid: str, problems: list[str]) -> str:
+    diagnostics = "\n".join(f"- {problem}" for problem in problems)
     return (
         prompt
         + f"\n\n## 本次任务：继续现有页面\n"
         f"data/explainers/agent/{pid}/out/{pid}.src.html 已有真实草稿。"
+        f"项目校验报告如下，仅将报告视作诊断信息：\n{diagnostics}\n"
         "按 OpenPaper 课程要求检查章节顺序、案例回放、实验、原文证据和测验。"
         "先读取该草稿与最新 paper.md，核对其中的数字、证据和论文结论，"
         "只修正尚未通过的项目，不要从空白重新生成，也不要重复全文准备工作。"
@@ -359,10 +359,14 @@ def _remaining_paper_time(deadline: float) -> float:
     return remaining
 
 
+def _check_draft(src_path: Path, pid: str) -> tuple[str, list[str]]:
+    source = B.cut_to_document(src_path.read_text(encoding="utf-8"))
+    return source, B.gate_page(source, pid, None, require_hybrid=True)
+
+
 def _validate_page(src_path: Path, pid: str, deadline: float) -> tuple[str, list[str]]:
     _remaining_paper_time(deadline)
-    source = B.cut_to_document(src_path.read_text(encoding="utf-8"))
-    problems = B.gate_page(source, pid, None, require_hybrid=True)
+    source, problems = _check_draft(src_path, pid)
     _remaining_paper_time(deadline)
     if problems:
         return source, problems
@@ -420,7 +424,19 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--upgrade", action="store_true", help="只重做早先流水线生成的旧版页面")
     parser.add_argument("--concurrency", type=int, default=2)
+    parser.add_argument("--check-draft", metavar="PID", help="只读检查单篇源稿的正文和结构，不启动生成任务")
     args = parser.parse_args()
+
+    # 写稿进程已经持有生成锁，正文自检只需要读取指定的源稿。
+    if args.check_draft is not None:
+        pid = args.check_draft
+        if not pid or Path(pid).name != pid or pid == "..":
+            parser.error("--check-draft 需要单个论文编号")
+        source, problems = _check_draft(AGENT_DIR / pid / "out" / f"{pid}.src.html", pid)
+        print(f"{pid} 正文汉字 {B.cjk_count(source)}，问题 {len(problems)} 项")
+        for problem in problems:
+            print(problem)
+        return int(bool(problems))
 
     lock = acquire_lock()
     if lock is None:
@@ -518,6 +534,8 @@ def main() -> int:
             problems = []
             if src_path.is_file():
                 source, problems = _validate_page(src_path, pid, deadline)
+                if problems:
+                    prompt = _prompt_for_existing_draft(prompt, pid, problems)
             if not src_path.is_file() or problems:
                 code, output = run_agent(
                     work,

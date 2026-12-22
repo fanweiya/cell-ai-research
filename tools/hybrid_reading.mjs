@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import katex from '../vendor/katex/katex.min.js';
+import { renderFormula } from './explainer_math.mjs';
 import { find, parseHtml, serialize, textOf } from './visual-explainer/plugins/visual-explainer/kit/html.mjs';
 
 export function prepareReading(source, root, standalone) {
@@ -132,11 +132,7 @@ export function finishReading(html) {
   for (const node of find(head, n => n.name === 'style' && 'data-ve-kit' in n.attrs)) node.html = '';
   for (const node of find(body, n => n.name === 'script' && 'data-ve-kit' in n.attrs)) node.html = '';
   for (const node of find(doc, n => Object.hasOwn(n.attrs ?? {}, 'data-tex'))) {
-    const tex = textOf(node).trim();
-    if (!tex) throw new Error('✗ 公式为空');
-    node.children = [{ html: katex.renderToString(tex, {
-      displayMode: true, output: 'mathml', trust: false, throwOnError: true, maxExpand: 500, maxSize: 12,
-    }) }];
+    node.children = [{ html: renderFormula(node.name, textOf(node)) }];
   }
   head.children.unshift({ html: `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">` });
   head.children.push({ html: `<style data-openpaper>${styles}</style>` });
@@ -169,7 +165,16 @@ export async function verifyReading(file, root, standalone) {
       if (images.length !== controls.length || Array.from(images).some((img, i) => img.closest('.original-zoom') !== controls[i])) {
         throw new Error('论文图片与放大入口不匹配');
       }
-      if (document.querySelector('[data-tex]:not(:has(math))')) throw new Error('数学公式没有正常显示');
+      for (const node of document.querySelectorAll('pre, [data-tex]')) {
+        if (!node.hasAttribute('data-tex')) {
+          if (!node.querySelector('code') && /\\[a-zA-Z]{2,}|[_^]\{/.test(node.textContent)) throw new Error('独立公式缺少 data-tex');
+          continue;
+        }
+        const math = node.querySelector('math');
+        const annotation = math?.querySelector('annotation[encoding="application/x-tex"]');
+        if (!annotation?.textContent.trim() || !math.querySelector('semantics > :not(annotation)') ||
+            math.matches('[display="block"]') !== node.matches('pre')) throw new Error('数学公式没有正常显示');
+      }
       if (!document.querySelector('figure[data-compare] .compare-controls button')) throw new Error('实验对照缺少按钮');
       if (!document.querySelector('.replay-controls button')) throw new Error('案例回放缺少按钮');
       const ids = Array.from(document.querySelectorAll('[id]'), node => node.id);

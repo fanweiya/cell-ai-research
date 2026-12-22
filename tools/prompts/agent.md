@@ -10,19 +10,20 @@
 - `data/explainers/agent/<编号>/repo.txt`：作者仓库地址，仅作来源标识。
 - 随附的 OpenPaper 规范决定教学顺序、页面布局和互动。`tools/visual-explainer/plugins/visual-explainer/references/diagrams.md` 仅用于原创 SVG 绘制，Paper Reading 的原图和原文证据随论点提供。
 - 渲染与校验命令：
+  `python3 -B tools/agent_explainers.py --check-draft <编号>`
   `node tools/render_explainer.mjs data/explainers/agent/<编号>/out/<编号>.src.html -o data/explainers/agent/<编号>/out/<编号>.html --standalone`
 
 ## 交付
 
 1. 按随附规范将完整 HTML 文档写入 `data/explainers/agent/<编号>/out/<编号>.src.html`。
-2. 用上面的命令渲染，直到输出里不再出现 `✗`（出现就按提示改源文件再渲染，最多改三轮，仍不过就把问题写进 `data/explainers/agent/<编号>/notes.md` 并停下）。
+2. 保存草稿后依次执行上面的正文校验与渲染命令，两项均以退出码 0 为通过。根据具体错误修正源稿，最多修改三轮。仍未通过时把问题写进 `data/explainers/agent/<编号>/notes.md` 并停止。两项通过后结束任务。
 3. 标题、导读、目录写在页头。正文按任务、案例、机制、实验证据、局限、理解测验组织，依次使用 problem、design、mechanism、results、limits、remember。
 4. 原创图、实验和论文原图各有 `<figcaption>`，图区分原创示意和论文编号：
    - Fig. 1 机制全图：三到五个阶段，每个节点是一个操作，连线标签是动词（读入、拼接、编码、重建、打分）。
    - Fig. 2 新旧对比：左右两块，虚线面板，写清旧做法与本篇做法的差别。
    - 逐图核算分组内的可用空间：节点和编号与分组边界之间留出至少 16 个单位。三列放不下时改成两行。连线从节点边缘出发，终点距目标边缘不超过 10 个单位；注明循环的机制图在 SVG 上写 `data-return-to="目标阶段编号"` 并画出末节点返回该阶段的箭头。使用 `g.ve-n` 包裹节点，框使用 `rect.sh`，分组使用 `rect.ve-bnd`。
    - 交互实验图使用论文证据中的原表行列编号。
-5. 每段一到三句，术语首次出现就解释。全页控制在 1200 至 2800 个汉字以内，含测验及反馈。
+5. 每段一到三句，术语首次出现就解释。全页控制在 1200 至 2800 个汉字，标题、导读、图中标签、图注、测验与反馈均计入。按约 2000 字安排篇幅，删除图文重复说明，保留来源和比较条件。
 6. 页头 eyebrow 写 `图解 · {任务类型} · {日期}`，任务类型与日期从 `paper.md` 的题录里取；`<title>` 写 `{一句话结论} · 图解`。全页不要出现「原理解读」四个字。任务类型用中文写（分割、分类、检测、追踪、重建、组织病理、空间转录组、虚拟成像、表征学习、基础模型、基准评测、计数、诊断、多模态），不要照抄 `segmentation` 这类英文代码；两个以上用「/」连起来，最多三个。
 7. 页头 meta 里写 arXiv 链接 `https://arxiv.org/abs/<编号>`，以及返回索引的链接 `../index.html#paper-<编号>`（编号带版本后缀，原样照抄）。
 8. 使用 `paper.md` 中的原文数字，区别论文报告值与算例计算值。使用 `data-original` 指定原图及其位置。

@@ -8,7 +8,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from generate_index import generate_html
-from tools import hybrid_reading, paper_evidence, publication_explainers
+from tools import build_explainer_index, hybrid_reading, paper_evidence, publication_explainers
 from tools.publications import homepage_catalog, page_key, publication_links
 
 
@@ -49,6 +49,14 @@ def test_publication_timeline(tmp_path):
         assert [link['href'] for link in card.select('a.explainer-link')] == ([target] if expected else [])
     assert page.select_one('#monthSelect option[value="2026"]').text.endswith('(1)')
     assert all(card.parent['id'] == 'list' for card in cards)
+
+
+def test_publication_directory_title(tmp_path):
+    books, _ = homepage_catalog([], CATALOG, tmp_path / 'application-abstracts.json')
+    book = next(p for p in books if p['paper_id'] == 'doi:10.34133/csbj.0296')
+    assert build_explainer_index.translated_title(book, {}) == (
+        'InVitroGap：用于自动量化体外划痕实验中划痕闭合程度的开源工具'
+    )
 
 
 def test_publication_keys_and_anchors(tmp_path):

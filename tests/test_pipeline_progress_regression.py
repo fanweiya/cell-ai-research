@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import daily_site_update
+import generate_index
 import verified_daily
 from tools import agent_explainers
 
@@ -75,13 +76,30 @@ class PipelineProgressRegressionTests(unittest.TestCase):
         self.assertIn("timeout", inspect.signature(agent_explainers.F.render).parameters)
 
     def test_existing_draft_prompt_continues_latest_material_and_project_gates(self):
-        prompt = agent_explainers._prompt_for_existing_draft("基础提示", "2612.05599v1")
+        pid = "2612.30657v1"
+        instructions = (agent_explainers.PROMPTS / "agent.md").read_text(encoding="utf-8")
+        self.assertIn("tools/agent_explainers.py --check-draft <编号>", instructions)
+        issues = ["正文汉字 4866，最多 3000", "请在机制章节提供有出处的原创机制图与方法对比图"]
+        prompt = agent_explainers._prompt_for_existing_draft(instructions, pid, issues)
+        for issue in issues:
+            self.assertIn(issue, prompt)
+        self.assertIn(f"{pid}.src.html", prompt)
         self.assertIn("继续现有页面", prompt)
         self.assertIn("最新 paper.md", prompt)
         self.assertIn("gate_page", prompt)
         self.assertIn("cjk_count", prompt)
         self.assertIn("渲染器", prompt)
         self.assertIn("已经合格", prompt)
+
+    def test_repository_report_request_budget_fits_index_build(self):
+        default = inspect.signature(generate_index._llm_call).parameters["timeout"].default
+        self.assertEqual(default, 90)
+        connect, read = generate_index.CODE_SUMMARY_TIMEOUT
+        self.assertGreater(read, default)
+        routes = {generate_index.LLM_FALLBACK_MODEL, generate_index.LLM_MODEL}
+        attempts = generate_index.CODE_SUMMARY_ATTEMPTS
+        elapsed = (connect + read) * len(routes) * attempts + sum(2 * i for i in range(1, attempts))
+        self.assertLess(elapsed, daily_site_update.BUILD_TIMEOUT)
 
     def test_site_update_uses_one_explicit_runner_interface(self):
         parameters = inspect.signature(daily_site_update.update_site).parameters

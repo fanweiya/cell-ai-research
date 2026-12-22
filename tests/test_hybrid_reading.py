@@ -69,6 +69,47 @@ def test_table7_metric_first():
     assert values[1][1] - values[0][1] == Decimal('0.070')
 
 
+@pytest.mark.parametrize('fragment', [
+    r'<pre data-tex">\min_{c}\;\bigl\lVert y - G(y)c - y^{0}\bigr\rVert_{2}^{2}</pre>',
+    r'<pre data-tex]\mathcal{T}=[\mathrm{CMPD}]\oplus\mathrm{tok}(d)</pre>',
+    r'<pre>\nabla\mathcal{M}_{\sigma}(y)=G(y)c</pre>',
+    r'<pre data-tex>\mathbf{1}[x_{\min}<x_{ij}<x_{\max}]</pre>',
+    r'<p>式中 \(\mathcal{H}_{q}^{(t)}\) 是当前候选记忆</p>',
+])
+def test_detect_unrendered_formulas(fragment):
+    with pytest.raises(ValueError, match='data-tex'):
+        reading.validate_formulas(BeautifulSoup(fragment, 'html.parser'))
+
+
+def test_preserve_formula_and_code():
+    fragment = r'<pre data-tex="">q = 0.95^{1/k}</pre><pre>ml.training_split(ds, "standard")</pre>'
+    doc = BeautifulSoup(fragment, 'html.parser')
+    reading.validate_formulas(doc)
+    assert str(doc) == fragment
+
+
+def test_format_subscripts_in_explanations_only():
+    fragment = ('<main><p>式中 V_pred 是系统给出的标量，V_GT 是从专家掩膜计算出的标量。</p>'
+                '<p>输入是编码器特征 E_i 与解码器特征 D_i</p>'
+                '<p>把 `s_code` 交给 `ar_decoder` 得到 `x_params`，<code>Hub.vae_forward</code></p>'
+                '<pre data-tex>W_k</pre><p><span data-tex>y_g</span></p></main>')
+    doc = BeautifulSoup(fragment, 'html.parser')
+    reading.format_subscripts(doc)
+    assert [node.text for node in doc.select('sub')] == ['pred', 'GT', 'i', 'i']
+    assert doc.select('p')[2].text == '把 `s_code` 交给 `ar_decoder` 得到 `x_params`，Hub.vae_forward'
+    assert doc.pre.text == 'W_k' and doc.span.text == 'y_g'
+
+
+def test_display_math_inside_evidence():
+    doc = BeautifulSoup('', 'html.parser')
+    label = r'Gaussian, \sigma=25 · BSD68'
+    quote = r'Protected, \tau_{w} 0.538 0.423 0.756'
+    for tag, text, math in [('caption', label, r'\sigma=25'), ('blockquote', quote, r'\tau_{w}')]:
+        element = reading.result_text(doc, tag, text)
+        assert element.get_text() == text
+        assert element.select_one('span[data-tex]').get_text() == math
+
+
 @pytest.mark.parametrize('key,location', [
     ('S4.T3', '表 3'), ('S1.F1', '图 1'), ('S3.E1', '式 1'), ('S4.SS1.SSS0.Px2.p1', '§4.1'),
 ])

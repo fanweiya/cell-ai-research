@@ -10,7 +10,11 @@ main 依次包含六个有 h2 的 section，id 及 data-explain-role 严格对�
 
 problem 解释任务和读者需要的术语。design 用原文中的单个案例展示动作的后果，至少两个状态：`<div data-replay data-source="来源ID"><div data-step="操作名称"><strong>该步可观察的结果</strong><p>哪项输入改变，为什么会出现这个结果。</p></div>…</div>`。每个状态有不同的名称和说明。可按实际论证顺序展示前提和推论，不能编造过程或中间分数。公式仅在帮助理解时就近加入 `<pre data-tex>不含定界符的 LaTeX</pre>`，在附近解释符号和适用前提，HTML 特殊字符需转义。
 
+行内公式用 `<span data-tex>...</span>`，简单下标用 `<sub>`。公式内部不写定界符，小于号写成 `&lt;`。代码用 `<code>`。
+
 ## Visual Explainer：只绘制原创图
+
+第一幅图中每个 `g.ve-n` 配一个 `g.stage-badge` 和一个 `li` 内的 `.stage-num`，三者数量相同，按文档顺序从 1 连续编号。方法对比图单独放在第二个 `figure`。论文原图用独立的 `figure[data-original]`，不要在其中另画流程节点。
 
 在 mechanism 中按因果顺序插入两幅 SVG。每幅使用 `<figure><div class="frame"><svg class="ve-svg" viewBox="0 0 960 480" role="img" aria-label="图的含义">…</svg></div><figcaption data-source="来源ID">原创示意 · 读图结论</figcaption></figure>`。第一幅用 g.ve-n 和 .ve-e 表达输入、动作、输出、反馈去向。依节点顺序分别画一枚 g.stage-badge，配套 `<ol class="stage-list"><li><span class="stage-num">1</span><div><h3>动作</h3><p data-source="来源ID">输入如何变成输出</p></div></li>…</ol>`。第二幅对照原有方法和新方法，明确变化发生在哪里。图注标为原创示意，避免混用论文图号。
 

@@ -77,6 +77,8 @@ MAX_WORKERS = 8          # 并行 LLM 调用数
 CODE_SUMMARY_WORKERS = max(1, int(os.environ.get("CELL_AI_CODE_SUMMARY_WORKERS", "2")))
 CODE_SUMMARY_ATTEMPTS = 3
 CODE_SUMMARY_MAX_TOKENS = 6400
+# 大型源码报告单独设置连接和读取期限，普通翻译保持原有期限。
+CODE_SUMMARY_TIMEOUT = (10, 180)
 FIGURE_FETCH_WORKERS = max(1, int(os.environ.get("CELL_AI_FIGURE_FETCH_WORKERS", "8")))
 FIGURE_ANALYSIS_WORKERS = max(1, int(os.environ.get("CELL_AI_FIGURE_ANALYSIS_WORKERS", "4")))
 MAX_FIGURES_PER_PAPER = 3
@@ -144,7 +146,7 @@ def _run_recorded_stage(stage, action):
 # ============================================================
 # LLM Helpers
 # ============================================================
-def _llm_call(prompt, temperature=0.3, max_tokens=8192, json_mode=False, model_order=None):
+def _llm_call(prompt, temperature=0.3, max_tokens=8192, json_mode=False, model_order=None, *, timeout=90):
     """Call the 8080 stable route, then fast, with prompt-leak detection."""
     import requests
     # prompt 前缀特征，用于检测 LLM 回显
@@ -164,10 +166,17 @@ def _llm_call(prompt, temperature=0.3, max_tokens=8192, json_mode=False, model_o
                 f"{LLM_BASE}/chat/completions",
                 headers={"Authorization": f"Bearer {LLM_API_KEY}"},
                 json=payload,
-                timeout=90,
+                timeout=timeout,
             )
             resp.raise_for_status()
-            result = resp.json()["choices"][0]["message"]["content"].strip()
+            choice = resp.json()["choices"][0]
+            if choice.get("finish_reason") == "length" and json_mode:
+                print("  [WARN] JSON 输出达到长度上限，拒绝不完整报告")
+                continue
+            result = (choice["message"]["content"] or "").strip()
+            if not result:
+                print("  [WARN] 模型响应的正文为空")
+                continue
             # 检测 prompt 泄漏：如果返回内容包含 prompt 指令文本，视为失败
             if any(marker in result for marker in _LEAK_MARKERS):
                 print(f"  [WARN] Prompt leak detected on {model}, trying fallback...")
@@ -177,8 +186,9 @@ def _llm_call(prompt, temperature=0.3, max_tokens=8192, json_mode=False, model_o
                 print(f"  [WARN] Provider error text detected on {model}, trying fallback...")
                 continue
             return result
-        except Exception:
-            continue
+        except requests.RequestException as error:
+            status = error.response.status_code if error.response is not None else "无响应"
+            print(f"  [WARN] 模型请求失败：{type(error).__name__}，HTTP {status}，期限 {timeout}")
     return None
 
 
@@ -1189,6 +1199,7 @@ def _summarize_one(pid, url, code_analysis, gread_data=None):
         max_tokens=CODE_SUMMARY_MAX_TOKENS,
         json_mode=True,
         model_order=[LLM_FALLBACK_MODEL, LLM_MODEL],
+        timeout=CODE_SUMMARY_TIMEOUT,
     )
     coverage = (gread_data or {}).get("coverage") or (code_analysis or {}).get("source_coverage")
     report = _parse_code_report(result, coverage=coverage)
@@ -4887,7 +4898,7 @@ def main():
     print(f"✅ Output: {OUTPUT_FILE} ({size_kb:.0f} KB)")
 
     # 图解目录与页面同源，放在同一构建步骤里，避免新增论文有页无目录。
-    build_explainer_index.build(homepage, arxiv_html_status)
+    build_explainer_index.build(homepage, arxiv_html_status, translations)
 
     if pipeline_failures:
         _record_pipeline_stage(
