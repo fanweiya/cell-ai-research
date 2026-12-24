@@ -1,4 +1,6 @@
 import json
+from datetime import timedelta
+from email.utils import format_datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -44,6 +46,24 @@ def test_rolling_query_covers_a_full_week_and_paginates():
     second = parse_qs(urlsplit(daily.submission_url(stamp, 500)).query)
     assert second['start'] == ['500']
     assert first['search_query'] == second['search_query']
+
+
+def test_arxiv_throttle_waits_for_retry_after_in_both_http_formats():
+    now = daily.parse_date('2026-12-24T01:20:50Z')
+    resume = format_datetime(now + timedelta(seconds=90), usegmt=True)
+    assert daily.feed_retry_delay(429, 0, '90', now) == 90
+    assert daily.feed_retry_delay(429, 0, resume, now) == 90
+    assert daily.feed_retry_delay(503, 1, '5', now) == 60
+    assert daily.feed_retry_delay(429, 0, '3600', now) > daily.FEED_BUDGET
+
+
+def test_arxiv_retries_are_bounded_and_only_for_transient_errors():
+    now = daily.parse_date('2026-12-24T01:20:50Z')
+    assert [daily.feed_retry_delay(429, i, None, now) for i in range(5)] == [30, 60, 120, 180, None]
+    assert daily.feed_retry_delay(400, 0, None, now) is None
+    assert daily.feed_retry_delay(403, 0, '90', now) is None
+    assert daily.feed_retry_delay(None, 0, None, now) == 30
+    assert daily.FEED_INTERVAL >= 3
 
 
 def test_only_missing_first_announcements_need_an_additional_lookup():

@@ -16,6 +16,8 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote
 
+import requests
+
 if sys.platform != "win32":
     import fcntl
 else:
@@ -35,6 +37,9 @@ ARXIV_QUERY = (
     "all:spatial transcriptomics)"
 )
 ARXIV_API = "https://export.arxiv.org/api/query"
+FEED_INTERVAL = 3.2
+FEED_BUDGET = 480
+FEED_BACKOFF = (30, 60, 120, 180)
 WINDOW_DAYS = 7
 PAGE_SIZE = 500
 ARXIV_RSS = "https://rss.arxiv.org/rss/cs.CV+cs.AI+q-bio.QM+eess.IV"
@@ -177,32 +182,75 @@ def has_missing_explainers(project: Path) -> bool:
     return bool(missing_explainer_ids(project))
 
 
-def fetch_candidates(url: str) -> list[str]:
-    """Return equivalent arXiv API endpoints without changing non-API URLs."""
-    if url.startswith("https://export.arxiv.org/api/query?"):
-        return [url, url.replace("https://export.arxiv.org", "https://arxiv.org", 1)]
-    return [url]
+def feed_retry_delay(status: int | None, attempt: int, retry_after: str | None, now: datetime) -> float | None:
+    if status not in (None, 408, 429, 500, 502, 503, 504) or attempt >= len(FEED_BACKOFF):
+        return None
+    delay = FEED_BACKOFF[attempt]
+    value = (retry_after or "").strip()
+    if not value:
+        return delay
+    if value.isdecimal():
+        return max(delay, int(value))
+    return max(delay, (parsedate_to_datetime(value) - now).total_seconds())
+
+
+class ArxivFeeds:
+    """一轮日报的 Atom 分页、RSS 和公告核验共用请求间隔与时间限制。"""
+
+    def __init__(self, evidence: dict):
+        self.deadline = time.monotonic() + FEED_BUDGET
+        self.next_request = 0.0
+        self.warnings = evidence.setdefault("source_warnings", [])
+
+    def read(self, url: str, timeout: int = 60) -> str:
+        endpoint = url.partition("?")[0]
+        attempt = 0
+        while True:
+            wait = self.next_request - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            remaining = self.deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"{endpoint}：arXiv 检索超过 {FEED_BUDGET} 秒")
+            try:
+                with requests.get(url, headers={"User-Agent": "cell-ai-research/1.0"},
+                                  timeout=min(timeout, remaining), allow_redirects=False) as response:
+                    status = response.status_code
+                    if status == 200:
+                        if not response.content.strip():
+                            raise ValueError(f"{endpoint}：arXiv 返回空文档")
+                        self.next_request = time.monotonic() + FEED_INTERVAL
+                        return response.content.decode("utf-8")
+                    reason = f"HTTP {status}"
+                    retry_after = response.headers.get("Retry-After")
+            except requests.exceptions.SSLError:
+                raise
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                status, retry_after, reason = None, None, type(exc).__name__
+
+            delay = feed_retry_delay(status, attempt, retry_after, datetime.now(timezone.utc))
+            message = f"{endpoint} 第 {attempt + 1} 次请求失败：{reason}"
+            if delay is None:
+                raise RuntimeError(message)
+            if delay >= self.deadline - time.monotonic():
+                raise TimeoutError(f"{message}，需等待 {delay:g} 秒，超过本轮检索剩余时间")
+            self.warnings.append(f"{message}，等待 {delay:g} 秒后重试")
+            self.next_request = time.monotonic() + delay
+            attempt += 1
 
 
 def fetch(url: str, timeout: int = 45) -> str:
-    errors: list[str] = []
-    for candidate in fetch_candidates(url):
-        try:
-            result = run(
-                ["curl", "--fail", "--silent", "--show-error", "--location",
-                 "--retry", "2", "--retry-delay", "3", "--retry-max-time", "15",
-                 "--retry-all-errors",
-                 "--max-time", str(timeout), "--user-agent", "cell-ai-research/1.0", candidate],
-                timeout=timeout + 10,
-            )
-        except (subprocess.TimeoutExpired, TimeoutError) as exc:
-            errors.append(f"{candidate}: {type(exc).__name__}")
-            continue
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout
-        detail = clean_text(result.stderr) or f"curl exit {result.returncode}"
-        errors.append(f"{candidate}: {detail[:300]}")
-    raise RuntimeError("all fetch candidates failed: " + " | ".join(errors))
+    result = run(
+        ["curl", "--fail", "--silent", "--show-error", "--location",
+         "--retry", "2", "--retry-delay", "3", "--retry-max-time", "15",
+         "--retry-all-errors",
+         "--max-time", str(timeout), "--user-agent", "cell-ai-research/1.0", url],
+        timeout=timeout + 10,
+    )
+    if result.returncode == 0 and result.stdout.strip():
+        return result.stdout
+    detail = clean_text(result.stderr) or f"curl exit {result.returncode}"
+    raise RuntimeError(f"{url}: {detail[:300]}")
 
 
 def clean_text(value: str | None) -> str:
@@ -394,29 +442,28 @@ def fetch_recent_entries(evidence: dict) -> list[dict]:
     now = parse_date(evidence['started_at']) if 'started_at' in evidence else datetime.now(timezone.utc)
     evidence['source_mode'] = 'atom_window_and_rss'
     evidence['api_url'] = submission_url(now, 0)
-    entries, total = query_page(fetch(evidence['api_url'], timeout=60), 0)
+    feeds = ArxivFeeds(evidence)
+    entries, total = query_page(feeds.read(evidence['api_url']), 0)
     evidence['atom_count'] = total
     while len(entries) < total:
-        time.sleep(3.2)
         start = len(entries)
-        page, count = query_page(fetch(submission_url(now, start), timeout=60), start)
+        page, count = query_page(feeds.read(submission_url(now, start)), start)
         if count != total:
             raise ValueError('arXiv 分页查询期间结果总数变化')
         entries.extend(page)
     if len({row['base_id'] for row in entries}) != total:
         raise ValueError('arXiv 分页结果出现重复论文')
 
-    candidates = parse_rss(fetch(ARXIV_RSS, timeout=45))
+    candidates = parse_rss(feeds.read(ARXIV_RSS, timeout=45))
     evidence["rss_count"] = len(candidates)
     ids = missing_announcements(candidates, entries)
     evidence['rss_checked_ids'] = ids
     evidence['rss_added_ids'] = []
     for start in range(0, len(ids), 80):
-        time.sleep(3.2)
         batch = ids[start:start + 80]
         # 交集查询保留原有分类与关键词条件，未命中的公告不进入候选。
         url = f"{ARXIV_API}?search_query={quote(ARXIV_QUERY, safe=':()')}&id_list={','.join(batch)}&max_results={len(batch)}"
-        extra, _ = query_page(fetch(url, timeout=60), 0)
+        extra, _ = query_page(feeds.read(url), 0)
         found = [row['base_id'] for row in extra]
         if len(set(found)) != len(found) or not set(found).issubset(batch):
             raise ValueError('arXiv 公告查询返回了重复或未请求的编号')
