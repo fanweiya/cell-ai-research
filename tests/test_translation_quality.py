@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import generate_index
+import translation_quality
 
 PROJECT = Path(__file__).resolve().parents[1]
 
@@ -129,16 +130,16 @@ class ProviderErrorTextTests(unittest.TestCase):
     )
 
     def test_quota_text_is_provider_error(self):
-        self.assertTrue(generate_index._looks_like_provider_error(self.QUOTA_TEXT))
+        self.assertTrue(translation_quality.looks_like_provider_error(self.QUOTA_TEXT))
 
     def test_english_quota_text_is_provider_error(self):
-        self.assertTrue(generate_index._looks_like_provider_error(
+        self.assertTrue(translation_quality.looks_like_provider_error(
             "Quota exceeded. Please upgrade your plan or try again later."))
 
     def test_project_url_is_not_provider_error(self):
         # 回归：正常译文常带项目链接（GitHub/HuggingFace），不得误判。
         text = "我们开源了代码，详见 https://github.com/example/repo，实验效果显著提升"
-        self.assertFalse(generate_index._looks_like_provider_error(text))
+        self.assertFalse(translation_quality.looks_like_provider_error(text))
 
     def test_legit_titles_with_weak_markers_are_not_provider_error(self):
         # 回归 #631：弱标记（产品名/通用词）单独出现是合法译文，
@@ -149,16 +150,16 @@ class ProviderErrorTextTests(unittest.TestCase):
             "面向会员制众包标注平台的细胞图像标注质量控制方法",
             "基于采样 quota 的空间转录组细胞类型注释方法",
         ):
-            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+            self.assertFalse(translation_quality.looks_like_provider_error(text), text)
 
     def test_legit_url_with_pay_path_is_not_provider_error(self):
         # 回归 #631：项目链接路径含 /pay 不得单独触发误判。
         text = "我们开源了代码与计费演示，详见 https://github.com/example/pay-tool 仓库"
-        self.assertFalse(generate_index._looks_like_provider_error(text))
+        self.assertFalse(translation_quality.looks_like_provider_error(text))
 
     def test_multiple_weak_marker_groups_are_provider_error(self):
         # 两个不同弱标记概念组同时命中仍是供应商话术，须判定。
-        self.assertTrue(generate_index._looks_like_provider_error(
+        self.assertTrue(translation_quality.looks_like_provider_error(
             "Your quota is insufficient, please check your subscription status."))
 
     def test_load_translations_keeps_legit_titles(self):
@@ -207,10 +208,10 @@ class ProviderErrorTextTests(unittest.TestCase):
         self.assertTrue(data["2611.23765v1"]["abstract_zh"].startswith("这是一段正常"))
 
     def test_non_string_fields_do_not_crash(self):
-        # DSH 复核发现：缓存字段为非字符串时旧 _looks_like_provider_error 会崩溃。
-        self.assertFalse(generate_index._looks_like_provider_error(123))
-        self.assertFalse(generate_index._looks_like_provider_error(None))
-        self.assertFalse(generate_index._is_usable_translation(["不是字符串"]))
+        # DSH 复核发现：缓存字段为非字符串时旧判定会崩溃。
+        self.assertFalse(translation_quality.looks_like_provider_error(123))
+        self.assertFalse(translation_quality.looks_like_provider_error(None))
+        self.assertFalse(translation_quality.is_usable_translation(["不是字符串"]))
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp) / "translations.json"
             cache.write_text(json.dumps({
@@ -245,18 +246,18 @@ class ProviderErrorTextTests(unittest.TestCase):
             "代码与演示见 https://a.com/pay-x 与 https://b.com/pay-y 两个页面",
             "代码见 https://github.com/doubao-lab/a 与 https://github.com/x/doubao-b 两个仓库",
         ):
-            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+            self.assertFalse(translation_quality.looks_like_provider_error(text), text)
 
     def test_legit_single_url_with_two_weak_markers_same_group_is_not_provider_error(self):
         # 回归 #631 N1：单个 URL 同时含 /pay 与 /pricing 属同一概念组，只算一组。
         text = "工具的付费说明见 https://example.com/pay/pricing 页面，代码开源免费使用"
-        self.assertFalse(generate_index._looks_like_provider_error(text))
+        self.assertFalse(translation_quality.looks_like_provider_error(text))
 
     def test_urls_with_weak_markers_from_two_groups_are_provider_error(self):
         # 两个不同 URL 弱概念组（产品域名 + 付费路径）同时命中仍须判定，
         # 防止把 URL 弱标记整体删掉或改成永不触发也全绿。
         text = "详情见 https://www.doubao.com/chat 与 https://example.com/pay 页面"
-        self.assertTrue(generate_index._looks_like_provider_error(text))
+        self.assertTrue(translation_quality.looks_like_provider_error(text))
 
     def test_body_weak_word_plus_doubao_url_is_not_provider_error(self):
         # 回归（DSH 二轮复核新发现）：正文弱计数曾把 URL 子串算进正文池——
@@ -266,7 +267,7 @@ class ProviderErrorTextTests(unittest.TestCase):
             "基于 quota 的细胞分割方法，代码见 https://github.com/doubao-lab/x",
             "面向会员制平台的研究，代码见 https://github.com/doubao-lab/x",
         ):
-            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+            self.assertFalse(translation_quality.looks_like_provider_error(text), text)
 
     def test_body_weak_word_plus_plain_url_is_not_provider_error(self):
         # 对照：正文弱词 + 普通项目链接同样不得判。
@@ -274,12 +275,12 @@ class ProviderErrorTextTests(unittest.TestCase):
             "基于 quota 的细胞分割方法，代码见 https://github.com/example/cellseg",
             "面向会员制平台的研究，代码见 https://github.com/example/platform",
         ):
-            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+            self.assertFalse(translation_quality.looks_like_provider_error(text), text)
 
     def test_body_two_weak_groups_with_legit_url_still_provider_error(self):
         # 对照：正文本身已有两个弱组时，剥 URL 不得把真报错文案放过去。
         text = "您的 quota 已不足，subscription 已过期，详情见 https://github.com/example/repo"
-        self.assertTrue(generate_index._looks_like_provider_error(text))
+        self.assertTrue(translation_quality.looks_like_provider_error(text))
 
     def test_load_translations_keeps_body_weak_word_with_doubao_url(self):
         # 回归（DSH 二轮复核新发现）：上述形态经缓存清洗必须原样保留，
@@ -305,7 +306,7 @@ class ProviderErrorTextTests(unittest.TestCase):
             "详见 https://github.com/example/x，您的额度已用完，请充值",
             "代码见 https://github.com/example/x，会员制quota不足",
         ):
-            self.assertTrue(generate_index._looks_like_provider_error(text), text)
+            self.assertTrue(translation_quality.looks_like_provider_error(text), text)
 
     def test_chinese_text_glued_after_url_is_not_provider_error(self):
         # 对照：URL 后无空白紧跟的正常中文正文不得误判（正文回到正文池后
@@ -314,7 +315,7 @@ class ProviderErrorTextTests(unittest.TestCase):
             "我们开源了代码，详见 https://github.com/example/repo，实验效果显著提升",
             "详见 https://github.com/example/x，本文方法在三个数据集上均取得最佳效果",
         ):
-            self.assertFalse(generate_index._looks_like_provider_error(text), text)
+            self.assertFalse(translation_quality.looks_like_provider_error(text), text)
 
     def test_load_translations_clears_error_text_glued_after_url(self):
         # 回归（DSH r3）：上述漏判形态经缓存清洗必须被清空待重译，

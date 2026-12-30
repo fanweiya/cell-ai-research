@@ -182,7 +182,7 @@ def _llm_call(prompt, temperature=0.3, max_tokens=8192, json_mode=False, model_o
                 print(f"  [WARN] Prompt leak detected on {model}, trying fallback...")
                 continue
             # 检测供应商错误提示（如额度耗尽/订阅推销）：不是翻译，换模型重试
-            if _looks_like_provider_error(result):
+            if translation_quality.looks_like_provider_error(result):
                 print(f"  [WARN] Provider error text detected on {model}, trying fallback...")
                 continue
             return result
@@ -228,17 +228,8 @@ def _has_meaningful_chinese(text):
 
 
 # 供应商错误文本判定（强/弱标记分层、概念组计数，见 #399/#403/#631）
-# 已收敛到 translation_quality 单一实现（零第三方依赖），本文件与
-# tools/validate_translations 共用同一份，不再各存副本（#631 N3/N5）。
-# 以下保留旧名别名，兼容本文件既有调用点与测试。
-_PROVIDER_ERROR_STRONG_MARKERS = translation_quality.PROVIDER_ERROR_STRONG_MARKERS
-_PROVIDER_ERROR_WEAK_MARKER_GROUPS = translation_quality.PROVIDER_ERROR_WEAK_MARKER_GROUPS
-_SUSPICIOUS_URL_STRONG_MARKERS = translation_quality.SUSPICIOUS_URL_STRONG_MARKERS
-_URL_RE = translation_quality._URL_RE
-
-_looks_like_provider_error = translation_quality.looks_like_provider_error
-_is_usable_translation = translation_quality.is_usable_translation
-_key_points_structure_issue = translation_quality.key_points_structure_issue
+# 只有 translation_quality 一份实现（零第三方依赖），本文件与
+# tools/validate_translations 都以模块限定名调用，不留旧名别名。
 
 
 def _translate_text(text):
@@ -487,7 +478,7 @@ def _numeric_tokens(text):
 def _translation_quality(source, translated, text_type="摘要"):
     if not (source or "").strip():
         return False, "原文为空，没有可核对的内容"
-    if _looks_like_provider_error(translated):
+    if translation_quality.looks_like_provider_error(translated):
         return False, "疑似供应商错误提示（额度/订阅/服务异常），不是翻译"
     min_chinese = 2 if text_type == "标题" else 10
     if len(re.findall(r"[\u4e00-\u9fff]", translated or "")) < min_chinese:
@@ -671,7 +662,7 @@ def _key_points_quality(text, abstract_zh):
         return False, "输出为空"
     # 结构校验走 translation_quality 单一实现：四个标签须在全文（含句中）
     # 恰好各一次——只数行首编号会漏掉句中拼入的重复标签残段（#676）。
-    structure_issue = _key_points_structure_issue(text)
+    structure_issue = translation_quality.key_points_structure_issue(text)
     if structure_issue:
         return False, structure_issue
     numbered = len(re.findall(r"(?m)^\s*[1-4][.、]\s*", text))
@@ -718,7 +709,7 @@ def _process_paper_llm(pid, title, abstract, task_types, existing, force):
     if (
         force
         or existing.get("translation_version") != TRANSLATION_VERSION
-        or not _is_usable_translation(existing.get("title_zh", ""), min_chinese=2)
+        or not translation_quality.is_usable_translation(existing.get("title_zh", ""), min_chinese=2)
     ):
         t = _translate_academic(title, title, task_types, "标题")
         if not t:
@@ -734,7 +725,7 @@ def _process_paper_llm(pid, title, abstract, task_types, existing, force):
     elif (
         force
         or existing.get("translation_version") != TRANSLATION_VERSION
-        or not _is_usable_translation(existing.get("abstract_zh", ""))
+        or not translation_quality.is_usable_translation(existing.get("abstract_zh", ""))
         or existing.get("abstract_zh", "").strip() == abstract.strip()
     ):
         t = _translate_academic(abstract, title, task_types, "摘要")
@@ -751,7 +742,7 @@ def _process_paper_llm(pid, title, abstract, task_types, existing, force):
         force
         or not existing.get("key_points_zh")
         or existing.get("key_points_version") != KEY_POINTS_VERSION
-        or _looks_like_provider_error(existing.get("key_points_zh", ""))
+        or translation_quality.looks_like_provider_error(existing.get("key_points_zh", ""))
     ):
         result["key_points_zh"] = _generate_key_points(
             pid,
@@ -784,19 +775,19 @@ def translate_and_summarize(papers, translations, force=False):
             existing.get("title_zh")
             and existing.get("title_zh") != title
             and existing.get("translation_version") == TRANSLATION_VERSION
-            and _is_usable_translation(existing.get("title_zh"), min_chinese=2)
+            and translation_quality.is_usable_translation(existing.get("title_zh"), min_chinese=2)
         )
         has_abstract_zh = (
             (bool(existing.get("abstract_zh")) if abstract else True)
             and (existing.get("abstract_zh") != abstract if abstract else True)
             and existing.get("translation_version") == TRANSLATION_VERSION
-            and (_is_usable_translation(existing.get("abstract_zh")) if abstract else True)
+            and (translation_quality.is_usable_translation(existing.get("abstract_zh")) if abstract else True)
         )
         has_kp_zh = (
             existing.get("key_points_zh") is not None
             and (bool(existing.get("key_points_zh")) if abstract else True)
             and existing.get("key_points_version") == KEY_POINTS_VERSION
-            and not _looks_like_provider_error(existing.get("key_points_zh", ""))
+            and not translation_quality.looks_like_provider_error(existing.get("key_points_zh", ""))
         )
 
         if not force and has_title_zh and has_abstract_zh and has_kp_zh:

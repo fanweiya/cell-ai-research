@@ -269,7 +269,15 @@ def with_published_date(source: str, day: str) -> str:
 
 
 def html_availability(cache: dict) -> dict[str, bool]:
-    return {pid: item["html_available"] for pid, item in cache.items()}
+    # 链接缓存是外部 JSON：字符串 "false"/数字 0 按真假选链接会选反，
+    # 入口处只认真正的布尔值，畸形条目直接报错（快速失败）。
+    availability = {}
+    for pid, item in cache.items():
+        value = item.get("html_available") if isinstance(item, dict) else None
+        if type(value) is not bool:
+            raise ValueError(f"链接缓存 {pid} 的 html_available 不是布尔值：{value!r}")
+        availability[pid] = value
+    return availability
 
 
 def cached_availability() -> dict[str, bool]:

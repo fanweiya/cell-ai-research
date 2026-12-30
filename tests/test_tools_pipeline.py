@@ -409,25 +409,40 @@ class SharedTranslationQualityTests(unittest.TestCase):
         (None, False),
     ]
 
-    def test_all_entry_points_use_the_single_implementation(self):
+    def test_shared_rule_change_reaches_both_entry_points(self):
+        # 行为而非对象身份：共享判定改规则后，校验器与生成端缓存清洗
+        # 都必须采纳；任一端提前绑定旧函数引用都会在这里失败。
         import translation_quality
         import validate_translations
-        self.assertIs(generate_index._looks_like_provider_error,
-                      translation_quality.looks_like_provider_error)
-        self.assertIs(generate_index._is_usable_translation,
-                      translation_quality.is_usable_translation)
-        self.assertIs(validate_translations._looks_like_provider_error,
-                      translation_quality.looks_like_provider_error)
-        self.assertIs(validate_translations._is_usable_translation,
-                      translation_quality.is_usable_translation)
+        sentinel = "共享规则哨兵文本"
+        with patch.object(translation_quality, "looks_like_provider_error",
+                          side_effect=lambda text: text == sentinel):
+            problems = validate_translations.validate(
+                {"2611.25525v1": {"key_points_zh": sentinel}})
+            self.assertTrue(any("key_points_zh" in p for p in problems), problems)
+            data = {"2611.25525v1": {"key_points_zh": sentinel}}
+            cleared = translation_quality.clean_translation_cache(data)
+            self.assertEqual(data["2611.25525v1"]["key_points_zh"], "")
+            self.assertIn("2611.25525v1:key_points_zh", cleared)
 
     def test_validator_and_pipeline_agree_on_corpus(self):
+        import translation_quality
         import validate_translations
         for text, expected in self.CORPUS:
             self.assertEqual(
-                validate_translations._looks_like_provider_error(text), expected, text)
-            self.assertEqual(
-                generate_index._looks_like_provider_error(text), expected, text)
+                translation_quality.looks_like_provider_error(text), expected, text)
+            if isinstance(text, str) and text:
+                problems = validate_translations.validate(
+                    {"2611.25525v1": {"key_points_zh": text}})
+                reported = any("疑似供应商错误文本" in p for p in problems)
+                self.assertEqual(reported, expected, text)
+
+    def test_title_and_abstract_chinese_thresholds(self):
+        import translation_quality
+        self.assertFalse(translation_quality.is_usable_translation("细", min_chinese=2))
+        self.assertTrue(translation_quality.is_usable_translation("细胞", min_chinese=2))
+        self.assertFalse(translation_quality.is_usable_translation("细胞分割模型方法研"))
+        self.assertTrue(translation_quality.is_usable_translation("细胞分割模型方法研究"))
 
     def test_validator_reports_non_string_fields_instead_of_crashing(self):
         # 旧兜底副本缺 isinstance 守卫：title_zh 为 list 时 TypeError 崩溃，

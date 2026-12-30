@@ -27,11 +27,7 @@ sys.path.insert(0, str(ROOT))
 # 此处不再自带兜底副本——副本与主实现会漂移，且旧兜底缺 isinstance
 # 守卫、非字符串字段会 TypeError 崩溃（#631 N3/N5）。导入失败即仓库
 # 不完整，让它响亮报错退出，不要带一份可能过时的复制品继续校验。
-from translation_quality import (  # noqa: E402
-    is_usable_translation as _is_usable_translation,
-    key_points_structure_issue as _key_points_structure_issue,
-    looks_like_provider_error as _looks_like_provider_error,
-)
+import translation_quality  # noqa: E402
 
 
 def _load_at_ref(ref: str) -> dict:
@@ -64,16 +60,16 @@ def validate(data: dict) -> list[str]:
         title = entry.get("title_zh", "")
         abstract = entry.get("abstract_zh", "")
         key_points = entry.get("key_points_zh", "")
-        if title and not _is_usable_translation(title, min_chinese=2):
+        if title and not translation_quality.is_usable_translation(title, min_chinese=2):
             problems.append(f"{pid}：title_zh 不可用（无有效中文或疑似供应商错误文本）")
-        if abstract and not _is_usable_translation(abstract):
+        if abstract and not translation_quality.is_usable_translation(abstract):
             problems.append(f"{pid}：abstract_zh 不可用（无有效中文或疑似供应商错误文本）")
-        if key_points and _looks_like_provider_error(key_points):
+        if key_points and translation_quality.looks_like_provider_error(key_points):
             problems.append(f"{pid}：key_points_zh 疑似供应商错误文本")
         elif key_points:
             # 要点结构校验与生成端质量门共用 translation_quality 单一实现：
             # 标签重复/缺失/乱序（如句中拼入残缺的重复标签，#676）同样判不合格。
-            issue = _key_points_structure_issue(key_points)
+            issue = translation_quality.key_points_structure_issue(key_points)
             if issue:
                 problems.append(f"{pid}：key_points_zh 结构不合格（{issue}）")
     return problems

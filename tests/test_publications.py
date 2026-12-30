@@ -226,3 +226,15 @@ def test_pending_marker_failure_keeps_only_unregistered_pages(publication_batch)
     manifest = json.loads(batch.agent.B.MANIFEST.read_bytes())
     assert set(manifest['failures']) == {first.stem} and set(manifest['entries']) == {second.stem}
     assert not ready and states[second.stem]['status'] == 'done' and pending.is_file()
+
+
+def test_link_cache_availability_requires_real_booleans():
+    assert build_explainer_index.html_availability({
+        '2607.04740': {'html_available': True},
+        '2607.08297': {'html_available': False},
+    }) == {'2607.04740': True, '2607.08297': False}
+    for bad in ('false', 'true', 0, 1, None):
+        with pytest.raises(ValueError, match='html_available'):
+            build_explainer_index.html_availability({'2607.04740': {'html_available': bad}})
+    with pytest.raises(ValueError, match='html_available'):
+        build_explainer_index.html_availability({'2607.04740': {}})
