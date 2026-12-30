@@ -8,6 +8,7 @@ evidence sufficiency validation, explicit code status verification, and robust f
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import os
@@ -28,6 +29,52 @@ PINNED_MODEL = "jev-1.14.0"
 # 不再把 /mnt/c 绝对路径写进代码，换机器或换目录时自动跟随。
 PROJECT_DIR = Path(os.environ.get("CELL_AI_PROJECT", Path(__file__).resolve().parent))
 load_dotenv(PROJECT_DIR / ".env")
+
+# 与 verified_daily 共用同一把 .daily.lock：独立运行时先抢锁，
+# 避免与每日流水线同时读写 papers.json 互相覆盖。daily 以子进程
+# 调用本脚本时已持锁，经 CELL_AI_DAILY_LOCK_HELD=1 标记跳过重复抢锁。
+DAILY_LOCK_HELD_ENV = "CELL_AI_DAILY_LOCK_HELD"
+
+
+class DailyLockBusy(RuntimeError):
+    pass
+
+
+def _daily_lock_path(base_dir):
+    evidence = os.environ.get("CELL_AI_EVIDENCE_DIR")
+    return (Path(evidence) if evidence else base_dir / "evidence") / ".daily.lock"
+
+
+@contextlib.contextmanager
+def daily_lock(base_dir):
+    if os.environ.get(DAILY_LOCK_HELD_ENV) == "1":
+        yield
+        return
+    lock_path = _daily_lock_path(base_dir)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = lock_path.open("a+")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            handle.seek(0)
+            if handle.read(1) == "":
+                handle.write(" ")
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        handle.close()
+        raise DailyLockBusy(
+            f"每日流水线锁已被占用（{lock_path}），等 daily 结束后再独立运行"
+        ) from error
+    try:
+        yield
+    finally:
+        handle.close()
+
 
 # 通道定义：按延迟与稳定性优先级排序 (TypeSafe Jev -> Codiv OpenJev -> SubQ -> Cloudflare Clef)
 EVAL_CHANNELS = [
@@ -600,4 +647,9 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, default=6, help="Concurrent workers")
     args = parser.parse_args()
 
-    count = run_batch_evaluation(max_workers=args.workers, force=args.force, limit=args.limit)
+    try:
+        with daily_lock(PROJECT_DIR):
+            count = run_batch_evaluation(max_workers=args.workers, force=args.force, limit=args.limit)
+    except DailyLockBusy as error:
+        print(f"[Error] {error}", file=sys.stderr)
+        raise SystemExit(1) from error

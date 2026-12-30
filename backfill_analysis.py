@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import re
@@ -16,6 +17,52 @@ STAGE_ALIAS = {
     "algo": "algorithm_analysis",
     "critic": "critic_analysis",
 }
+
+# 与 verified_daily 共用同一把 .daily.lock：独立运行时先抢锁，
+# 避免与每日流水线同时读写 papers.json 互相覆盖。daily 以子进程
+# 调用本脚本时已持锁，经 CELL_AI_DAILY_LOCK_HELD=1 标记跳过重复抢锁。
+DAILY_LOCK_HELD_ENV = "CELL_AI_DAILY_LOCK_HELD"
+
+
+class DailyLockBusy(RuntimeError):
+    pass
+
+
+def _daily_lock_path(base_dir):
+    evidence = os.environ.get("CELL_AI_EVIDENCE_DIR")
+    return (Path(evidence) if evidence else base_dir / "evidence") / ".daily.lock"
+
+
+@contextlib.contextmanager
+def daily_lock(base_dir):
+    if os.environ.get(DAILY_LOCK_HELD_ENV) == "1":
+        yield
+        return
+    lock_path = _daily_lock_path(base_dir)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = lock_path.open("a+")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            handle.seek(0)
+            if handle.read(1) == "":
+                handle.write(" ")
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        handle.close()
+        raise DailyLockBusy(
+            f"每日流水线锁已被占用（{lock_path}），等 daily 结束后再独立运行"
+        ) from error
+    try:
+        yield
+    finally:
+        handle.close()
+
 
 
 def scan_existing_results():
@@ -89,7 +136,7 @@ def build_todo_tasks(papers_data, existing):
     return todo
 
 
-def main():
+def _run():
     silent_only = "--silent-only" in sys.argv
     dry_run = "--dry-run" in sys.argv
     papers_data = json.load(open(PAPERS_FILE, "r", encoding="utf-8"))
@@ -160,6 +207,19 @@ def main():
         time.sleep(0.5)
 
     print(f"\n完成: 成功 {ok}, 失败 {fail}")
+
+
+def main():
+    # --dry-run 只读不写 papers.json，不抢锁；其余模式（含 --silent-only）写盘，必须持锁。
+    if "--dry-run" in sys.argv:
+        _run()
+        return
+    try:
+        with daily_lock(WORKDIR):
+            _run()
+    except DailyLockBusy as error:
+        print(f"✗ {error}", file=sys.stderr)
+        raise SystemExit(1) from error
 
 
 if __name__ == "__main__":

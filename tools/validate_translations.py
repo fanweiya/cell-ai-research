@@ -35,17 +35,22 @@ from translation_quality import (  # noqa: E402
 
 
 def _load_at_ref(ref: str) -> dict:
+    # 基线读失败必须报错退出：静默当空基线会把全部条目报成「新增」，
+    # 提交信息范围随之写错（快速失败，不吞错）。
     out = subprocess.run(
         ["git", "show", f"{ref}:data/translations.json"],
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
     if out.returncode != 0:
-        return {}
+        detail = out.stderr.strip() or f"git show 退出码 {out.returncode}"
+        raise ValueError(f"读基线 {ref} 的 data/translations.json 失败：{detail}")
     try:
         data = json.loads(out.stdout)
-    except json.JSONDecodeError:
-        return {}
-    return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError as error:
+        raise ValueError(f"基线 {ref} 的 data/translations.json 不是合法 JSON：{error}") from error
+    if not isinstance(data, dict):
+        raise ValueError(f"基线 {ref} 的 data/translations.json 顶层不是对象")
+    return data
 
 
 def validate(data: dict) -> list[str]:
@@ -89,6 +94,14 @@ def main() -> int:
         print("缓存顶层不是对象", file=sys.stderr)
         return 1
 
+    baseline = None
+    if args.since:
+        try:
+            baseline = _load_at_ref(args.since)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+
     problems = validate(data)
     if problems:
         print(f"校验不通过：{len(problems)} 项")
@@ -98,8 +111,7 @@ def main() -> int:
         return 1
     print(f"校验通过：{len(data)} 条全部可用")
 
-    if args.since:
-        baseline = _load_at_ref(args.since)
+    if baseline is not None:
         changed = sorted(
             pid for pid, entry in data.items()
             if baseline.get(pid) != entry
