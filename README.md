@@ -67,7 +67,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Open [the local index](http://127.0.0.1:8000/). Stop the server with Ctrl+C. If you have a shallow clone, run `git fetch --unshallow` before initialization. Skip [the initializer](tools/init_papers.py) when `papers.json` already exists.
 
-**What to expect on a fresh checkout** — The offline build uses the snapshot and committed caches. It skips model calls, image downloads and link checks. The [explainer catalog](tools/build_explainer_index.py) lists existing pages in `explainers/`, so it starts empty. Visit the live site for the current collection, figures and prebuilt explainers.
+On a fresh checkout, the offline build reads the committed snapshot and caches. It makes no model calls, downloads no images, and checks no links. The [explainer catalog](tools/build_explainer_index.py) lists pages already in `explainers/`. A fresh checkout has none, so the catalog starts empty. The live site has the current collection, figures, and prebuilt explainers.
 
 ## Configure optional services
 
