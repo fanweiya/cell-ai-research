@@ -218,7 +218,9 @@ def _ollama_translate(text):
         resp.raise_for_status()
         result = resp.json().get("response", "").strip()
         return result if result else None
-    except Exception:
+    except Exception as exc:
+        # 翻译失败不折空：留可见日志后由调用方回退，避免把服务故障当空译文。
+        print(f"  [WARN] Ollama 翻译失败：{type(exc).__name__}，回退备用模型", flush=True)
         return None
 
 
@@ -599,8 +601,9 @@ def _paper_context(pid, abstract):
                 context = "\n\n".join(selected)
             else:
                 context = soup.get_text(" ", strip=True)
-    except requests.RequestException:
-        pass
+    except requests.RequestException as exc:
+        print(f"  [WARN] arXiv HTML 上下文获取失败 {clean_id}：{type(exc).__name__}，尝试 PDF",
+              flush=True)
 
     if len(context) < len(abstract) + 200:
         try:
@@ -614,8 +617,9 @@ def _paper_context(pid, abstract):
                 document = fitz.open(stream=response.content, filetype="pdf")
                 context = "\n\n".join(page.get_text("text") for page in document)
                 document.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"  [WARN] arXiv PDF 上下文获取失败 {clean_id}：{type(exc).__name__}，"
+                  "回退摘要", flush=True)
 
     context = re.sub(r"\s+", " ", context).strip()
     if len(context) > 60000:
