@@ -1,7 +1,7 @@
 import unittest
 from collections import Counter
 
-import generate_index
+import translation_quality
 
 
 # 2026-12-09 从 papers.json 的 2612.11327v1 条目读取，原样保留作为真实回归样本。
@@ -167,25 +167,25 @@ class NumericTokenRegressionTests(unittest.TestCase):
         expected = Counter({"percent:7.6": 1})
         for text in ("7.6 percent", "7.6 per cent", "7.6%", "7.6％"):
             with self.subTest(text=text):
-                self.assertEqual(generate_index._numeric_tokens(text), expected)
+                self.assertEqual(translation_quality._numeric_tokens(text), expected)
 
     def test_shared_percent_unit_marks_and_or_enumerations(self):
         expected = Counter({"percent:7.6": 1, "percent:7.7": 1})
         for text in ("7.6 and 7.7 percent", "7.6 or 7.7 per cent"):
             with self.subTest(text=text):
-                self.assertEqual(generate_index._numeric_tokens(text), expected)
+                self.assertEqual(translation_quality._numeric_tokens(text), expected)
 
     def test_shared_unit_does_not_absorb_independent_number(self):
         self.assertEqual(
-            generate_index._numeric_tokens(
+            translation_quality._numeric_tokens(
                 "10 samples and measurements of 7.6 and 7.7 percent"
             ),
             Counter({"number:10": 1, "percent:7.6": 1, "percent:7.7": 1}),
         )
 
     def test_grouped_and_ungrouped_thousands_match(self):
-        grouped = generate_index._numeric_tokens("10,004 validation and 7,180 test patches")
-        ungrouped = generate_index._numeric_tokens("10004 validation and 7180 test patches")
+        grouped = translation_quality._numeric_tokens("10,004 validation and 7,180 test patches")
+        ungrouped = translation_quality._numeric_tokens("10004 validation and 7180 test patches")
         self.assertEqual(grouped, ungrouped)
         self.assertEqual(grouped, Counter({"number:10004": 1, "number:7180": 1}))
 
@@ -195,10 +195,10 @@ class NumericTokenRegressionTests(unittest.TestCase):
         expected = Counter({
             "percent:68.3": 1, "percent:51.9": 1, "number:50": 2, "number:95": 1,
         })
-        self.assertEqual(generate_index._numeric_tokens(source), expected)
-        valid, reason = generate_index._translation_quality(source, translated)
+        self.assertEqual(translation_quality._numeric_tokens(source), expected)
+        valid, reason = translation_quality._translation_quality(source, translated)
         self.assertTrue(valid, reason)
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             source, translated.replace("51.9%", "52.0%")
         )
         self.assertFalse(valid)
@@ -206,41 +206,41 @@ class NumericTokenRegressionTests(unittest.TestCase):
 
     def test_range_threshold_does_not_inherit_the_next_percentage(self):
         self.assertEqual(
-            generate_index._numeric_tokens("68.3% mAP@50:95 and 51.9% recall"),
+            translation_quality._numeric_tokens("68.3% mAP@50:95 and 51.9% recall"),
             Counter({"percent:68.3": 1, "number:50": 1, "number:95": 1, "percent:51.9": 1}),
         )
 
     def test_real_probe_translation_passes(self):
-        valid, reason = generate_index._translation_quality(REAL_SOURCE, REAL_TRANSLATED)
+        valid, reason = translation_quality._translation_quality(REAL_SOURCE, REAL_TRANSLATED)
         self.assertTrue(valid, reason)
 
     def test_real_probe_missing_value_fails(self):
         translated = REAL_TRANSLATED.replace("在 7.6% 和 7.7% 的图块", "在 7.6% 的图块")
-        valid, reason = generate_index._translation_quality(REAL_SOURCE, translated)
+        valid, reason = translation_quality._translation_quality(REAL_SOURCE, translated)
         self.assertFalse(valid)
         self.assertIn("percent:7.7", reason)
 
     def test_real_probe_changed_value_fails(self):
         translated = REAL_TRANSLATED.replace("7.7% 的图块", "7.8% 的图块")
-        valid, reason = generate_index._translation_quality(REAL_SOURCE, translated)
+        valid, reason = translation_quality._translation_quality(REAL_SOURCE, translated)
         self.assertFalse(valid)
         self.assertIn("percent:7.7", reason)
 
     def test_shared_percent_unit_omission_fails(self):
         source = "Failures occurred on 7.6 and 7.7 percent of patches."
         translated = "失败分别发生在 7.6 和 7.7 个图块样本中，记录完整。"
-        valid, reason = generate_index._translation_quality(source, translated)
+        valid, reason = translation_quality._translation_quality(source, translated)
         self.assertFalse(valid)
         self.assertIn("percent:7.6", reason)
 
     def test_multiplier_and_repeated_values_remain_strict(self):
         self.assertEqual(
-            generate_index._numeric_tokens("2 million cells and 2 million nuclei"),
+            translation_quality._numeric_tokens("2 million cells and 2 million nuclei"),
             Counter({"number:2000000": 2}),
         )
         source = "2 million cells and 2 million nuclei"
         translated = "共检测 200 万个细胞，并记录了细胞核数量。"
-        valid, reason = generate_index._translation_quality(source, translated)
+        valid, reason = translation_quality._translation_quality(source, translated)
         self.assertFalse(valid)
         self.assertIn("number:2000000", reason)
 
@@ -269,32 +269,32 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
         }
         for text, token in aliases.items():
             with self.subTest(text=text):
-                self.assertEqual(generate_index._numeric_tokens(text), Counter({token: 1}))
-        embedded = generate_index._numeric_tokens("S2Vol SAM2 x3D 2DModel")
+                self.assertEqual(translation_quality._numeric_tokens(text), Counter({token: 1}))
+        embedded = translation_quality._numeric_tokens("S2Vol SAM2 x3D 2DModel")
         self.assertNotIn("dimension:2", embedded)
         self.assertNotIn("dimension:3", embedded)
 
     def test_parenthetical_aliases_count_once_and_repetitions_remain(self):
         self.assertEqual(
-            generate_index._numeric_tokens(
+            translation_quality._numeric_tokens(
                 "3D（三维）；二维（2D）；three-dimensional (3D); "
                 "2D (two-dimensional)"
             ),
             Counter({"dimension:3": 2, "dimension:2": 2}),
         )
         self.assertEqual(
-            generate_index._numeric_tokens("3D imaging and 3D reconstruction"),
+            translation_quality._numeric_tokens("3D imaging and 3D reconstruction"),
             Counter({"dimension:3": 2}),
         )
         self.assertEqual(
-            generate_index._numeric_tokens(
+            translation_quality._numeric_tokens(
                 "three-dimensional (3-D); 3-D（三维）; "
                 "2-dimensional（2D）; 二维 (2-D)"
             ),
             Counter({"dimension:3": 2, "dimension:2": 2}),
         )
         self.assertEqual(
-            generate_index._numeric_tokens("3-D imaging and 3-D reconstruction"),
+            translation_quality._numeric_tokens("3-D imaging and 3-D reconstruction"),
             Counter({"dimension:3": 2}),
         )
 
@@ -307,14 +307,14 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
             "number:12.44": 1,
         })
         self.assertEqual(
-            generate_index._numeric_tokens(DIMENSION_SEGMENTATION_SOURCE),
+            translation_quality._numeric_tokens(DIMENSION_SEGMENTATION_SOURCE),
             expected,
         )
         self.assertEqual(
-            generate_index._numeric_tokens(DIMENSION_SEGMENTATION_TRANSLATED),
+            translation_quality._numeric_tokens(DIMENSION_SEGMENTATION_TRANSLATED),
             expected,
         )
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             DIMENSION_SEGMENTATION_SOURCE,
             DIMENSION_SEGMENTATION_TRANSLATED,
         )
@@ -322,9 +322,9 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
 
     def test_real_mosaic_translation_passes(self):
         expected = Counter({"number:1500000": 1, "dimension:2": 1})
-        self.assertEqual(generate_index._numeric_tokens(MOSAIC_SOURCE), expected)
-        self.assertEqual(generate_index._numeric_tokens(MOSAIC_TRANSLATED), expected)
-        valid, reason = generate_index._translation_quality(
+        self.assertEqual(translation_quality._numeric_tokens(MOSAIC_SOURCE), expected)
+        self.assertEqual(translation_quality._numeric_tokens(MOSAIC_TRANSLATED), expected)
+        valid, reason = translation_quality._translation_quality(
             MOSAIC_SOURCE,
             MOSAIC_TRANSLATED,
         )
@@ -332,11 +332,11 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
 
     def test_real_retinal_oct_translation_passes(self):
         expected = Counter({"dimension:3": 3, "number:0.5": 1})
-        self.assertEqual(generate_index._numeric_tokens(RETINAL_OCT_SOURCE), expected)
+        self.assertEqual(translation_quality._numeric_tokens(RETINAL_OCT_SOURCE), expected)
         self.assertEqual(
-            generate_index._numeric_tokens(RETINAL_OCT_TRANSLATED), expected
+            translation_quality._numeric_tokens(RETINAL_OCT_TRANSLATED), expected
         )
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             RETINAL_OCT_SOURCE,
             RETINAL_OCT_TRANSLATED,
         )
@@ -352,11 +352,11 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
             "number:3": 1,
             "number:4": 1,
         })
-        self.assertEqual(generate_index._numeric_tokens(PALYNOMORPH_SOURCE), expected)
+        self.assertEqual(translation_quality._numeric_tokens(PALYNOMORPH_SOURCE), expected)
         self.assertEqual(
-            generate_index._numeric_tokens(PALYNOMORPH_TRANSLATED), expected
+            translation_quality._numeric_tokens(PALYNOMORPH_TRANSLATED), expected
         )
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             PALYNOMORPH_SOURCE,
             PALYNOMORPH_TRANSLATED,
         )
@@ -364,9 +364,9 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
 
     def test_real_cryo_em_translation_passes(self):
         expected = Counter({"dimension:3": 3})
-        self.assertEqual(generate_index._numeric_tokens(CRYO_EM_SOURCE), expected)
-        self.assertEqual(generate_index._numeric_tokens(CRYO_EM_TRANSLATED), expected)
-        valid, reason = generate_index._translation_quality(
+        self.assertEqual(translation_quality._numeric_tokens(CRYO_EM_SOURCE), expected)
+        self.assertEqual(translation_quality._numeric_tokens(CRYO_EM_TRANSLATED), expected)
+        valid, reason = translation_quality._translation_quality(
             CRYO_EM_SOURCE,
             CRYO_EM_TRANSLATED,
         )
@@ -374,7 +374,7 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
 
     def test_palynomorph_missing_enumeration_number_fails(self):
         translated = PALYNOMORPH_TRANSLATED.replace("（2）", "", 1)
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             PALYNOMORPH_SOURCE,
             translated,
         )
@@ -385,7 +385,7 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
         translated = DIMENSION_SEGMENTATION_TRANSLATED.replace(
             "三维体数据", "二维体数据", 1
         )
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             DIMENSION_SEGMENTATION_SOURCE,
             translated,
         )
@@ -396,7 +396,7 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
         translated = DIMENSION_SEGMENTATION_TRANSLATED.replace(
             "三维医学图像分割", "医学图像分割", 1
         )
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             DIMENSION_SEGMENTATION_SOURCE,
             translated,
         )
@@ -405,7 +405,7 @@ class DimensionTranslationRegressionTests(unittest.TestCase):
 
     def test_changed_experimental_value_fails(self):
         translated = DIMENSION_SEGMENTATION_TRANSLATED.replace("5.26", "5.27", 1)
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             DIMENSION_SEGMENTATION_SOURCE,
             translated,
         )
@@ -421,7 +421,7 @@ class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
     def test_top_rank_identifier_is_not_shared_percentage(self):
         source_excerpt = "42.26% Top-1 and 84.88% Top-5 Balanced Accuracy"
         self.assertEqual(
-            generate_index._numeric_tokens(source_excerpt),
+            translation_quality._numeric_tokens(source_excerpt),
             Counter({
                 "percent:42.26": 1,
                 "number:1": 1,
@@ -431,7 +431,7 @@ class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
         )
 
     def test_real_interface_translation_passes(self):
-        valid, reason = generate_index._translation_quality(
+        valid, reason = translation_quality._translation_quality(
             self.source, WOOD_MICROSCOPY_TRANSLATED
         )
         self.assertTrue(valid, reason)
@@ -440,7 +440,7 @@ class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
         translated = WOOD_MICROSCOPY_TRANSLATED.replace(
             "110 个候选标本", "候选标本"
         )
-        valid, reason = generate_index._translation_quality(self.source, translated)
+        valid, reason = translation_quality._translation_quality(self.source, translated)
         self.assertFalse(valid)
         self.assertIn("number:110", reason)
 
@@ -448,7 +448,7 @@ class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
         translated = WOOD_MICROSCOPY_TRANSLATED.replace(
             "73 个种级分类单元", "74 个种级分类单元"
         )
-        valid, reason = generate_index._translation_quality(self.source, translated)
+        valid, reason = translation_quality._translation_quality(self.source, translated)
         self.assertFalse(valid)
         self.assertIn("number:73", reason)
 
@@ -456,7 +456,7 @@ class WoodMicroscopyTranslationRegressionTests(unittest.TestCase):
         translated = WOOD_MICROSCOPY_TRANSLATED.replace(
             "42.26% 的 Top-1", "42.26 的 Top-1"
         )
-        valid, reason = generate_index._translation_quality(self.source, translated)
+        valid, reason = translation_quality._translation_quality(self.source, translated)
         self.assertFalse(valid)
         self.assertIn("percent:42.26", reason)
 

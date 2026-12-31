@@ -3,7 +3,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-import generate_index
+import translation_quality
 
 
 SAMPLE = json.loads(
@@ -13,21 +13,21 @@ SAMPLE = json.loads(
 
 class SpikeDetTranslationTests(unittest.TestCase):
     def test_complete_real_translation_passes(self):
-        valid, reason = generate_index._translation_quality(SAMPLE["source"], SAMPLE["translated"])
+        valid, reason = translation_quality._translation_quality(SAMPLE["source"], SAMPLE["translated"])
         self.assertTrue(valid, reason)
         expected = Counter({"percent:68.3": 1, "percent:51.9": 1, "number:50": 2, "number:95": 1})
-        self.assertEqual(generate_index._numeric_tokens(SAMPLE["source"]), expected)
-        self.assertEqual(generate_index._numeric_tokens(SAMPLE["translated"]), expected)
+        self.assertEqual(translation_quality._numeric_tokens(SAMPLE["source"]), expected)
+        self.assertEqual(translation_quality._numeric_tokens(SAMPLE["translated"]), expected)
 
     def test_metric_spacing_preserves_thresholds(self):
         for metric in ("mAP @ 50", "mAP@ 50", "mAP @50"):
             source = SAMPLE["source"].replace("mAP@50", metric).replace(":95", " : 95")
             with self.subTest(metric=metric):
-                valid, reason = generate_index._translation_quality(source, SAMPLE["translated"])
+                valid, reason = translation_quality._translation_quality(source, SAMPLE["translated"])
                 self.assertTrue(valid, reason)
                 self.assertEqual(
-                    generate_index._numeric_tokens(source),
-                    generate_index._numeric_tokens(SAMPLE["source"]),
+                    translation_quality._numeric_tokens(source),
+                    translation_quality._numeric_tokens(SAMPLE["source"]),
                 )
 
     def test_missing_or_changed_threshold_is_rejected(self):
@@ -40,7 +40,7 @@ class SpikeDetTranslationTests(unittest.TestCase):
             with self.subTest(original=original, replacement=replacement):
                 translated = SAMPLE["translated"].replace(original, replacement, 1)
                 self.assertNotEqual(translated, SAMPLE["translated"])
-                valid, reason = generate_index._translation_quality(SAMPLE["source"], translated)
+                valid, reason = translation_quality._translation_quality(SAMPLE["source"], translated)
                 self.assertFalse(valid)
                 self.assertIn(token, reason)
 
@@ -55,6 +55,6 @@ class SpikeDetTranslationTests(unittest.TestCase):
             with self.subTest(original=original, replacement=replacement):
                 translated = SAMPLE["translated"].replace(original, replacement, 1)
                 self.assertNotEqual(translated, SAMPLE["translated"])
-                valid, reason = generate_index._translation_quality(SAMPLE["source"], translated)
+                valid, reason = translation_quality._translation_quality(SAMPLE["source"], translated)
                 self.assertFalse(valid)
                 self.assertIn(token, reason)

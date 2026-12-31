@@ -35,7 +35,6 @@ from text_render import render_prose, title_text
 from tools import build_explainer_index
 from tools.publications import explainer_key, homepage_catalog
 import translation_quality
-from translation_quality import _numeric_tokens, _translation_quality  # noqa: F401  (re-export: tests and pipeline use generate_index._numeric_tokens)
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -319,7 +318,7 @@ def _translate_academic(text, title, task_types, text_type):
         temperature=0.1,
         max_tokens=512 if text_type == "标题" else 8192,
     )
-    valid, reason = _translation_quality(text, translated, text_type)
+    valid, reason = translation_quality._translation_quality(text, translated, text_type)
     if valid:
         return translated
     first_reason = reason
@@ -335,7 +334,7 @@ def _translate_academic(text, title, task_types, text_type):
         temperature=0.05,
         max_tokens=512 if text_type == "标题" else 8192,
     )
-    valid, reason = _translation_quality(text, translated, text_type)
+    valid, reason = translation_quality._translation_quality(text, translated, text_type)
     if not valid:
         raise RuntimeError(
             f"{text_type}翻译未通过检查：首次：{first_reason}；重试：{reason}"

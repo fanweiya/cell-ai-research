@@ -143,7 +143,7 @@ def clean_translation_cache(data):
 
 
 # 数值 token 归一与译文质量判定（2026-12-31 自 generate_index.py 拆入，
-# 逻辑未改；generate_index 以原名 re-export，调用方与测试无需改）。
+# 逻辑未改；调用方与测试直引本模块）。
 
 
 def _numeric_tokens(text):
