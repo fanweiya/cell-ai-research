@@ -68,3 +68,6 @@ data/explainers/.run.lock
 
 # 技能副本（vendored visual-explainer，自带 git 仓库）
 tools/visual-explainer/
+
+# CodeGraph 本地索引（大目录，只忽略不删数据）
+.codegraph/
