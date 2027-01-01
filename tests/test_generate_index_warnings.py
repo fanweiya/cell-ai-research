@@ -47,5 +47,20 @@ class GenerateIndexWarnings(unittest.TestCase):
         self.assertIn('[WARN] arXiv PDF 上下文获取失败', out.getvalue())
 
 
+    def test_codegraph_failures_logged_and_marked_unavailable(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'code' / 'repo').mkdir(parents=True)
+            with mock.patch.object(generate_index, 'WORKSPACE', Path(tmp)), \
+                    mock.patch.object(generate_index.subprocess, 'run',
+                                      side_effect=OSError('no codegraph')):
+                with redirect_stdout(out):
+                    result = generate_index.cg_query('repo')
+        self.assertFalse(result['cg_available'])
+        for marker in ('[WARN] CodeGraph query 失败', '[WARN] CodeGraph files 失败',
+                       '[WARN] CodeGraph status 失败'):
+            self.assertIn(marker, out.getvalue())
+
+
 if __name__ == '__main__':
     unittest.main()

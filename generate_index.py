@@ -3974,8 +3974,8 @@ def cg_query(repo_name: str) -> dict:
             if r.returncode == 0 and r.stdout.strip():
                 lines = [line for line in r.stdout.strip().split("\n") if line.strip()][:8]
                 result["key_symbols"].extend(lines)
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"  [WARN] CodeGraph query 失败 repo={repo_name} query={query!r}：{type(exc).__name__}", flush=True)
 
     # 2. 获取文件结构
     try:
@@ -3986,8 +3986,8 @@ def cg_query(repo_name: str) -> dict:
         )
         if r.returncode == 0:
             result["files"] = [line.strip() for line in r.stdout.strip().split("\n") if line.strip()][:20]
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"  [WARN] CodeGraph files 失败 repo={repo_name}：{type(exc).__name__}", flush=True)
 
     # 3. 查看索引状态
     try:
@@ -3998,8 +3998,8 @@ def cg_query(repo_name: str) -> dict:
         )
         if r.returncode == 0:
             result["status"] = r.stdout.strip()[:500]
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"  [WARN] CodeGraph status 失败 repo={repo_name}：{type(exc).__name__}", flush=True)
 
     result["cg_available"] = bool(result["key_symbols"] or result["files"])
     return result
@@ -4435,8 +4435,8 @@ def compile_wiki_to_html(wiki_dir: Path, repo_name: str):
                 # 删除冗余文件以保持目录整洁
                 f.with_suffix(".html").unlink(missing_ok=True)
                 f.unlink(missing_ok=True)
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"   [WARN] 删除冗余文件失败 {f}：{type(exc).__name__}", flush=True)
             continue
 
         try:
