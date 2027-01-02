@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import sys
+import uuid
 from collections import Counter
 from datetime import date, datetime
 from functools import cache
@@ -22,6 +24,12 @@ from translation_quality import is_usable_translation  # noqa: E402
 
 EXPLAINERS = ROOT / "explainers"
 OUT = EXPLAINERS / "index.html"
+
+
+def _unique_tmp_path(path):
+    """同目录唯一临时名（pid+uuid）：并发写同一目标不共用固定 .tmp 互相踩。"""
+    return path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+
 
 EYEBROW = re.compile(r'class="(?:ve-)?eyebrow">(.*?)</(?:p|div)>', re.S)
 TAGS = re.compile(r"<[^>]+>")
@@ -346,9 +354,13 @@ def build(papers: list[dict] | None = None, arxiv_html_status: dict[str, bool] |
         body = ' '.join(lead.get_text().split())
         source = with_fulltext_link(source, arxiv_html_status, page.stem, header=header)
         if source != original:
-            temp = page.with_suffix(".html.tmp")
-            temp.write_bytes(source.encode("utf-8"))
-            temp.replace(page)
+            temp = _unique_tmp_path(page)
+            try:
+                temp.write_bytes(source.encode("utf-8"))
+                temp.replace(page)
+            except BaseException:
+                temp.unlink(missing_ok=True)
+                raise
         eyebrow = EYEBROW.search(source)
         parts = [clean(part) for part in eyebrow.group(1).split("·")] if eyebrow else []
         labels = parts[1].split("/") if len(parts) > 1 else []

@@ -7,6 +7,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
@@ -27,6 +28,11 @@ WORKDIR = Path(os.environ.get("CELL_AI_WORKDIR", str(Path(__file__).resolve().pa
 ARXIV_ID_RE = re.compile(r"^\d{4}\.\d{4,5}(?:v\d+)?$")
 BIORXIV_ID_RE = re.compile(r"^biorxiv:(10\.1101/[0-9.]+)$", re.I)
 GITHUB_URL_RE = re.compile(r"^https?://github\.com/")
+
+
+def _unique_tmp_path(path: Path) -> Path:
+    """同目录唯一临时名（pid+uuid）：并发写同一目标不共用固定 .tmp 互相踩。"""
+    return path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
 
 
 def classify_input_source(path: str) -> tuple[str, str]:
@@ -446,10 +452,14 @@ def main():
     out_file = Path(args.output)
     output_path = out_file if out_file.is_absolute() else WORKDIR / out_file
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = output_path.with_suffix(f"{output_path.suffix}.tmp")
-    with open(temp_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
-    temp_path.replace(output_path)
+    temp_path = _unique_tmp_path(output_path)
+    try:
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+        temp_path.replace(output_path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
 
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0

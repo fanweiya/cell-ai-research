@@ -98,7 +98,13 @@ def run(command: list[str], timeout: int = 90) -> subprocess.CompletedProcess[st
     }
     entrypoint = Path(command[1]).name if len(command) > 1 else ""
     if entrypoint in stage_logs:
-        return run_logged(command, timeout, PROJECT / "logs" / stage_logs[entrypoint])
+        # generate_index 独立运行要抢 .daily.lock；daily 持锁调用时传标记跳过。
+        env_extra = (
+            {"CELL_AI_DAILY_LOCK_HELD": "1"} if entrypoint == "generate_index.py" else None
+        )
+        return run_logged(
+            command, timeout, PROJECT / "logs" / stage_logs[entrypoint], env_extra=env_extra
+        )
     if entrypoint in ("backfill_analysis.py", "jev_evaluator.py"):
         # daily 已持 .daily.lock：子进程靠标记跳过重复抢锁；
         # 独立运行时无此标记，必须自己抢同一把锁。

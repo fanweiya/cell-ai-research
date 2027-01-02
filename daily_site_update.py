@@ -5,6 +5,7 @@ import signal
 import subprocess
 import threading
 import time
+import uuid
 from pathlib import Path
 
 CRON_TIMEOUT = 10800
@@ -34,13 +35,15 @@ def _terminate_process_group(process):
     process.wait()
 
 
-def run_logged(command, timeout, log_path):
+def run_logged(command, timeout, log_path, env_extra=None):
     log_path = Path(log_path)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     output_queue = queue.Queue()
     tail = []
     child_env = dict(os.environ)
     child_env["PYTHONUNBUFFERED"] = "1"
+    if env_extra:
+        child_env.update(env_extra)
     started = time.monotonic()
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
         log.write(json.dumps({"event": "start", "command": command, "timeout": timeout}, ensure_ascii=False) + "\n")
@@ -108,11 +111,20 @@ def run_logged(command, timeout, log_path):
     return subprocess.CompletedProcess(command, return_code, "".join(tail), "")
 
 
+def _unique_tmp_path(path):
+    """同目录唯一临时名（pid+uuid）：并发写同一目标不共用固定 .tmp 互相踩。"""
+    return path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+
+
 def mark_site_pending(pending_path, needs_build=True):
     pending_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = pending_path.with_suffix('.tmp')
-    temporary.write_text(json.dumps({'needs_build': needs_build}), encoding='utf-8')
-    temporary.replace(pending_path)
+    temporary = _unique_tmp_path(pending_path)
+    try:
+        temporary.write_text(json.dumps({'needs_build': needs_build}), encoding='utf-8')
+        temporary.replace(pending_path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def update_site(evidence, changed, project, pending_path, run_stage, build_command, explainer_command=None):

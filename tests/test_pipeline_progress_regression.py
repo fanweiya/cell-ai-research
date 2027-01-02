@@ -1,14 +1,20 @@
+import concurrent.futures
 import inspect
 import json
+import os
 import subprocess
+import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import daily_site_update
 import generate_index
+import subagent
 import verified_daily
-from tools import agent_explainers
+from tools import agent_explainers, build_explainer_index
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -171,6 +177,129 @@ class PipelineProgressRegressionTests(unittest.TestCase):
         while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
         self.assertFalse(Path(f"/proc/{child_pid}").exists())
+
+
+class ConcurrentAtomicWriteTests(unittest.TestCase):
+    """固定 .tmp 改唯一名后：并发写同一目标不互相踩、不留临时文件。"""
+
+    def test_unique_tmp_paths_never_collide(self):
+        target = Path("/tmp/example/index.html")
+        helpers = (
+            generate_index._unique_tmp_path,
+            daily_site_update._unique_tmp_path,
+            subagent._unique_tmp_path,
+            build_explainer_index._unique_tmp_path,
+        )
+        for helper in helpers:
+            paths = [helper(target) for _ in range(200)]
+            self.assertEqual(len(set(paths)), 200)
+            for path in paths:
+                self.assertEqual(path.parent, target.parent)
+                self.assertTrue(path.name.startswith("index.html."))
+                self.assertIn(f".{os.getpid()}.", path.name)
+                self.assertTrue(path.name.endswith(".tmp"))
+
+    def test_concurrent_progress_writes_keep_all_stages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "logs" / "index-pipeline-progress.json"
+            with patch.object(generate_index, "PIPELINE_PROGRESS_LOG", log):
+                generate_index._record_pipeline_stage("pipeline", "started")
+                stages = [f"stage-{i}" for i in range(24)]
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    list(pool.map(
+                        lambda stage: generate_index._record_pipeline_stage(stage, "completed"),
+                        stages,
+                    ))
+            payload = json.loads(log.read_text(encoding="utf-8"))
+            self.assertEqual(set(payload["stages"]), set(stages) | {"pipeline"})
+            self.assertEqual(list(log.parent.glob("*.tmp")), [])
+
+    def test_concurrent_figure_json_writes_leave_valid_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "figures" / "2601.00001.json"
+            payloads = [[{"i": i}] for i in range(24)]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(
+                    lambda payload: generate_index._write_figure_json(target, payload),
+                    payloads,
+                ))
+            self.assertIn(json.loads(target.read_text(encoding="utf-8")), payloads)
+            self.assertEqual(list(target.parent.glob("*.tmp")), [])
+
+    def test_concurrent_mark_site_pending_leaves_valid_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pending = Path(tmp) / ".site-update-pending.json"
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(
+                    lambda flag: daily_site_update.mark_site_pending(pending, flag),
+                    [i % 2 == 0 for i in range(24)],
+                ))
+            self.assertIn(
+                json.loads(pending.read_text(encoding="utf-8"))["needs_build"],
+                (True, False),
+            )
+            self.assertEqual(list(pending.parent.glob("*.tmp")), [])
+
+
+@unittest.skipIf(sys.platform == "win32", "flock 语义用例只在 POSIX 跑")
+class GenerateIndexDailyLockTests(unittest.TestCase):
+    """generate_index 入口与 verified_daily 共用 .daily.lock。"""
+
+    def _hold(self, evidence):
+        import fcntl
+        evidence.mkdir(parents=True, exist_ok=True)
+        handle = (evidence / ".daily.lock").open("a+")
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.addCleanup(handle.close)
+        return handle
+
+    def test_held_daily_lock_blocks_independent_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence = Path(tmp) / "evidence"
+            self._hold(evidence)
+            with patch.dict(os.environ, {"CELL_AI_EVIDENCE_DIR": str(evidence)}):
+                os.environ.pop("CELL_AI_DAILY_LOCK_HELD", None)
+                with self.assertRaises(generate_index.DailyLockBusy):
+                    with generate_index.daily_lock(Path(tmp)):
+                        pass
+                with patch.object(generate_index, "_run_main") as run_main:
+                    with self.assertRaises(SystemExit) as caught:
+                        generate_index.main()
+                self.assertEqual(caught.exception.code, 1)
+                run_main.assert_not_called()
+
+    def test_parent_held_marker_skips_reacquire(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence = Path(tmp) / "evidence"
+            self._hold(evidence)
+            env = {"CELL_AI_EVIDENCE_DIR": str(evidence), "CELL_AI_DAILY_LOCK_HELD": "1"}
+            with patch.dict(os.environ, env):
+                with generate_index.daily_lock(Path(tmp)):
+                    pass
+                with patch.object(generate_index, "_run_main") as run_main:
+                    generate_index.main()
+                run_main.assert_called_once_with()
+
+    def test_free_lock_acquires_and_blocks_nested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"CELL_AI_EVIDENCE_DIR": str(Path(tmp) / "evidence")}
+            with patch.dict(os.environ, env):
+                os.environ.pop("CELL_AI_DAILY_LOCK_HELD", None)
+                with generate_index.daily_lock(Path(tmp)):
+                    with self.assertRaises(generate_index.DailyLockBusy):
+                        with generate_index.daily_lock(Path(tmp)):
+                            pass
+
+    def test_verified_daily_passes_held_marker_to_generate_index_only(self):
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(verified_daily, "run_logged", return_value=done) as runner:
+            verified_daily.run([sys.executable, str(ROOT / "generate_index.py")])
+        self.assertEqual(
+            runner.call_args.kwargs["env_extra"], {"CELL_AI_DAILY_LOCK_HELD": "1"}
+        )
+        with patch.object(verified_daily, "run_logged", return_value=done) as runner:
+            verified_daily.run([sys.executable, str(ROOT / "tools" / "agent_explainers.py")])
+        self.assertIsNone(runner.call_args.kwargs["env_extra"])
 
 
 if __name__ == "__main__":

@@ -15,11 +15,15 @@ generate_index.py — Cell AI Research 论文索引生成器 v2
 缓存: data/translations.json, data/figures/
 """
 
+import contextlib
 import json
 import os
+import sys
+import threading
 import time
 import subprocess
 import argparse
+import uuid
 import html as html_mod
 import base64
 import io
@@ -97,28 +101,88 @@ OLLAMA_TRANSLATE_MODEL = "kaelri/hy-mt2:1.8b"
 USE_OLLAMA_TRANSLATE = True  # 用 Ollama 翻译模型代替 Agent-A1 做翻译
 PIPELINE_PROGRESS_LOG = WORKSPACE / "logs" / "index-pipeline-progress.json"
 
+# 与 verified_daily 共用同一把 .daily.lock：独立运行时先抢锁，
+# 避免与每日流水线同时写 papers.json 派生缓存与 index.html 互相覆盖。
+# daily 以子进程调用本脚本时已持锁，经 CELL_AI_DAILY_LOCK_HELD=1 标记跳过重复抢锁。
+DAILY_LOCK_HELD_ENV = "CELL_AI_DAILY_LOCK_HELD"
+
+
+class DailyLockBusy(RuntimeError):
+    pass
+
+
+def _daily_lock_path(base_dir):
+    evidence = os.environ.get("CELL_AI_EVIDENCE_DIR")
+    return (Path(evidence) if evidence else base_dir / "evidence") / ".daily.lock"
+
+
+@contextlib.contextmanager
+def daily_lock(base_dir):
+    if os.environ.get(DAILY_LOCK_HELD_ENV) == "1":
+        yield
+        return
+    lock_path = _daily_lock_path(base_dir)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = lock_path.open("a+")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            handle.seek(0)
+            if handle.read(1) == "":
+                handle.write(" ")
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        handle.close()
+        raise DailyLockBusy(
+            f"每日流水线锁已被占用（{lock_path}），等 daily 结束后再独立运行"
+        ) from error
+    try:
+        yield
+    finally:
+        handle.close()
+
+
+def _unique_tmp_path(path):
+    """同目录唯一临时名（pid+uuid）：并发写同一目标不共用固定 .tmp 互相踩。"""
+    return path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+
+
+_PIPELINE_PROGRESS_LOCK = threading.Lock()
+
 
 def _record_pipeline_stage(stage, status, **details):
-    PIPELINE_PROGRESS_LOG.parent.mkdir(parents=True, exist_ok=True)
-    if stage == "pipeline" and status == "started":
-        payload = {"started_at": datetime.now().isoformat(), "stages": {}}
-    else:
-        try:
-            payload = json.loads(PIPELINE_PROGRESS_LOG.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError, ValueError):
+    # 读-改-写整段串行化：同进程多线程并发记阶段不丢更新，
+    # 唯一临时名加 replace 保证跨进程读到的始终是完整 JSON。
+    with _PIPELINE_PROGRESS_LOCK:
+        PIPELINE_PROGRESS_LOG.parent.mkdir(parents=True, exist_ok=True)
+        if stage == "pipeline" and status == "started":
             payload = {"started_at": datetime.now().isoformat(), "stages": {}}
-    stages = payload.setdefault("stages", {})
-    previous = stages.get(stage, {})
-    stages[stage] = {
-        **previous,
-        "status": status,
-        "at": datetime.now().isoformat(),
-        **details,
-    }
-    payload["updated_at"] = datetime.now().isoformat()
-    temporary = PIPELINE_PROGRESS_LOG.with_suffix(".tmp")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(PIPELINE_PROGRESS_LOG)
+        else:
+            try:
+                payload = json.loads(PIPELINE_PROGRESS_LOG.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError, ValueError):
+                payload = {"started_at": datetime.now().isoformat(), "stages": {}}
+        stages = payload.setdefault("stages", {})
+        previous = stages.get(stage, {})
+        stages[stage] = {
+            **previous,
+            "status": status,
+            "at": datetime.now().isoformat(),
+            **details,
+        }
+        payload["updated_at"] = datetime.now().isoformat()
+        temporary = _unique_tmp_path(PIPELINE_PROGRESS_LOG)
+        try:
+            temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(PIPELINE_PROGRESS_LOG)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
 
 
 def _run_recorded_stage(stage, action):
@@ -1307,9 +1371,13 @@ def _finish_figure_extraction(cache_file, figures, candidate_count, download_fai
 
 def _write_figure_json(path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(path)
+    temporary = _unique_tmp_path(path)
+    try:
+        temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _figure_negative_cache_fresh(cache_file):
@@ -1744,9 +1812,13 @@ def _filter_figures_by_relevance(figures, paper_title, pid):
     # 只有整篇分析成功才写缓存；失败结果不允许固化。
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     analysis_payload = json.dumps(analysis, ensure_ascii=False, indent=2)
-    temp_analysis = analysis_file.with_suffix(".tmp")
-    temp_analysis.write_text(analysis_payload, encoding="utf-8")
-    temp_analysis.replace(analysis_file)
+    temp_analysis = _unique_tmp_path(analysis_file)
+    try:
+        temp_analysis.write_text(analysis_payload, encoding="utf-8")
+        temp_analysis.replace(analysis_file)
+    except BaseException:
+        temp_analysis.unlink(missing_ok=True)
+        raise
 
     # Always keep at least 1 image
     if not filtered and figures:
@@ -1804,9 +1876,13 @@ def _ensure_preview(fig):
                         (MAX_FIGURE_WIDTH, max(1, int(preview.height * ratio))), Image.LANCZOS
                     )
                 preview_path.parent.mkdir(parents=True, exist_ok=True)
-                temp_preview = preview_path.with_suffix(".tmp")
-                preview.save(temp_preview, format="JPEG", quality=75, optimize=True)
-                temp_preview.replace(preview_path)
+                temp_preview = _unique_tmp_path(preview_path)
+                try:
+                    preview.save(temp_preview, format="JPEG", quality=75, optimize=True)
+                    temp_preview.replace(preview_path)
+                except BaseException:
+                    temp_preview.unlink(missing_ok=True)
+                    raise
         except Exception as exc:
             print(f"  [WARN] preview generation failed for {src}: {type(exc).__name__}: {exc}")
             return None
@@ -4575,7 +4651,7 @@ def analyze_cloned_repos(papers, force=False):
 # ============================================================
 # Main
 # ============================================================
-def main():
+def _run_main():
     parser = argparse.ArgumentParser(description="Cell AI Research 论文索引生成器 v2")
     parser.add_argument("--offline", action="store_true", help="仅用已有缓存生成页面，不调用模型、下载图片或检查链接")
     parser.add_argument("--no-translate", action="store_true", help="跳过 LLM 翻译+摘要")
@@ -4683,10 +4759,15 @@ def main():
         ),
     )
 
-    # 原子写入：先写临时文件再替换，写一半被终止不会破坏现有页面。
-    temp_output = OUTPUT_FILE.with_suffix(".html.tmp")
-    temp_output.write_text(html_content, encoding="utf-8")
-    temp_output.replace(OUTPUT_FILE)
+    # 原子写入：先写唯一临时文件再替换，写一半被终止不会破坏现有页面，
+    # 并发构建也不共用固定 .tmp 互相踩。
+    temp_output = _unique_tmp_path(OUTPUT_FILE)
+    try:
+        temp_output.write_text(html_content, encoding="utf-8")
+        temp_output.replace(OUTPUT_FILE)
+    except BaseException:
+        temp_output.unlink(missing_ok=True)
+        raise
     size_kb = len(html_content) / 1024
     print(f"✅ Output: {OUTPUT_FILE} ({size_kb:.0f} KB)")
 
@@ -4710,6 +4791,17 @@ def main():
 
     _record_pipeline_stage("pipeline", "completed", failure_count=0)
     print("Done!")
+
+
+def main():
+    # 所有模式都写 index.html 与缓存（--offline 亦然），必须持 daily 锁；
+    # verified_daily 持锁子进程调用时靠环境标记跳过，不死锁。
+    try:
+        with daily_lock(WORKSPACE):
+            _run_main()
+    except DailyLockBusy as error:
+        print(f"✗ {error}", file=sys.stderr)
+        raise SystemExit(1) from error
 
 
 if __name__ == "__main__":
